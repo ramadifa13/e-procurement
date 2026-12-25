@@ -39,12 +39,27 @@ export class FulfillmentController {
       if (!approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
       const line = order.lines.find(item => item.id === parsed.data.lineId);
       if (!line) throw new BadRequestException('Line does not belong to this purchase order');
-      const previous = await tx.receipt.aggregate({ where: { lineId: line.id, accepted: true }, _sum: { quantity: true } });
+      const previous = await tx.receipt.aggregate({ where: { lineId: line.id, accepted: true, returned: false }, _sum: { quantity: true } });
       if (parsed.data.accepted && Number(previous._sum.quantity ?? 0) + parsed.data.quantity > Number(line.quantity) + 0.0001) throw new ConflictException('Accepted quantity exceeds ordered quantity');
       const receipt = await tx.receipt.create({ data: { recordId: id, lineId: line.id, quantity: parsed.data.quantity, accepted: parsed.data.accepted, discrepancy: parsed.data.discrepancy } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: parsed.data.accepted ? 'RECEIVE_GOODS' : 'REJECT_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, lineId: line.id, quantity: parsed.data.quantity } } });
       return receipt;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  @Post('orders/:id/receipts/:receiptId/return')
+  async returnReceipt(@Req() request: AuthRequest, @Param('id') id: string, @Param('receiptId') receiptId: string, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'WAREHOUSE', 'PROCUREMENT_MANAGER'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = z.object({ reason: z.string().trim().min(3).max(2000) }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    await this.order(request, id);
+    return prisma.$transaction(async tx => {
+      const receipt = await tx.receipt.findFirst({ where: { id: receiptId, recordId: id, accepted: true, returned: false } });
+      if (!receipt) throw new ConflictException('Accepted receipt not found or already returned');
+      const updated = await tx.receipt.update({ where: { id: receipt.id }, data: { returned: true, returnReason: parsed.data.reason, returnedAt: new Date(), returnedById: request.profile.id } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'RETURN_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, reason: parsed.data.reason, quantity: String(receipt.quantity) } } });
+      return updated;
+    });
   }
 
   @Get('invoices')
@@ -86,7 +101,7 @@ export class FulfillmentController {
       if (!invoice.documents.some(document => document.purpose === 'INVOICE')) throw new BadRequestException('Invoice document required');
       const order = invoice.record;
       if (!approvedOrders.includes(order.status)) throw new ConflictException('Purchase order is not approved');
-      const received = await tx.receipt.groupBy({ by: ['lineId'], where: { recordId: order.id, accepted: true }, _sum: { quantity: true } });
+      const received = await tx.receipt.groupBy({ by: ['lineId'], where: { recordId: order.id, accepted: true, returned: false }, _sum: { quantity: true } });
       const values = order.lines.map(line => {
         const quantity = Math.min(Number(line.quantity), Number(received.find(item => item.lineId === line.id)?._sum.quantity ?? 0));
         return { quantity, unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) / Number(line.quantity) * quantity };

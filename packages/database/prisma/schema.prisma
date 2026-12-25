@@ -262,6 +262,10 @@ model Receipt {
   quantity Decimal @db.Decimal(18,3)
   accepted Boolean
   discrepancy String?
+  returned Boolean @default(false)
+  returnReason String?
+  returnedAt DateTime?
+  returnedById String? @db.Uuid
   receivedAt DateTime @default(now())
   @@index([recordId, lineId])
 }
