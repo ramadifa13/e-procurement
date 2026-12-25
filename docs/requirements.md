@@ -73,7 +73,7 @@ Status legend:
 
 #### 08 — E-Tendering [~]
 
-- [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata.
+- [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
 - [ ] Open/restricted schedule, announcement, attachment workflow, and complete tender E2E.
 
 #### 09 — Bid Evaluation [~]
