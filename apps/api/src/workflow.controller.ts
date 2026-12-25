@@ -140,6 +140,34 @@ export class WorkflowController {
     return created;
   }
 
+  @Get('tenders/:id/minutes')
+  async tenderMinutes(@Req() request: AuthRequest, @Param('id') id: string) {
+    const tender = await this.records.get(request.profile, 'tenders', id);
+    const publicStatus = ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(tender.status);
+    if (request.profile.role === 'VENDOR') {
+      if (!publicStatus) throw new ForbiddenException();
+      const invited = tender.invitations?.some(item => item.vendorId === request.profile.vendorId);
+      const openTender = (tender.data as Record<string, unknown>)?.mode === 'OPEN';
+      if (!invited && !openTender) throw new ForbiddenException();
+    } else if (!can(request.profile.role, 'tenders', 'read')) throw new ForbiddenException();
+    return prisma.sourcingMessage.findMany({ where: { recordId: id, kind: 'MINUTES', vendorId: null }, include: { author: { select: { name: true, role: true } } }, orderBy: { createdAt: 'asc' } });
+  }
+
+  @Post('tenders/:id/minutes')
+  async createTenderMinutes(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = z.object({ body: z.string().trim().min(10).max(20000), replyToId: z.string().uuid().nullable().optional() }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const tender = await this.records.get(request.profile, 'tenders', id);
+    if (!['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(tender.status)) throw new ConflictException('Minutes require a published tender');
+    const item = await prisma.$transaction(async tx => {
+      const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: 'MINUTES', body: parsed.data.body, replyToId: parsed.data.replyToId ?? null } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id } } });
+      return minutes;
+    });
+    return item;
+  }
+
   @Post(':module/:id/submit')
   async submit(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
     const module = this.module(raw);
