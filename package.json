@@ -1,0 +1,14 @@
+{
+  "name": "e-procurement",
+  "private": true,
+  "packageManager": "pnpm@10.24.0",
+  "scripts": {
+    "dev": "pnpm --filter @eproc/database build && pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "smoke:workflow": "node --env-file=.env scripts/smoke-workflow.mjs",
+    "smoke:fulfillment": "node --env-file=.env scripts/smoke-fulfillment.mjs"
+  }
+}

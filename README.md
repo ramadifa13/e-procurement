@@ -1,0 +1,31 @@
+# E-Procurement
+
+This repository is an **incomplete implementation** of the requirements in `E-ProcurementRevisi.docx`. See [requirements checklist](docs/requirements.md) for the full scope and current status. It must not be used for real procurement until the remaining workflows, access checks, tests, and deployment verification are complete.
+
+## Stack
+
+- `apps/web`: Next.js, TypeScript, Tailwind CSS, Supabase Auth client.
+- `apps/api`: NestJS REST API, Swagger at `/api/docs`, Supabase JWT verification, Vercel serverless handler.
+- `packages/database`: Prisma schema and PostgreSQL migration.
+
+## Local setup
+
+1. Install Node.js 22 or newer and pnpm 10.
+2. Copy `.env.example` to `.env` and enter a Supabase project URL, anon key, service role key, and PostgreSQL connection strings. Set `WEB_ORIGIN=http://localhost:3000` for the API.
+3. Run `pnpm install` and `pnpm --filter @eproc/database generate`.
+4. Run `pnpm --filter @eproc/database migrate:deploy` to apply the initial schema.
+5. Create a **private** Supabase Storage bucket named `procurement-documents`. The API issues signed upload and download URLs after checking record or vendor access; uploads are limited to PDF, JPG, PNG, DOCX and XLSX files up to 20 MB.
+6. Bootstrap one Super Administrator by creating a Supabase Auth user and a matching `UserProfile` row (same UUID, role `SUPER_ADMIN`). Staff can then be invited from Administration; vendors can register through `/register` and complete `/vendor/onboard` after email confirmation.
+7. Run `pnpm dev`. Web is at `http://localhost:3000`, API at `http://localhost:3001/api`, Swagger at `http://localhost:3001/api/docs`.
+
+For an isolated test Supabase project, set `SEED_TEST_DATA=YES`, `SEED_TEST_PASSWORD` (8+ characters), and `SEED_TEST_EMAIL_DOMAIN`. Run `pnpm --filter @eproc/database seed:test` after migrations. The seed creates Auth accounts and matching profiles for all 11 roles, a division, two categories, a qualified vendor, a budget, and approval rules. It refuses to run with `NODE_ENV=production`. Never enable this seed against a live procurement project.
+
+The connected test project has been seeded with emails in the form `eproc-test-<role>@example.test`, using lowercase role names with hyphens. For example: `eproc-test-super-admin@example.test`, `eproc-test-procurement-officer@example.test`, and `eproc-test-vendor@example.test`. The shared test password is the one supplied for this workspace. Set `SEED_TEST_PASSWORD` in your shell and run `pnpm --filter @eproc/database verify:seed` to check all 11 sign-ins and the private bucket. With the API running, `pnpm smoke:workflow` exercises plan, requisition, RFQ, tender, approval, publication, registration, and bidding against the connected database. It creates clearly labeled `TEST` records.
+
+## Deployment direction
+
+Deploy `apps/web` as a Vercel project with `NEXT_PUBLIC_*` variables. Deploy `apps/api` as another Vercel project, with `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `DIRECT_URL`, and `WEB_ORIGIN`. Use the Supabase transaction pooler for `DATABASE_URL` and direct connection for `DIRECT_URL`. Apply migrations before routing traffic. The serverless handler in `apps/api/api/index.ts` reuses the NestJS instance within a warm invocation.
+
+The connected Supabase project has the initial migration, a private `procurement-documents` bucket, and 11 test role accounts. Live API smoke tests passed for the plan, requisition, RFQ, and open tender paths. Vercel deployment and full module and role coverage remain unverified.
+
+The current API adds bid scoring, award, PO conversion, line-level receiving, invoice document verification, three-way matching, approval and payment status. These paths require a configured approval rule for evaluations and orders. The end-to-end workflows have not been exercised against a live database.

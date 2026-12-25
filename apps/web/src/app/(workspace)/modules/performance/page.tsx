@@ -1,0 +1,12 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { api } from '@/lib/api';
+type Scorecard = { rank: number; vendorId: string; vendorName: string; average: string | null; reviews: number };
+export default function PerformancePage() {
+  const [rows, setRows] = useState<Scorecard[]>([]); const [role, setRole] = useState(''); const [error, setError] = useState(''); const [loading, setLoading] = useState(true);
+  useEffect(() => { Promise.all([api<Scorecard[]>('/performance/scorecards'), api<{ role: string }>('/operations/me')]).then(([data, profile]) => { setRows(data); setRole(profile.role); }).catch(e => setError(e.message)).finally(() => setLoading(false)); }, []);
+  const canWrite = ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(role);
+  return <><div className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Suppliers</p><h1 className="mt-1 text-3xl font-bold">Vendor performance</h1><p className="mt-2 text-slate-500">Quality, timeliness, price, compliance and service scorecards.</p></div><div className="flex gap-3">{['SUPER_ADMIN', 'PROCUREMENT_MANAGER'].includes(role) && <Link className="rounded-xl border px-4 py-2" href="/modules/performance/weights">Scoring weights</Link>}{canWrite && <Link className="btn" href="/modules/performance/new">New review</Link>}</div></div><section className="card overflow-hidden">{loading ? <div className="h-52 animate-pulse bg-slate-100" /> : error ? <div role="alert" className="p-8 text-red-600">{error}</div> : rows.length === 0 ? <div className="p-8 text-center text-slate-500">No performance reviews yet.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[550px] text-left text-sm"><thead className="bg-slate-50"><tr><th className="p-4">Rank</th><th className="p-4">Vendor</th><th className="p-4">Average score</th><th className="p-4">Reviews</th></tr></thead><tbody className="divide-y">{rows.map(row => <tr key={row.vendorId}><td className="p-4 font-semibold">#{row.rank}</td><td className="p-4"><Link className="text-teal-700 hover:underline" href={`/modules/performance/${row.vendorId}`}>{row.vendorName}</Link></td><td className="p-4">{Number(row.average ?? 0).toFixed(2)} / 100</td><td className="p-4">{row.reviews}</td></tr>)}</tbody></table></div>}</section></>;
+}

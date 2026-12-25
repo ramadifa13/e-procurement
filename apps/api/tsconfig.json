@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"commonjs","moduleResolution":"node","strict":true,"experimentalDecorators":true,"emitDecoratorMetadata":true,"esModuleInterop":true,"skipLibCheck":true,"outDir":"dist","baseUrl":".","paths":{"@eproc/database":["../../packages/database/src"]}},"include":["src/**/*.ts","api/**/*.ts"]}

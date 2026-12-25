@@ -1,0 +1,14 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+const dimensions = [{ key: 'quality', label: 'Quality' }, { key: 'timeliness', label: 'Timeliness' }, { key: 'price', label: 'Price alignment' }, { key: 'compliance', label: 'Contract compliance' }, { key: 'service', label: 'Service' }] as const;
+type Policy = Record<(typeof dimensions)[number]['key'], string> & { continueMin: string; improveMin: string };
+export default function PerformanceWeightsPage() {
+  const [policy, setPolicy] = useState<Policy | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { api<Policy | null>('/performance/weights').then(setPolicy).catch(e => setError(e.message)); }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget); const body = { ...Object.fromEntries(dimensions.map(item => [item.key, Number(data.get(item.key))])), continueMin: Number(data.get('continueMin')), improveMin: Number(data.get('improveMin')) }; try { const saved = await api<Policy>('/performance/weights', { method: 'POST', body: JSON.stringify(body) }); setPolicy(saved); toast.success('Scoring policy saved'); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save policy'); } finally { setBusy(false); } }
+  return <><Link href="/modules/performance" className="text-sm text-teal-700">← Vendor performance</Link><h1 className="mb-3 mt-4 text-3xl font-bold">Scoring policy</h1><p className="mb-8 text-slate-500">Weights must total 100%. Recommendations use the thresholds below.</p><form key={policy ? JSON.stringify(policy) : 'new'} onSubmit={submit} className="card max-w-2xl space-y-5 p-6"><div className="grid gap-4 sm:grid-cols-2">{dimensions.map(item => <label className="block text-sm font-medium" key={item.key}>{item.label} weight %<input className="field mt-1" type="number" name={item.key} min="0" max="100" step="0.01" defaultValue={policy?.[item.key] ?? ''} required /></label>)}</div><div className="grid gap-4 border-t pt-5 sm:grid-cols-2"><label className="block text-sm font-medium">Continue cooperation at score ≥<input className="field mt-1" type="number" name="continueMin" min="0" max="100" step="0.01" defaultValue={policy?.continueMin ?? ''} required /></label><label className="block text-sm font-medium">Improvement plan at score ≥<input className="field mt-1" type="number" name="improveMin" min="0" max="100" step="0.01" defaultValue={policy?.improveMin ?? ''} required /></label></div>{error && <p role="alert" className="text-sm text-red-600">{error}</p>}<div className="flex justify-end"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save policy'}</button></div></form></>;
+}

@@ -1,0 +1,349 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+import type { ModuleSlug } from '@/lib/modules';
+import { DocumentPanel } from './document-panel';
+
+type Approval = {
+  id: string;
+  step: number;
+  role: string;
+  status: string;
+  note: string | null;
+  delegatedToId: string | null;
+};
+type RecordData = {
+  id: string;
+  ownerId: string;
+  number: string;
+  title: string;
+  description: string | null;
+  status: string;
+  amount: string | null;
+  priority: string | null;
+  dueAt: string | null;
+  createdAt: string;
+  approvals?: Approval[];
+  children?: { id: string; number: string }[];
+  invitations?: { vendorId: string; status: string }[];
+  lines: { id: string; description: string; quantity: string; unit: string; unitPrice: string }[];
+};
+type Profile = { id: string; role: string; vendorId: string | null };
+type Bid = { id: string; amount: string; submittedAt: string; vendor?: { name: string } };
+
+export function RecordDetail({
+  module,
+  id,
+  title,
+}: {
+  module: ModuleSlug;
+  id: string;
+  title: string;
+}) {
+  const router = useRouter();
+  const [record, setRecord] = useState<RecordData | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [bids, setBids] = useState<Bid[]>([]);
+  const [evaluation, setEvaluation] = useState<{ id: string; status: string } | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const sourcing = module === 'rfqs' || module === 'tenders';
+  const reload = () =>
+    api<RecordData>(`/records/${module}/${id}`)
+      .then(setRecord)
+      .catch((e) => setError(e.message));
+
+  useEffect(() => {
+    void reload();
+    void api<Profile>('/operations/me')
+      .then(setProfile)
+      .catch((e) => setError(e.message));
+  }, [module, id]);
+  useEffect(() => {
+    if (sourcing && profile)
+      void api<Bid[]>(`/workflow/${module}/${id}/bids`)
+        .then(setBids)
+        .catch(() => setBids([]));
+  }, [module, id, sourcing, profile, record?.status]);
+  useEffect(() => {
+    if (sourcing && profile && profile.role !== 'VENDOR')
+      void api<{ id: string; status: string } | null>(`/workflow/${module}/${id}/evaluation`)
+        .then(setEvaluation)
+        .catch(() => setEvaluation(null));
+  }, [module, id, sourcing, profile, record?.status]);
+
+  async function action(path: string, body?: object) {
+    setBusy(true);
+    try {
+      await api(`/workflow/${module}/${id}/${path}`, {
+        method: 'POST',
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      toast.success('Action completed');
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Action failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function convert() {
+    setBusy(true);
+    try {
+      const order = await api<{ id: string }>(`/workflow/${module}/${id}/convert-to-order`, { method: 'POST' });
+      toast.success('Draft purchase order created');
+      router.push(`/modules/orders/${order.id}/edit`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Conversion failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error)
+    return (
+      <div role="alert" className="card p-8 text-red-600">
+        {error}
+      </div>
+    );
+  if (!record || !profile) return <div className="card h-64 animate-pulse bg-slate-100" />;
+  const pending = record.approvals
+    ?.filter((a) => a.status === 'IN_REVIEW')
+    .sort((a, b) => a.step - b.step)[0];
+  const mayApprove =
+    pending &&
+    (profile.role === 'SUPER_ADMIN' ||
+      pending.role === profile.role ||
+      pending.delegatedToId === profile.id);
+  const maySubmit =
+    record.ownerId === profile.id && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status);
+  const mayPublish =
+    sourcing &&
+    ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) &&
+    ['APPROVED', 'SUBMITTED'].includes(record.status);
+  const mayBid =
+    sourcing &&
+    profile.role === 'VENDOR' &&
+    ['PUBLISHED', 'OPEN'].includes(record.status) &&
+    !!record.dueAt &&
+    new Date(record.dueAt) > new Date() &&
+    bids.length === 0 &&
+    (module === 'rfqs' || record.invitations?.some((invitation) => invitation.status === 'REGISTERED'));
+  const mayRegister =
+    module === 'tenders' &&
+    profile.role === 'VENDOR' &&
+    ['PUBLISHED', 'OPEN'].includes(record.status) &&
+    !!record.dueAt &&
+    new Date(record.dueAt) > new Date() &&
+    !record.invitations?.some((invitation) => invitation.status === 'REGISTERED');
+  const mayEvaluate =
+    sourcing &&
+    ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) &&
+    !evaluation &&
+    ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status) &&
+    !!record.dueAt &&
+    new Date(record.dueAt) <= new Date() &&
+    bids.length > 0;
+  const mayAward =
+    sourcing &&
+    ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) &&
+    evaluation?.status === 'APPROVED' &&
+    ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status);
+  const mayConvert = sourcing && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && record.status === 'AWARDED' && !record.children?.length;
+
+  return (
+    <>
+      <Link href={`/modules/${module}`} className="text-sm text-teal-700">
+        ← Back to {title}
+      </Link>
+      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-teal-700">{record.number}</p>
+          <h1 className="mt-1 text-3xl font-bold">{record.title}</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Created {new Date(record.createdAt).toLocaleDateString('id-ID')}
+          </p>
+        </div>
+        <span className="rounded-full bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700">
+          {record.status.replaceAll('_', ' ')}
+        </span>
+      </div>
+      <div className="mt-8 grid gap-6 lg:grid-cols-3">
+        <section className="card p-6 lg:col-span-2">
+          <h2 className="text-lg font-semibold">Details</h2>
+          <p className="mt-4 whitespace-pre-wrap text-slate-600">
+            {record.description || 'No description provided.'}
+          </p>
+          <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm text-slate-500">Amount</dt>
+              <dd className="font-medium">
+                {record.amount
+                  ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(
+                      Number(record.amount)
+                    )
+                  : '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-500">Priority</dt>
+              <dd className="font-medium">{record.priority ?? '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-slate-500">Deadline</dt>
+              <dd className="font-medium">
+                {record.dueAt ? new Date(record.dueAt).toLocaleString('id-ID') : '—'}
+              </dd>
+            </div>
+          </dl>
+          {record.lines.length > 0 && (
+            <div className="mt-8">
+              <h3 className="font-semibold">Items</h3>
+              <ul className="mt-3 divide-y">
+                {record.lines.map((line) => (
+                  <li className="flex justify-between py-3 text-sm" key={line.id}>
+                    <span>{line.description}</span>
+                    <span>
+                      {line.quantity} {line.unit}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {sourcing && bids.length > 0 && (
+            <div className="mt-8">
+              <h3 className="font-semibold">Bids</h3>
+              <ul className="mt-3 divide-y text-sm">
+                {bids.map((bid) => (
+                  <li key={bid.id} className="flex justify-between py-3">
+                    <span>{bid.vendor?.name ?? 'Your bid'}</span>
+                    <span>{Number(bid.amount).toLocaleString('id-ID')} IDR</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+        <section className="card p-6">
+          <h2 className="text-lg font-semibold">Workflow</h2>
+          <div className="mt-5 space-y-3">
+            {maySubmit && (
+              <button className="btn w-full" disabled={busy} onClick={() => action('submit')}>
+                Submit for approval
+              </button>
+            )}
+            {mayApprove && (
+              <>
+                <button
+                  className="btn w-full"
+                  disabled={busy}
+                  onClick={() => {
+                    const note = prompt('Approval note');
+                    if (note) void action('approval', { decision: 'APPROVED', note });
+                  }}
+                >
+                  Approve
+                </button>
+                <button
+                  className="w-full rounded-xl border border-red-200 px-4 py-2 text-red-700"
+                  disabled={busy}
+                  onClick={() => {
+                    const note = prompt('Reason for rejection');
+                    if (note) void action('approval', { decision: 'REJECTED', note });
+                  }}
+                >
+                  Reject
+                </button>
+                <button
+                  className="w-full rounded-xl border px-4 py-2"
+                  disabled={busy}
+                  onClick={() => {
+                    const note = prompt('Requested revision');
+                    if (note) void action('approval', { decision: 'REVISION_REQUIRED', note });
+                  }}
+                >
+                  Request revision
+                </button>
+              </>
+            )}
+            {mayPublish && (
+              <button className="btn w-full" disabled={busy} onClick={() => action('publish')}>
+                Publish opportunity
+              </button>
+            )}
+            {mayBid && (
+              <button
+                className="btn w-full"
+                disabled={busy}
+                onClick={() => {
+                  const amount = prompt('Bid amount (IDR)');
+                  if (amount && Number(amount) > 0) void action('bids', { amount: Number(amount) });
+                }}
+              >
+                Submit bid
+              </button>
+            )}
+            {mayRegister && (
+              <button className="btn w-full" disabled={busy} onClick={() => action('register')}>
+                Register for tender
+              </button>
+            )}
+            {mayEvaluate && (
+              <Link className="btn w-full" href={`/modules/${module}/${id}/evaluate`}>
+                Evaluate bids
+              </Link>
+            )}
+            {evaluation && (
+              <Link
+                className="block text-center text-sm text-teal-700"
+                href={`/modules/evaluations/${evaluation.id}`}
+              >
+                Evaluation: {evaluation.status.replaceAll('_', ' ')}
+              </Link>
+            )}
+            {mayAward && (
+              <button
+                className="btn w-full"
+                disabled={busy}
+                onClick={() => {
+                  if (confirm('Award this opportunity to the approved vendor?'))
+                    void action('award');
+                }}
+              >
+                Award winner
+              </button>
+            )}
+            {mayConvert && <button className="btn w-full" disabled={busy} onClick={convert}>Create purchase order</button>}
+            {sourcing && record.children?.map(child => <Link key={child.id} className="block text-center text-sm text-teal-700" href={`/modules/orders/${child.id}`}>Purchase order: {child.number}</Link>)}
+            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Link className="btn w-full" href={`/modules/orders/${id}/edit`}>Edit purchase order</Link>}
+          </div>
+          {record.approvals && (
+            <ol className="mt-6 space-y-3 text-sm">
+              {record.approvals.map((step) => (
+                <li key={step.id} className="rounded-xl bg-slate-50 p-3">
+                  <strong>
+                    Step {step.step}: {step.role.replaceAll('_', ' ')}
+                  </strong>
+                  <p className="text-slate-500">{step.status.replaceAll('_', ' ')}</p>
+                  {step.note && <p className="mt-1">{step.note}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+      <DocumentPanel
+        target={{ recordId: id }}
+        editable={
+          record.ownerId === profile.id && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status)
+        }
+      />
+    </>
+  );
+}

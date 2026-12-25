@@ -1,0 +1,74 @@
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { prisma } from '@eproc/database';
+import { z } from 'zod';
+import type { Request } from 'express';
+import { AuthGuard, AuthRequest, supabaseAdmin, verifiedUser } from './auth.guard';
+
+const staffRoles = z.enum(['REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'FINANCE', 'WAREHOUSE', 'LEGAL', 'MANAGEMENT', 'AUDITOR']);
+const userInput = z.object({ email: z.string().email(), name: z.string().trim().min(2), role: staffRoles, divisionId: z.string().uuid().optional() });
+const vendorInput = z.object({ name: z.string().trim().min(2), taxId: z.string().trim().min(3).optional(), address: z.string().trim().min(5).optional(), phone: z.string().trim().min(5).optional() });
+
+@ApiTags('identity')
+@ApiBearerAuth()
+@Controller('identity')
+export class IdentityController {
+  @Post('vendor-onboard')
+  async vendorOnboard(@Req() request: Request, @Body() body: unknown) {
+    const authUser = await verifiedUser(request);
+    if (!authUser.email) throw new BadRequestException('Verified email required');
+    if (!authUser.email_confirmed_at) throw new ForbiddenException('Confirm your email before onboarding');
+    const parsed = vendorInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    if (await prisma.userProfile.findUnique({ where: { id: authUser.id } })) throw new ConflictException('Profile already exists');
+    return prisma.$transaction(async tx => {
+      const vendor = await tx.vendor.create({ data: { ...parsed.data, email: authUser.email! } });
+      const profile = await tx.userProfile.create({ data: { id: authUser.id, email: authUser.email!, name: parsed.data.name, role: 'VENDOR', vendorId: vendor.id } });
+      await tx.auditLog.create({ data: { actorId: profile.id, action: 'VENDOR_REGISTER', entity: 'vendor', entityId: vendor.id, after: { name: vendor.name } } });
+      return { vendor, profile };
+    });
+  }
+
+  @Get('users')
+  @UseGuards(AuthGuard)
+  users(@Req() request: AuthRequest) {
+    if (!['SUPER_ADMIN', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+    return prisma.userProfile.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { division: true, vendor: true } });
+  }
+
+  @Post('users')
+  @UseGuards(AuthGuard)
+  async createUser(@Req() request: AuthRequest, @Body() body: unknown) {
+    if (request.profile.role !== 'SUPER_ADMIN') throw new ForbiddenException();
+    const parsed = userInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(parsed.data.email, { data: { display_name: parsed.data.name } });
+    if (error || !data.user) throw new BadRequestException(error?.message ?? 'Unable to invite user');
+    try {
+      return await prisma.$transaction(async tx => {
+        const profile = await tx.userProfile.create({ data: { id: data.user!.id, ...parsed.data } });
+        await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_USER', entity: 'user', entityId: profile.id, after: { role: profile.role, email: profile.email } } });
+        return profile;
+      });
+    } catch (error) {
+      await supabaseAdmin().auth.admin.deleteUser(data.user.id);
+      throw error;
+    }
+  }
+
+  @Patch('users/:id')
+  @UseGuards(AuthGuard)
+  async updateUser(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (request.profile.role !== 'SUPER_ADMIN') throw new ForbiddenException();
+    const parsed = z.object({ name: z.string().min(2).optional(), role: staffRoles.optional(), divisionId: z.string().uuid().nullable().optional(), active: z.boolean().optional() }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const current = await prisma.userProfile.findUniqueOrThrow({ where: { id } });
+    if (current.role === 'SUPER_ADMIN' || id === request.profile.id) throw new ForbiddenException('Cannot modify a super administrator account');
+    if (current.role === 'VENDOR' && parsed.data.role) throw new BadRequestException('Vendor roles are linked to vendor profiles');
+    return prisma.$transaction(async tx => {
+      const updated = await tx.userProfile.update({ where: { id }, data: parsed.data });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_USER', entity: 'user', entityId: id, before: { role: current.role, active: current.active }, after: { role: updated.role, active: updated.active } } });
+      return updated;
+    });
+  }
+}

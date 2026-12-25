@@ -1,0 +1,133 @@
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Prisma, prisma } from '@eproc/database';
+import { z } from 'zod';
+import { AuthGuard, AuthRequest } from './auth.guard';
+import { calculateOrderTotal } from './workflow.math';
+
+const receiptInput = z.object({ lineId: z.string().uuid(), quantity: z.number().positive(), accepted: z.boolean(), discrepancy: z.string().trim().min(3).optional() }).refine(value => value.accepted || !!value.discrepancy, 'Discrepancy required for rejected goods');
+const invoiceInput = z.object({ orderId: z.string().uuid(), number: z.string().trim().min(3).max(80), amount: z.number().positive(), dueAt: z.coerce.date() });
+const approvedOrders = ['APPROVED', 'ACTIVE', 'COMPLETED'];
+
+@ApiTags('fulfillment')
+@ApiBearerAuth()
+@UseGuards(AuthGuard)
+@Controller('fulfillment')
+export class FulfillmentController {
+  private async order(request: AuthRequest, id: string) {
+    const order = await prisma.procurementRecord.findUnique({ where: { id }, include: { lines: true } });
+    if (!order || order.type !== 'orders') throw new NotFoundException('Purchase order not found');
+    if (request.profile.role === 'VENDOR' && order.vendorId !== request.profile.vendorId) throw new ForbiddenException();
+    if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'WAREHOUSE', 'VENDOR', 'MANAGEMENT', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+    return order;
+  }
+
+  @Get('orders/:id/receipts')
+  async receipts(@Req() request: AuthRequest, @Param('id') id: string) {
+    await this.order(request, id);
+    return prisma.receipt.findMany({ where: { recordId: id }, include: { line: true }, orderBy: { receivedAt: 'desc' } });
+  }
+
+  @Post('orders/:id/receipts')
+  async receive(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'WAREHOUSE'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = receiptInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const order = await tx.procurementRecord.findUnique({ where: { id }, include: { lines: true } });
+      if (!order || order.type !== 'orders') throw new NotFoundException('Purchase order not found');
+      if (!approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
+      const line = order.lines.find(item => item.id === parsed.data.lineId);
+      if (!line) throw new BadRequestException('Line does not belong to this purchase order');
+      const previous = await tx.receipt.aggregate({ where: { lineId: line.id, accepted: true }, _sum: { quantity: true } });
+      if (parsed.data.accepted && Number(previous._sum.quantity ?? 0) + parsed.data.quantity > Number(line.quantity) + 0.0001) throw new ConflictException('Accepted quantity exceeds ordered quantity');
+      const receipt = await tx.receipt.create({ data: { recordId: id, lineId: line.id, quantity: parsed.data.quantity, accepted: parsed.data.accepted, discrepancy: parsed.data.discrepancy } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: parsed.data.accepted ? 'RECEIVE_GOODS' : 'REJECT_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, lineId: line.id, quantity: parsed.data.quantity } } });
+      return receipt;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  @Get('invoices')
+  invoices(@Req() request: AuthRequest) {
+    if (!['SUPER_ADMIN', 'VENDOR', 'FINANCE', 'PROCUREMENT_MANAGER', 'MANAGEMENT', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+    return prisma.invoice.findMany({ where: request.profile.role === 'VENDOR' ? { record: { vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : {}, include: { record: { select: { number: true, title: true, vendorId: true } } }, orderBy: { createdAt: 'desc' }, take: 100 });
+  }
+
+  @Post('invoices')
+  async createInvoice(@Req() request: AuthRequest, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'VENDOR', 'FINANCE'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = invoiceInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const order = await this.order(request, parsed.data.orderId);
+    if (!approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
+    if (parsed.data.amount > Number(order.amount ?? 0)) throw new BadRequestException('Invoice exceeds purchase order value');
+    return prisma.$transaction(async tx => {
+      const invoice = await tx.invoice.create({ data: { recordId: order.id, number: parsed.data.number, amount: parsed.data.amount, dueAt: parsed.data.dueAt } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_INVOICE', entity: 'invoice', entityId: invoice.id, after: { orderId: order.id, amount: parsed.data.amount } } });
+      return invoice;
+    });
+  }
+
+  @Get('invoices/:id')
+  async invoice(@Req() request: AuthRequest, @Param('id') id: string) {
+    const invoice = await prisma.invoice.findUnique({ where: { id }, include: { record: { include: { lines: true } }, documents: true } });
+    if (!invoice) throw new NotFoundException();
+    await this.order(request, invoice.recordId);
+    return invoice;
+  }
+
+  @Post('invoices/:id/verify')
+  async verifyInvoice(@Req() request: AuthRequest, @Param('id') id: string) {
+    if (!['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role)) throw new ForbiddenException();
+    return prisma.$transaction(async tx => {
+      const invoice = await tx.invoice.findUnique({ where: { id }, include: { record: { include: { lines: true } }, documents: true } });
+      if (!invoice) throw new NotFoundException();
+      if (invoice.status !== 'SUBMITTED') throw new ConflictException('Invoice is not awaiting verification');
+      if (!invoice.documents.some(document => document.purpose === 'INVOICE')) throw new BadRequestException('Invoice document required');
+      const order = invoice.record;
+      if (!approvedOrders.includes(order.status)) throw new ConflictException('Purchase order is not approved');
+      const received = await tx.receipt.groupBy({ by: ['lineId'], where: { recordId: order.id, accepted: true }, _sum: { quantity: true } });
+      const values = order.lines.map(line => {
+        const quantity = Math.min(Number(line.quantity), Number(received.find(item => item.lineId === line.id)?._sum.quantity ?? 0));
+        return { quantity, unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) / Number(line.quantity) * quantity };
+      });
+      const receivedValue = calculateOrderTotal(values);
+      const previous = await tx.invoice.aggregate({ where: { recordId: order.id, status: { in: ['IN_REVIEW', 'APPROVED', 'PAID'] }, id: { not: id } }, _sum: { amount: true } });
+      if (Number(invoice.amount) > Number(order.amount ?? 0) || Number(invoice.amount) + Number(previous._sum.amount ?? 0) > receivedValue + 0.01) throw new ConflictException('Three-way match failed: invoiced value exceeds accepted receipts or PO');
+      const updated = await tx.invoice.update({ where: { id, status: 'SUBMITTED' }, data: { status: 'IN_REVIEW', verifiedAt: new Date(), verifiedById: request.profile.id } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'VERIFY_INVOICE', entity: 'invoice', entityId: id, after: { receivedValue, amount: String(updated.amount) } } });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  @Post('invoices/:id/approve')
+  async approveInvoice(@Req() request: AuthRequest, @Param('id') id: string) {
+    if (!['SUPER_ADMIN', 'FINANCE', 'MANAGEMENT'].includes(request.profile.role)) throw new ForbiddenException();
+    return prisma.$transaction(async tx => {
+      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id } });
+      if (invoice.status !== 'IN_REVIEW') throw new ConflictException('Verified invoice required');
+      const updated = await tx.invoice.update({ where: { id, status: 'IN_REVIEW' }, data: { status: 'APPROVED', approvedAt: new Date(), approvedById: request.profile.id } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'APPROVE_INVOICE', entity: 'invoice', entityId: id } });
+      return updated;
+    });
+  }
+
+  @Post('invoices/:id/paid')
+  async markPaid(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = z.object({ paymentReference: z.string().trim().min(3).max(200) }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { documents: true } });
+      if (invoice.status !== 'APPROVED') throw new ConflictException('Approved invoice required');
+      if (!invoice.documents.some(document => document.purpose === 'PAYMENT_PROOF')) throw new BadRequestException('Payment proof required');
+      const order = await tx.procurementRecord.findUniqueOrThrow({ where: { id: invoice.recordId } });
+      if (!order.budgetId || Number(order.reservedAmount) + 0.01 < Number(invoice.amount)) throw new ConflictException('Order budget commitment is insufficient');
+      await tx.procurementRecord.update({ where: { id: order.id }, data: { reservedAmount: { decrement: invoice.amount } } });
+      await tx.budget.update({ where: { id: order.budgetId }, data: { committed: { decrement: invoice.amount }, spent: { increment: invoice.amount } } });
+      const updated = await tx.invoice.update({ where: { id, status: 'APPROVED' }, data: { status: 'PAID', paymentReference: parsed.data.paymentReference, paidAt: new Date() } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'MARK_INVOICE_PAID', entity: 'invoice', entityId: id, after: { reference: parsed.data.paymentReference } } });
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+}

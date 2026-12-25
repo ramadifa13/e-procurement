@@ -1,0 +1,378 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  REQUESTER
+  PROCUREMENT_OFFICER
+  PROCUREMENT_MANAGER
+  TENDER_COMMITTEE
+  FINANCE
+  WAREHOUSE
+  LEGAL
+  MANAGEMENT
+  AUDITOR
+  VENDOR
+}
+
+enum RecordStatus {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  REVISION_REQUIRED
+  PUBLISHED
+  OPEN
+  CLOSED
+  AWARDED
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  PAID
+}
+
+model UserProfile {
+  id String @id @db.Uuid
+  email String @unique
+  name String
+  role Role
+  divisionId String? @db.Uuid
+  division Division? @relation(fields: [divisionId], references: [id])
+  vendorId String? @db.Uuid
+  vendor Vendor? @relation(fields: [vendorId], references: [id])
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  records ProcurementRecord[] @relation("Owner")
+  approvals Approval[] @relation("Approver")
+}
+
+model Division {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique
+  code String @unique
+  users UserProfile[]
+  records ProcurementRecord[]
+  budgets Budget[]
+}
+
+model Category {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique
+  kind String
+  records ProcurementRecord[]
+  vendors VendorCategory[]
+}
+
+model Vendor {
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  email String @unique
+  taxId String? @unique
+  status RecordStatus @default(IN_REVIEW)
+  blacklisted Boolean @default(false)
+  address String?
+  phone String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  users UserProfile[]
+  categories VendorCategory[]
+  documents Document[]
+  bids Bid[]
+  records ProcurementRecord[]
+  reviews PerformanceReview[]
+  invitations OpportunityInvitation[]
+}
+
+model VendorCategory {
+  vendorId String @db.Uuid
+  categoryId String @db.Uuid
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+  category Category @relation(fields: [categoryId], references: [id])
+  @@id([vendorId, categoryId])
+}
+
+model Budget {
+  id String @id @default(uuid()) @db.Uuid
+  divisionId String @db.Uuid
+  division Division @relation(fields: [divisionId], references: [id])
+  year Int
+  source String
+  allocation Decimal @db.Decimal(18,2)
+  committed Decimal @default(0) @db.Decimal(18,2)
+  spent Decimal @default(0) @db.Decimal(18,2)
+  records ProcurementRecord[]
+  @@unique([divisionId, year, source])
+}
+
+model ProcurementRecord {
+  id String @id @default(uuid()) @db.Uuid
+  number String @unique
+  type String
+  title String
+  description String?
+  status RecordStatus @default(DRAFT)
+  ownerId String @db.Uuid
+  owner UserProfile @relation("Owner", fields: [ownerId], references: [id])
+  divisionId String? @db.Uuid
+  division Division? @relation(fields: [divisionId], references: [id])
+  categoryId String? @db.Uuid
+  category Category? @relation(fields: [categoryId], references: [id])
+  budgetId String? @db.Uuid
+  budget Budget? @relation(fields: [budgetId], references: [id])
+  reservedAmount Decimal @default(0) @db.Decimal(18,2)
+  vendorId String? @db.Uuid
+  vendor Vendor? @relation(fields: [vendorId], references: [id])
+  parentId String? @db.Uuid
+  parent ProcurementRecord? @relation("Lineage", fields: [parentId], references: [id])
+  children ProcurementRecord[] @relation("Lineage")
+  amount Decimal? @db.Decimal(18,2)
+  currency String @default("IDR")
+  priority String?
+  startsAt DateTime?
+  dueAt DateTime?
+  closedAt DateTime?
+  data Json @default("{}")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lines RecordLine[]
+  approvals Approval[]
+  documents Document[]
+  bids Bid[]
+  receipts Receipt[]
+  invoices Invoice[]
+  milestones ContractMilestone[]
+  obligations ContractObligation[]
+  addenda ContractAddendum[]
+  performanceReviews PerformanceReview[]
+  invitations OpportunityInvitation[]
+  @@index([type, status, createdAt])
+  @@index([divisionId, type])
+  @@index([vendorId, type])
+}
+
+model RecordLine {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  description String
+  unit String
+  quantity Decimal @db.Decimal(18,3)
+  unitPrice Decimal @db.Decimal(18,2)
+  taxRate Decimal @default(0) @db.Decimal(5,2)
+  discount Decimal @default(0) @db.Decimal(18,2)
+  receipts Receipt[]
+}
+
+model ApprovalRule {
+  id String @id @default(uuid()) @db.Uuid
+  recordType String
+  divisionId String? @db.Uuid
+  minAmount Decimal @default(0) @db.Decimal(18,2)
+  maxAmount Decimal? @db.Decimal(18,2)
+  step Int
+  role Role
+  active Boolean @default(true)
+  @@index([recordType, divisionId, step])
+}
+
+model Approval {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  step Int
+  role Role
+  approverId String? @db.Uuid
+  approver UserProfile? @relation("Approver", fields: [approverId], references: [id])
+  status RecordStatus @default(IN_REVIEW)
+  note String?
+  actedAt DateTime?
+  delegatedToId String? @db.Uuid
+  @@index([recordId, step])
+}
+
+model Bid {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  vendorId String @db.Uuid
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+  amount Decimal @db.Decimal(18,2)
+  technicalScore Decimal? @db.Decimal(5,2)
+  adminScore Decimal? @db.Decimal(5,2)
+  priceScore Decimal? @db.Decimal(5,2)
+  data Json @default("{}")
+  submittedAt DateTime @default(now())
+  openedAt DateTime?
+  @@unique([recordId, vendorId])
+}
+
+model OpportunityInvitation {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  vendorId String @db.Uuid
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+  status String @default("INVITED")
+  invitedAt DateTime @default(now())
+  registeredAt DateTime?
+  @@unique([recordId, vendorId])
+  @@index([vendorId, status])
+}
+
+model Receipt {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id])
+  lineId String @db.Uuid
+  line RecordLine @relation(fields: [lineId], references: [id])
+  quantity Decimal @db.Decimal(18,3)
+  accepted Boolean
+  discrepancy String?
+  receivedAt DateTime @default(now())
+  @@index([recordId, lineId])
+}
+
+model Invoice {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id])
+  number String @unique
+  amount Decimal @db.Decimal(18,2)
+  dueAt DateTime
+  status RecordStatus @default(SUBMITTED)
+  verifiedAt DateTime?
+  verifiedById String? @db.Uuid
+  approvedAt DateTime?
+  approvedById String? @db.Uuid
+  paymentReference String?
+  paidAt DateTime?
+  createdAt DateTime @default(now())
+  documents Document[]
+}
+
+model ContractMilestone {
+  id String @id @default(uuid()) @db.Uuid
+  contractId String @db.Uuid
+  contract ProcurementRecord @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  title String
+  dueAt DateTime
+  amount Decimal @default(0) @db.Decimal(18,2)
+  status RecordStatus @default(OPEN)
+  completedAt DateTime?
+  note String?
+  createdAt DateTime @default(now())
+  @@index([contractId, dueAt])
+}
+
+model ContractObligation {
+  id String @id @default(uuid()) @db.Uuid
+  contractId String @db.Uuid
+  contract ProcurementRecord @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  title String
+  dueAt DateTime
+  status RecordStatus @default(OPEN)
+  completedAt DateTime?
+  note String?
+  createdAt DateTime @default(now())
+  @@index([contractId, dueAt])
+}
+
+model ContractAddendum {
+  id String @id @default(uuid()) @db.Uuid
+  contractId String @db.Uuid
+  contract ProcurementRecord @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  number String @unique
+  description String
+  deltaAmount Decimal @default(0) @db.Decimal(18,2)
+  newDueAt DateTime?
+  status RecordStatus @default(SUBMITTED)
+  note String?
+  approvedById String? @db.Uuid
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([contractId, status])
+}
+
+model Document {
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  storagePath String @unique
+  mimeType String
+  size Int
+  purpose String?
+  recordId String? @db.Uuid
+  record ProcurementRecord? @relation(fields: [recordId], references: [id])
+  vendorId String? @db.Uuid
+  vendor Vendor? @relation(fields: [vendorId], references: [id])
+  invoiceId String? @db.Uuid
+  invoice Invoice? @relation(fields: [invoiceId], references: [id])
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  title String
+  message String
+  dedupeKey String? @unique
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, readAt])
+}
+
+model PerformanceWeights {
+  id String @id @default(uuid()) @db.Uuid
+  activeKey String? @unique
+  quality Decimal @db.Decimal(5,2)
+  timeliness Decimal @db.Decimal(5,2)
+  price Decimal @db.Decimal(5,2)
+  compliance Decimal @db.Decimal(5,2)
+  service Decimal @db.Decimal(5,2)
+  continueMin Decimal @db.Decimal(5,2)
+  improveMin Decimal @db.Decimal(5,2)
+  createdAt DateTime @default(now())
+}
+
+model PerformanceReview {
+  id String @id @default(uuid()) @db.Uuid
+  vendorId String @db.Uuid
+  vendor Vendor @relation(fields: [vendorId], references: [id])
+  orderId String @db.Uuid
+  order ProcurementRecord @relation(fields: [orderId], references: [id])
+  period String
+  quality Decimal @db.Decimal(5,2)
+  timeliness Decimal @db.Decimal(5,2)
+  price Decimal @db.Decimal(5,2)
+  compliance Decimal @db.Decimal(5,2)
+  service Decimal @db.Decimal(5,2)
+  total Decimal @db.Decimal(5,2)
+  recommendation String
+  notes String?
+  reviewerId String @db.Uuid
+  createdAt DateTime @default(now())
+  @@unique([vendorId, orderId, period])
+  @@index([vendorId, createdAt])
+}
+
+model AuditLog {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String @db.Uuid
+  action String
+  entity String
+  entityId String
+  before Json?
+  after Json?
+  createdAt DateTime @default(now())
+  @@index([entity, entityId, createdAt])
+}

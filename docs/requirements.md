@@ -1,0 +1,41 @@
+# Requirement checklist and roadmap
+
+Source: `E-ProcurementRevisi.docx`. The document describes features and roles; it does not specify approval thresholds, scoring weights, or document templates. These must be configurable.
+
+## Modules
+
+- [ ] 01 Dashboard: procurement value, budget realization, statuses, approvals, tenders, POs, contracts, vendor statistics, monthly and yearly charts.
+- [ ] 02 Planning: annual and division plans, categories, estimates, funding, schedules, realization, allocation controls.
+- [ ] 03 PR: unit requests, specifications, quantity, price, priority, supporting documents, numbering, statuses, history.
+- [ ] 04 Approval: amount and division routing, approve/reject/revise, notes, delegation, notifications, audit history.
+- [ ] 05 Vendor management: profiles, classification, legal documents, verification, AVL, expiry, active status, blacklist, transactions.
+- [ ] 06 Vendor portal: registration, profile and legal uploads, opportunities, bids, tender and PO/contract status, invoices, notifications.
+- [ ] 07 RFQ: creation, category vendor selection, invitations, deadlines, online bids, price comparison, clarification, negotiation, award, history.
+- [ ] 08 Tender: open/restricted packages, schedule, publication, invitations, documents, registration, aanwijzing, sealed bids, opening, clarification, negotiation, award, announcement, minutes.
+- [ ] 09 Evaluation: administrative/technical/price scores, weights, comparison, ranking, recommendation, approval, minutes.
+- [ ] 10 PO: RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, approval, dispatch, revision/cancellation, monitoring, print/export.
+- [ ] 11 Contracts: registry, files, value, period, milestones, progress, addenda, expiry, obligations, renewal/termination, history.
+- [ ] 12 Receipt: PO verification, quantity and quality, partial/full receipt, discrepancies, returns, BAST, evidence, delivery tracking.
+- [ ] 13 Invoice: vendor submission, registration, document check, three-way match, approval, due date, payment state/proof, history.
+- [ ] 14 Vendor performance: configurable quality/timeliness/price/compliance/service weights, scorecards, ranking, history, recommendation.
+- [ ] 15 Reports: daily/monthly/yearly, division/category, budgets, PR/PO, tenders, contracts, vendors, efficiency, Excel/PDF.
+- [ ] 16 Administration: users, RBAC, organization, catalog, approval workflow, templates, email/in-app notifications, audit/activity, backup/restore, REST API.
+
+## Cross-cutting acceptance
+
+- [ ] Supabase authentication and all 11 roles: Super Administrator, Requester, Procurement Officer, Procurement Manager, Tender Committee, Finance, Warehouse / Receiving, Legal, Management, Auditor, Vendor.
+- [ ] PostgreSQL/Prisma persistence, Supabase Storage, serverless NestJS API with Swagger, transactions and validation.
+- [ ] Responsive Next.js UI using Tailwind and component libraries, dedicated complex forms, action menus, loading/empty/error states, confirmation and notifications.
+- [ ] Unit, integration and Playwright E2E coverage for modules, roles and workflows; lint, typecheck and production builds pass.
+- [ ] Migrations, test seed, `.env.example`, README and Vercel/Supabase deployment instructions.
+
+## Roadmap
+
+1. Foundation: monorepo, database, authentication, permissions and audit.
+2. Master data and planning, PR and approval.
+3. Vendor portal, RFQ, tender and evaluation.
+4. PO, contract, receipt, invoice and performance.
+5. Dashboards, reports, exports, notifications and administration.
+6. Automated tests, responsive review, deployment verification and final audit.
+
+Progress: specification extracted; monorepo, Prisma schema and initial migration, authenticated NestJS API, vendor onboarding, staff invitations, configurable divisions/categories/budgets/approval rules, notifications, private document upload/download flow, sealed-bid evaluation and award, PO conversion and editing, line-level receipts, invoice verification/payment, contracts, performance scorecards, reporting, and dashboard views exist. Planning and requisitions have dedicated creation forms and budget checks. RFQ and tender creation selects approved requisitions and eligible vendors; tender registration, invitations, and vendor visibility rules are implemented. The initial migration and private storage bucket are applied in the connected Supabase project. All 11 seeded role accounts authenticated and mapped to database profiles. Live HTTP smoke tests passed for planning, requisition, RFQ, open tender, approvals, vendor registration, and bids. Ten unit tests, type checking, API and web builds pass locally; the built login page returned HTTP 200. Many document-specific features, full role and module E2E tests, responsive review, and Vercel deployment remain incomplete. Checkboxes remain open until each item is implemented and verified end to end.

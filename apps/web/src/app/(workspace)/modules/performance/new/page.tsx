@@ -1,0 +1,15 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { api } from '@/lib/api';
+type Order = { id: string; number: string; title: string; vendor: { name: string } | null };
+const dimensions = [{ key: 'quality', label: 'Quality' }, { key: 'timeliness', label: 'Timeliness' }, { key: 'price', label: 'Price alignment' }, { key: 'compliance', label: 'Contract compliance' }, { key: 'service', label: 'Service' }];
+export default function NewPerformancePage() {
+  const router = useRouter(); const [orders, setOrders] = useState<Order[]>([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { api<Order[]>('/performance/eligible-orders').then(setOrders).catch(e => setError(e.message)); }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget); const body = { orderId: String(data.get('orderId')), period: String(data.get('period')), notes: String(data.get('notes')) || undefined, ...Object.fromEntries(dimensions.map(item => [item.key, Number(data.get(item.key))])) }; try { const review = await api<{ vendorId: string }>('/performance/reviews', { method: 'POST', body: JSON.stringify(body) }); toast.success('Review saved'); router.push(`/modules/performance/${review.vendorId}`); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save review'); } finally { setBusy(false); } }
+  return <><Link href="/modules/performance" className="text-sm text-teal-700">← Vendor performance</Link><h1 className="mb-8 mt-4 text-3xl font-bold">New vendor review</h1><form onSubmit={submit} className="card max-w-3xl space-y-5 p-6"><label className="block text-sm font-medium">Received purchase order<select className="field mt-1" name="orderId" required><option value="">Select order</option>{orders.map(order => <option key={order.id} value={order.id}>{order.number} · {order.vendor?.name} · {order.title}</option>)}</select></label><label className="block text-sm font-medium">Review period<input className="field mt-1" type="month" name="period" defaultValue={new Date().toISOString().slice(0, 7)} required /></label><div className="grid gap-4 sm:grid-cols-2">{dimensions.map(item => <label className="block text-sm font-medium" key={item.key}>{item.label} (0–100)<input className="field mt-1" type="number" name={item.key} min="0" max="100" step="0.01" required /></label>)}</div><label className="block text-sm font-medium">Notes<textarea className="field mt-1" name="notes" maxLength={3000} /></label>{error && <p role="alert" className="text-sm text-red-600">{error}</p>}<div className="flex justify-end gap-3 border-t pt-5"><Link href="/modules/performance" className="rounded-xl border px-4 py-2">Cancel</Link><button className="btn" disabled={busy || orders.length === 0}>{busy ? 'Saving…' : 'Save review'}</button></div></form></>;
+}

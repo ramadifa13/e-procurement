@@ -1,0 +1,100 @@
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { prisma } from '@eproc/database';
+import { z } from 'zod';
+import { AuthGuard, AuthRequest, supabaseAdmin } from './auth.guard';
+import { can, ModuleName, modules } from './permissions';
+
+const bucket = 'procurement-documents';
+const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
+const fileFields = z.object({ name: z.string().trim().min(1).max(200), mimeType: z.enum(allowedMimes as [string, ...string[]]), size: z.number().int().positive().max(20 * 1024 * 1024), recordId: z.string().uuid().optional(), vendorId: z.string().uuid().optional(), invoiceId: z.string().uuid().optional(), purpose: z.enum(['INVOICE', 'PAYMENT_PROOF']).optional(), expiresAt: z.coerce.date().optional() });
+const oneTarget = (value: { recordId?: string; vendorId?: string; invoiceId?: string }) => [value.recordId, value.vendorId, value.invoiceId].filter(Boolean).length === 1;
+const fileInput = fileFields.refine(oneTarget, 'Provide exactly one document target');
+const completeInput = fileFields.extend({ path: z.string().min(1) }).refine(oneTarget, 'Provide exactly one document target');
+
+@ApiTags('documents')
+@ApiBearerAuth()
+@UseGuards(AuthGuard)
+@Controller('documents')
+export class DocumentsController {
+  private async authorize(request: AuthRequest, data: { recordId?: string; vendorId?: string; invoiceId?: string; purpose?: string }, write: boolean) {
+    if (data.invoiceId) {
+      const invoice = await prisma.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: true } });
+      if (!invoice) throw new NotFoundException();
+      const vendorOwns = request.profile.role === 'VENDOR' && invoice.record.vendorId === request.profile.vendorId;
+      const finance = ['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role);
+      if (!vendorOwns && !finance && !['PROCUREMENT_MANAGER', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+      if (write && !((data.purpose === 'INVOICE' && invoice.status === 'SUBMITTED' && (vendorOwns || finance)) || (data.purpose === 'PAYMENT_PROOF' && invoice.status === 'APPROVED' && finance))) throw new ForbiddenException();
+      return;
+    }
+    if (data.recordId) {
+      const record = await prisma.procurementRecord.findUnique({ where: { id: data.recordId } });
+      if (!record || !(record.type in modules)) throw new NotFoundException();
+      const module = record.type as ModuleName;
+      if (!can(request.profile.role, module, write ? 'write' : 'read')) throw new ForbiddenException();
+      if (request.profile.role === 'VENDOR' && record.vendorId !== request.profile.vendorId) {
+        const visibleStatus = ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(record.status);
+        const mode = record.data && typeof record.data === 'object' && !Array.isArray(record.data) ? record.data.mode : undefined;
+        const openTender = record.type === 'tenders' && mode === 'OPEN' && visibleStatus;
+        const invited = visibleStatus && !!request.profile.vendorId && !!(await prisma.opportunityInvitation.findUnique({ where: { recordId_vendorId: { recordId: record.id, vendorId: request.profile.vendorId } } }));
+        if (!openTender && !invited) throw new ForbiddenException();
+      }
+      if (request.profile.role === 'REQUESTER' && record.ownerId !== request.profile.id) throw new ForbiddenException();
+      if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) throw new BadRequestException('Documents can only be added to editable records');
+      return;
+    }
+    if (data.vendorId) {
+      if (request.profile.role === 'VENDOR' && data.vendorId === request.profile.vendorId) return;
+      if (['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'AUDITOR'].includes(request.profile.role) && !write) return;
+      if (['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(request.profile.role) && write) return;
+    }
+    throw new ForbiddenException();
+  }
+
+  @Post('upload-intent')
+  async uploadIntent(@Req() request: AuthRequest, @Body() body: unknown) {
+    const parsed = fileInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    await this.authorize(request, parsed.data, true);
+    const key = `${request.profile.id}/${parsed.data.recordId ?? parsed.data.vendorId ?? parsed.data.invoiceId}/${crypto.randomUUID()}`;
+    const { data, error } = await supabaseAdmin().storage.from(bucket).createSignedUploadUrl(key);
+    if (error || !data) throw new BadRequestException(error?.message ?? 'Unable to start upload');
+    return { path: key, token: data.token, bucket };
+  }
+
+  @Post('complete')
+  async complete(@Req() request: AuthRequest, @Body() body: unknown) {
+    const parsed = completeInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    await this.authorize(request, parsed.data, true);
+    const { name, mimeType, size, recordId, vendorId, invoiceId, purpose, expiresAt, path } = parsed.data;
+    if (!path.startsWith(`${request.profile.id}/${recordId ?? vendorId ?? invoiceId}/`)) throw new ForbiddenException('Invalid upload path');
+    const { data: object, error } = await supabaseAdmin().storage.from(bucket).info(path);
+    if (error || !object) throw new BadRequestException('Uploaded file was not found');
+    if (object.size !== size || object.contentType !== mimeType) throw new BadRequestException('Uploaded file metadata does not match');
+    return prisma.$transaction(async tx => {
+      const document = await tx.document.create({ data: { name, mimeType, size, storagePath: path, recordId, vendorId, invoiceId, purpose, expiresAt } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPLOAD_DOCUMENT', entity: 'document', entityId: document.id, after: { name, recordId, vendorId, invoiceId, purpose } } });
+      return document;
+    });
+  }
+
+  @Get('record/:recordId')
+  async recordDocuments(@Req() request: AuthRequest, @Param('recordId') recordId: string) { await this.authorize(request, { recordId }, false); return prisma.document.findMany({ where: { recordId }, orderBy: { createdAt: 'desc' } }); }
+
+  @Get('vendor/:vendorId')
+  async vendorDocuments(@Req() request: AuthRequest, @Param('vendorId') vendorId: string) { await this.authorize(request, { vendorId }, false); return prisma.document.findMany({ where: { vendorId }, orderBy: { createdAt: 'desc' } }); }
+
+  @Get('invoice/:invoiceId')
+  async invoiceDocuments(@Req() request: AuthRequest, @Param('invoiceId') invoiceId: string) { await this.authorize(request, { invoiceId }, false); return prisma.document.findMany({ where: { invoiceId }, orderBy: { createdAt: 'desc' } }); }
+
+  @Get(':id/download')
+  async download(@Req() request: AuthRequest, @Param('id') id: string) {
+    const document = await prisma.document.findUnique({ where: { id } });
+    if (!document) throw new NotFoundException();
+    await this.authorize(request, { recordId: document.recordId ?? undefined, vendorId: document.vendorId ?? undefined, invoiceId: document.invoiceId ?? undefined }, false);
+    const { data, error } = await supabaseAdmin().storage.from(bucket).createSignedUrl(document.storagePath, 60, { download: document.name });
+    if (error || !data) throw new BadRequestException(error?.message ?? 'Unable to download file');
+    return { url: data.signedUrl };
+  }
+}

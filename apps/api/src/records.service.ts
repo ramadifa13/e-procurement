@@ -1,0 +1,125 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, prisma, RecordStatus, UserProfile } from '@eproc/database';
+import { recordInput } from './records.dto';
+import { ModuleName } from './permissions';
+import { calculateOrderTotal } from './workflow.math';
+
+const prefixes: Record<ModuleName, string> = { planning: 'PLAN', requisitions: 'PR', rfqs: 'RFQ', tenders: 'TND', evaluations: 'EVAL', orders: 'PO', contracts: 'CTR', receipts: 'RCV', invoices: 'INV', performance: 'PERF' };
+
+@Injectable()
+export class RecordsService {
+  scope(profile: UserProfile, module: ModuleName): Prisma.ProcurementRecordWhereInput {
+    const where: Prisma.ProcurementRecordWhereInput = { type: module };
+    if (profile.role === 'REQUESTER') {
+      if (module === 'planning') where.divisionId = profile.divisionId ?? '00000000-0000-0000-0000-000000000000';
+      else where.ownerId = profile.id;
+    }
+    if (profile.role === 'VENDOR') {
+      const vendorId = profile.vendorId ?? '00000000-0000-0000-0000-000000000000';
+      if (module === 'rfqs' || module === 'tenders') where.OR = [{ vendorId }, { invitations: { some: { vendorId } }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } }, ...(module === 'tenders' ? [{ data: { path: ['mode'], equals: 'OPEN' }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } } as Prisma.ProcurementRecordWhereInput] : [])];
+      else where.vendorId = vendorId;
+    }
+    return where;
+  }
+
+  async list(profile: UserProfile, module: ModuleName, query: { search?: string; status?: RecordStatus; page?: string; pageSize?: string }) {
+    const page = Math.max(1, Number(query.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
+    const where: Prisma.ProcurementRecordWhereInput = { AND: [this.scope(profile, module), query.search ? { OR: [{ title: { contains: query.search, mode: 'insensitive' } }, { number: { contains: query.search, mode: 'insensitive' } }] } : {}, query.status ? { status: query.status } : {}] };
+    const [items, total] = await prisma.$transaction([prisma.procurementRecord.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { vendor: true, division: true, category: true } }), prisma.procurementRecord.count({ where })]);
+    return { items, total, page, pageSize };
+  }
+
+  async get(profile: UserProfile, module: ModuleName, id: string) {
+    const record = await prisma.procurementRecord.findFirst({ where: { AND: [this.scope(profile, module), { id }] }, include: { lines: true, approvals: profile.role === 'VENDOR' ? false : true, documents: true, receipts: profile.role === 'VENDOR' ? false : true, invoices: profile.role === 'VENDOR' ? false : true, children: { where: { type: 'orders' }, select: { id: true, number: true } }, invitations: profile.role === 'VENDOR' ? { where: { vendorId: profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : { include: { vendor: true } } } });
+    if (!record) throw new NotFoundException();
+    return record;
+  }
+
+  async create(profile: UserProfile, module: ModuleName, body: unknown) {
+    if (!['planning', 'requisitions', 'rfqs', 'tenders'].includes(module)) throw new BadRequestException('Create this record through its workflow');
+    const parsed = recordInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const input = parsed.data;
+    if (input.startsAt && input.dueAt && input.startsAt > input.dueAt) throw new BadRequestException('Completion must follow start date');
+    if (profile.role === 'REQUESTER' && input.divisionId && input.divisionId !== profile.divisionId) throw new BadRequestException('Use your own division');
+    if (profile.role === 'VENDOR' && input.vendorId !== profile.vendorId) throw new BadRequestException('Use your own vendor');
+    return prisma.$transaction(async tx => {
+      let divisionId = input.divisionId;
+      let categoryId = input.categoryId;
+      let budgetId = input.budgetId;
+      let amount = input.amount;
+      if (module === 'planning') {
+        if (!budgetId || !divisionId || !categoryId || !amount || !input.dueAt) throw new BadRequestException('Plan requires budget, division, category, estimate and schedule');
+        const budget = await tx.budget.findUnique({ where: { id: budgetId } });
+        if (!budget || budget.divisionId !== divisionId || budget.year !== input.dueAt.getFullYear()) throw new BadRequestException('Budget must match plan division and year');
+        const existing = await tx.procurementRecord.aggregate({ where: { type: 'planning', budgetId, status: { not: 'CANCELLED' } }, _sum: { amount: true } });
+        if (Number(existing._sum.amount ?? 0) + amount > Number(budget.allocation) + 0.01) throw new ConflictException('Plans exceed budget allocation');
+      }
+      if (module === 'requisitions') {
+        if (!input.parentId || !input.lines.length) throw new BadRequestException('Requisition requires an approved plan and items');
+        const plan = await tx.procurementRecord.findUnique({ where: { id: input.parentId } });
+        if (!plan || plan.type !== 'planning' || plan.status !== 'APPROVED' || !plan.budgetId) throw new ConflictException('Approved procurement plan required');
+        if (profile.divisionId !== plan.divisionId && profile.role !== 'SUPER_ADMIN') throw new BadRequestException('Plan must belong to your division');
+        divisionId = plan.divisionId ?? undefined; categoryId = plan.categoryId ?? undefined; budgetId = plan.budgetId;
+        const total = calculateOrderTotal(input.lines);
+        if (total <= 0 || amount !== undefined && Math.abs(total - amount) > 0.01) throw new BadRequestException('Requisition amount must match item total');
+        amount = total;
+      }
+      if (module === 'rfqs' || module === 'tenders') {
+        if (!input.parentId || !input.dueAt || input.dueAt <= new Date()) throw new BadRequestException('Sourcing requires an approved requisition and future bid deadline');
+        const requisition = await tx.procurementRecord.findUnique({ where: { id: input.parentId } });
+        if (!requisition || requisition.type !== 'requisitions' || requisition.status !== 'APPROVED') throw new ConflictException('Approved requisition required');
+        divisionId = requisition.divisionId ?? undefined; categoryId = requisition.categoryId ?? undefined; budgetId = requisition.budgetId ?? undefined; amount = Number(requisition.amount ?? 0);
+      }
+      const vendorIds = [...new Set(input.vendorIds ?? [])];
+      let mode: 'OPEN' | 'RESTRICTED' | undefined;
+      if (module === 'rfqs' || module === 'tenders') {
+        mode = module === 'rfqs' ? 'RESTRICTED' : input.data.mode === 'OPEN' ? 'OPEN' : input.data.mode === 'RESTRICTED' ? 'RESTRICTED' : undefined;
+        if (!mode || (mode === 'RESTRICTED' && !vendorIds.length)) throw new BadRequestException('Restricted sourcing requires invited vendors');
+        if (vendorIds.length) {
+          const eligible = await tx.vendor.count({ where: { id: { in: vendorIds }, status: 'APPROVED', blacklisted: false, categories: { some: { categoryId } } } });
+          if (eligible !== vendorIds.length) throw new BadRequestException('Invited vendors must be approved and match the category');
+        }
+      }
+      const number = `${prefixes[module]}-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const record = await tx.procurementRecord.create({ data: { number, type: module, title: input.title, description: input.description, ownerId: profile.id, divisionId, categoryId, budgetId, vendorId: input.vendorId, parentId: input.parentId, amount, priority: input.priority, startsAt: input.startsAt, dueAt: input.dueAt, data: { ...input.data, ...(mode ? { mode } : {}) } as Prisma.InputJsonValue, lines: { create: input.lines }, invitations: { create: vendorIds.map(vendorId => ({ vendorId })) } }, include: { lines: true } });
+      await tx.auditLog.create({ data: { actorId: profile.id, action: 'CREATE', entity: module, entityId: record.id, after: { number, title: record.title } } });
+      return record;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  async update(profile: UserProfile, module: ModuleName, id: string, body: unknown) {
+    const parsed = recordInput.partial().safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    if (parsed.data.parentId !== undefined || parsed.data.budgetId !== undefined || parsed.data.divisionId !== undefined || parsed.data.categoryId !== undefined || parsed.data.vendorId !== undefined) throw new BadRequestException('Linked records, budget, division, category and vendor cannot be changed');
+    const current = await this.get(profile, module, id);
+    if (!['DRAFT', 'REVISION_REQUIRED'].includes(current.status)) throw new ConflictException('Only drafts or revision requests can be edited');
+    if (profile.role === 'REQUESTER' && current.ownerId !== profile.id) throw new ConflictException('Only your own records can be edited');
+    if (module === 'orders' && current.parentId && parsed.data.amount !== undefined && Math.abs(parsed.data.amount - Number(current.amount ?? 0)) > 0.01) throw new ConflictException('Awarded order amount cannot be changed');
+    if (['planning', 'requisitions', 'rfqs', 'tenders'].includes(module) && parsed.data.amount !== undefined) throw new BadRequestException('Amount is managed by the procurement workflow');
+    if (module === 'rfqs' || module === 'tenders') {
+      if (parsed.data.data?.mode !== undefined) throw new BadRequestException('Sourcing mode cannot be changed');
+      if (parsed.data.vendorIds && current.data && typeof current.data === 'object' && !Array.isArray(current.data) && current.data.mode === 'RESTRICTED' && !parsed.data.vendorIds.length) throw new BadRequestException('Restricted sourcing requires invited vendors');
+    }
+    const { lines, data, vendorIds, ...fields } = parsed.data;
+    if (lines && ['orders', 'requisitions'].includes(module)) {
+      const total = calculateOrderTotal(lines);
+      if (!lines.length || total <= 0 || Math.abs(total - Number(current.amount ?? 0)) > 0.01) throw new BadRequestException('Line total must match the approved amount');
+    }
+    return prisma.$transaction(async tx => {
+      if (vendorIds && (module === 'rfqs' || module === 'tenders')) {
+        const unique = [...new Set(vendorIds)];
+        const eligible = await tx.vendor.count({ where: { id: { in: unique }, status: 'APPROVED', blacklisted: false, categories: { some: { categoryId: current.categoryId ?? undefined } } } });
+        if (eligible !== unique.length) throw new BadRequestException('Invited vendors must be approved and match the category');
+        await tx.opportunityInvitation.deleteMany({ where: { recordId: id } });
+        if (unique.length) await tx.opportunityInvitation.createMany({ data: unique.map(vendorId => ({ recordId: id, vendorId })) });
+      }
+      if (lines) { await tx.recordLine.deleteMany({ where: { recordId: id } }); await tx.recordLine.createMany({ data: lines.map(line => ({ ...line, recordId: id })) }); }
+      const existingData = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? current.data : {};
+      const updated = await tx.procurementRecord.update({ where: { id }, data: { ...fields, ...(data ? { data: { ...existingData, ...data } as Prisma.InputJsonValue } : {}), version: { increment: 1 } } });
+      await tx.auditLog.create({ data: { actorId: profile.id, action: 'UPDATE', entity: module, entityId: id, before: { version: current.version }, after: { version: updated.version } } });
+      return updated;
+    });
+  }
+}
