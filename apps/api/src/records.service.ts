@@ -40,7 +40,7 @@ export class RecordsService {
   }
 
   async get(profile: UserProfile, module: ModuleName, id: string) {
-    const record = await prisma.procurementRecord.findFirst({ where: { AND: [this.scope(profile, module), { id }] }, include: { lines: true, vendor: profile.role === 'VENDOR' && !['orders', 'contracts'].includes(module) ? false : { select: { name: true } }, approvals: profile.role === 'VENDOR' ? false : true, receipts: profile.role === 'VENDOR' ? false : true, invoices: profile.role === 'VENDOR' ? false : true, children: profile.role === 'VENDOR' ? false : { where: { type: 'orders' }, select: { id: true, number: true } }, invitations: profile.role === 'VENDOR' ? { where: { vendorId: profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : { include: { vendor: true } } } });
+    const record = await prisma.procurementRecord.findFirst({ where: { AND: [this.scope(profile, module), { id }] }, include: { lines: true, vendor: profile.role === 'VENDOR' && !['orders', 'contracts'].includes(module) ? false : { select: { name: true } }, approvals: profile.role === 'VENDOR' ? false : true, children: profile.role === 'VENDOR' ? false : { where: { type: 'orders' }, select: { id: true, number: true } }, invitations: profile.role === 'VENDOR' ? { where: { vendorId: profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : { include: { vendor: true } } } });
     if (!record) throw new NotFoundException();
     if (profile.role === 'VENDOR') return ['rfqs', 'tenders'].includes(module) ? { ...record, vendorId: record.vendorId === profile.vendorId ? record.vendorId : null } : record;
     const history = await prisma.auditLog.findMany({ where: { entity: module, entityId: id }, orderBy: { createdAt: 'desc' }, take: 100 });
