@@ -87,7 +87,7 @@ export class RecordsService {
         }
       }
       const number = `${prefixes[module]}-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      const record = await tx.procurementRecord.create({ data: { number, type: module, title: input.title, description: input.description, ownerId: profile.id, divisionId, categoryId, budgetId, vendorId: input.vendorId, parentId: input.parentId, amount, priority: input.priority, startsAt: input.startsAt, dueAt: input.dueAt, data: { ...input.data, ...(mode ? { mode } : {}) } as Prisma.InputJsonValue, lines: { create: input.lines }, invitations: { create: vendorIds.map(vendorId => ({ vendorId })) } }, include: { lines: true } });
+      const record = await tx.procurementRecord.create({ data: { number, type: module, title: input.title, description: input.description, ownerId: profile.id, divisionId, categoryId, budgetId, vendorId: input.vendorId, parentId: input.parentId, amount, priority: input.priority, startsAt: module === 'tenders' ? input.startsAt ?? new Date() : input.startsAt, dueAt: input.dueAt, data: { ...input.data, ...(mode ? { mode } : {}) } as Prisma.InputJsonValue, lines: { create: input.lines }, invitations: { create: vendorIds.map(vendorId => ({ vendorId })) } }, include: { lines: true } });
       await tx.auditLog.create({ data: { actorId: profile.id, action: 'CREATE', entity: module, entityId: record.id, after: { number, title: record.title } } });
       return record;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

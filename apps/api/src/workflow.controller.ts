@@ -391,10 +391,13 @@ export class WorkflowController {
       record.dueAt <= new Date()
     )
       throw new ConflictException('Approved opportunity with a future deadline required');
+    if (module === 'tenders' && !(await prisma.document.count({ where: { recordId: id } })))
+      throw new ConflictException('Upload tender documents before publication');
     return prisma.$transaction(async (tx) => {
+      const currentData = record.data && typeof record.data === 'object' && !Array.isArray(record.data) ? record.data : {};
       const updated = await tx.procurementRecord.update({
         where: { id, status: record.status },
-        data: { status: 'PUBLISHED' },
+        data: { status: 'PUBLISHED', data: { ...currentData, publishedAt: new Date().toISOString() } as Prisma.InputJsonValue },
       });
       const invitations = await tx.opportunityInvitation.findMany({
         where: { recordId: id },
@@ -435,6 +438,8 @@ export class WorkflowController {
       tender.dueAt <= new Date()
     )
       throw new ConflictException('Tender registration is closed');
+    if (tender.startsAt && tender.startsAt > new Date())
+      throw new ConflictException('Tender registration has not opened yet');
     const vendor = tender.categoryId
       ? await prisma.vendor.findFirst({
           where: { id: request.profile.vendorId, ...eligibleVendorWhere(tender.categoryId) },
@@ -500,6 +505,8 @@ export class WorkflowController {
       record.dueAt <= new Date()
     )
       throw new ConflictException('Bidding is closed');
+    if (module === 'tenders' && record.startsAt && record.startsAt > new Date())
+      throw new ConflictException('Tender bidding has not opened yet');
     if (
       !record.invitations.some(
         (item) => item.vendorId === vendor.id && (module === 'rfqs' || item.status === 'REGISTERED')

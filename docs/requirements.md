@@ -54,7 +54,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 02 — Procurement Planning [~]
 
 - [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents. Production smoke also verifies requester document access scoped to their division.
-- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented in the current source batch with division scoping; Vercel build remains pending.
+- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented with division scoping; Vercel build passed for `371918f`. Remaining planning source audit is open.
 
 #### 03 — Purchase Requisition [~]
 
@@ -84,7 +84,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [ ] Open/restricted schedule, announcement, attachment workflow, and complete tender source audit.
+- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented in the current source batch; Vercel build and complete tender source audit remain open.
 
 #### 09 — Bid Evaluation [~]
 
@@ -209,7 +209,8 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - RFQ detail incident: Vercel runtime logs for `/api/records/rfqs/525e4a72-6cf0-4722-98ed-a4e570a46e51` showed Prisma `P2022` because `Receipt.returned` was missing. On the user-confirmed isolated Supabase test project, remote `prisma migrate status` found three pending migrations; remote `prisma migrate deploy` applied `20261226010000_receipt_returns`, `20261226020000_receipt_certificate`, and `20261226030000_receipt_delivery_tracking`. A subsequent authenticated, read-only GET to that exact deployed RFQ API returned HTTP 200. Migration credentials were not recorded in the repository.
 - Source batch `e3cfa7a`: purchase-order cancellation with transactional budget restoration, dependency guards, reason and audit trail; approved-order dispatch with vendor notification; UI actions and history display. Interactive behavior remains unverified under the current source-focused process.
 - [Vercel deployment for `e3cfa7a`](https://vercel.com/rama-9abb/e-procurement/965uYdfg3zo54LaqekNUCyfWkdM7) completed successfully. Interactive purchase-order actions have not been executed; the build is evidence of compilation and deployment only.
-- Planning overview source batch: API aggregation by budget, division, year, and category plus a dedicated planning page for allocation, planned value, commitments, paid realization, and available balance. Vercel build pending after commit/push.
+- Planning overview source batch `371918f`: API aggregation by budget, division, year, and category plus a dedicated planning page for allocation, planned value, commitments, paid realization, and available balance. [Vercel build](https://vercel.com/rama-9abb/e-procurement/5h26mK36Gik7AebwPy7f34YJovZP) succeeded. Interactive behavior remains unverified.
+- Current tender source batch: scheduled registration/bidding start, publication timestamp, document requirement at publication, and tender detail schedule display. Vercel build pending after commit/push.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.

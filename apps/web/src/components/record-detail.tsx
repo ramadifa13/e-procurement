@@ -29,7 +29,9 @@ type RecordData = {
   amount: string | null;
   priority: string | null;
   dueAt: string | null;
+  startsAt: string | null;
   createdAt: string;
+  data?: { mode?: string; publishedAt?: string };
   approvals?: Approval[];
   children?: { id: string; number: string }[];
   invitations?: { vendorId: string; status: string }[];
@@ -195,6 +197,7 @@ export function RecordDetail({
     ['PUBLISHED', 'OPEN'].includes(record.status) &&
     !!record.dueAt &&
     new Date(record.dueAt) > new Date() &&
+    (module !== 'tenders' || !record.startsAt || new Date(record.startsAt) <= new Date()) &&
     bids.length === 0 &&
     (module === 'rfqs' || record.invitations?.some((invitation) => invitation.status === 'REGISTERED'));
   const mayRegister =
@@ -203,6 +206,7 @@ export function RecordDetail({
     ['PUBLISHED', 'OPEN'].includes(record.status) &&
     !!record.dueAt &&
     new Date(record.dueAt) > new Date() &&
+    (!record.startsAt || new Date(record.startsAt) <= new Date()) &&
     !record.invitations?.some((invitation) => invitation.status === 'REGISTERED');
   const mayEvaluate =
     sourcing &&
@@ -273,6 +277,7 @@ export function RecordDetail({
                 {record.dueAt ? formatDateTime(record.dueAt) : '—'}
               </dd>
             </div>
+            {module === 'tenders' && <><div><dt className="text-sm text-slate-500">Tender type</dt><dd className="font-medium">{record.data?.mode === 'RESTRICTED' ? 'Restricted' : 'Open'}</dd></div><div><dt className="text-sm text-slate-500">Registration and bidding opens</dt><dd className="font-medium">{record.startsAt ? formatDateTime(record.startsAt) : '—'}</dd></div>{record.data?.publishedAt && <div><dt className="text-sm text-slate-500">Published</dt><dd className="font-medium">{formatDateTime(record.data.publishedAt)}</dd></div>}</>}
           </dl>
           {record.lines.length > 0 && (
             <div className="mt-8">
@@ -421,7 +426,7 @@ export function RecordDetail({
       <DocumentPanel
         target={{ recordId: id }}
         editable={
-          record.ownerId === profile.id && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status)
+          record.ownerId === profile.id && (['DRAFT', 'REVISION_REQUIRED'].includes(record.status) || (module === 'tenders' && record.status === 'APPROVED'))
         }
       />
     </>

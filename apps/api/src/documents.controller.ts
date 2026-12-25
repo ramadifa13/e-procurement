@@ -44,7 +44,7 @@ export class DocumentsController {
         const ownDivisionPlan = !write && record.type === 'planning' && !!request.profile.divisionId && record.divisionId === request.profile.divisionId;
         if (record.ownerId !== request.profile.id && !ownDivisionPlan) throw new ForbiddenException();
       }
-      if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) throw new BadRequestException('Documents can only be added to editable records');
+      if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && !(record.type === 'tenders' && record.status === 'APPROVED')) throw new BadRequestException('Documents can only be added to editable records');
       return;
     }
     if (data.vendorId) {

@@ -62,6 +62,7 @@ export function SourcingForm({ module }: { module: Module }) {
           title: String(data.get('title')),
           description: String(data.get('description')),
           parentId: selected,
+          startsAt: module === 'tenders' ? new Date(String(data.get('startsAt'))).toISOString() : undefined,
           dueAt: new Date(String(data.get('dueAt'))).toISOString(),
           data: { mode },
           vendorIds,
@@ -124,6 +125,10 @@ export function SourcingForm({ module }: { module: Module }) {
             </select>
           </label>
         )}
+        {module === 'tenders' && <label className="block text-sm font-medium">
+          Registration and bidding opens
+          <input className="field mt-1" name="startsAt" type="datetime-local" required />
+        </label>}
         <label className="block text-sm font-medium">
           Bid deadline
           <input className="field mt-1" name="dueAt" type="datetime-local" required />
