@@ -7,10 +7,11 @@ import { can, ModuleName, modules } from './permissions';
 
 const bucket = 'procurement-documents';
 const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
-const fileFields = z.object({ name: z.string().trim().min(1).max(200), mimeType: z.enum(allowedMimes as [string, ...string[]]), size: z.number().int().positive().max(20 * 1024 * 1024), recordId: z.string().uuid().optional(), vendorId: z.string().uuid().optional(), invoiceId: z.string().uuid().optional(), purpose: z.enum(['INVOICE', 'PAYMENT_PROOF']).optional(), expiresAt: z.coerce.date().optional() });
+const fileFields = z.object({ name: z.string().trim().min(1).max(200), mimeType: z.enum(allowedMimes as [string, ...string[]]), size: z.number().int().positive().max(20 * 1024 * 1024), recordId: z.string().uuid().optional(), vendorId: z.string().uuid().optional(), invoiceId: z.string().uuid().optional(), purpose: z.enum(['INVOICE', 'PAYMENT_PROOF', 'LEGAL', 'TAX', 'LICENSE']).optional(), expiresAt: z.coerce.date().optional() });
 const oneTarget = (value: { recordId?: string; vendorId?: string; invoiceId?: string }) => [value.recordId, value.vendorId, value.invoiceId].filter(Boolean).length === 1;
-const fileInput = fileFields.refine(oneTarget, 'Provide exactly one document target');
-const completeInput = fileFields.extend({ path: z.string().min(1) }).refine(oneTarget, 'Provide exactly one document target');
+const validPurpose = (value: { vendorId?: string; invoiceId?: string; purpose?: string }) => value.vendorId ? ['LEGAL', 'TAX', 'LICENSE'].includes(value.purpose ?? '') : value.invoiceId ? ['INVOICE', 'PAYMENT_PROOF'].includes(value.purpose ?? '') : !value.purpose;
+const fileInput = fileFields.refine(oneTarget, 'Provide exactly one document target').refine(validPurpose, 'Document purpose must match its target');
+const completeInput = fileFields.extend({ path: z.string().min(1) }).refine(oneTarget, 'Provide exactly one document target').refine(validPurpose, 'Document purpose must match its target');
 
 @ApiTags('documents')
 @ApiBearerAuth()

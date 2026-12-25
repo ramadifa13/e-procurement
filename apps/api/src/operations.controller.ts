@@ -52,15 +52,43 @@ export class OperationsController {
     return prisma.vendor.create({ data: result.data });
   }
 
+  @Get('vendors/:id')
+  vendor(@Req() request: AuthRequest, @Param('id') id: string) {
+    this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR']);
+    return prisma.vendor.findUniqueOrThrow({ where: { id }, include: {
+      categories: { include: { category: true } },
+      records: { select: { id: true, number: true, type: true, status: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 },
+    } });
+  }
+
   @Patch('vendors/:id')
   async vendorUpdate(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER']);
-    const result = z.object({ name: z.string().min(2).optional(), address: z.string().optional(), phone: z.string().optional(), status: z.enum(['IN_REVIEW', 'APPROVED', 'REJECTED', 'ACTIVE']).optional(), blacklisted: z.boolean().optional() }).safeParse(body);
+    const result = z.object({ name: z.string().min(2).optional(), address: z.string().optional(), phone: z.string().optional(), status: z.enum(['IN_REVIEW', 'APPROVED', 'REJECTED', 'ACTIVE']).optional(), blacklisted: z.boolean().optional(), categoryIds: z.array(z.string().uuid()).max(100).optional(), reviewNote: z.string().trim().min(3).max(1000).optional() }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     return prisma.$transaction(async tx => {
       const before = await tx.vendor.findUniqueOrThrow({ where: { id } });
-      const after = await tx.vendor.update({ where: { id }, data: result.data });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_VENDOR', entity: 'vendor', entityId: id, before: { status: before.status, blacklisted: before.blacklisted }, after: { status: after.status, blacklisted: after.blacklisted } } });
+      const { categoryIds, reviewNote, ...fields } = result.data;
+      if ((fields.status === 'APPROVED' || fields.status === 'REJECTED' || fields.blacklisted === true) && !reviewNote) throw new BadRequestException('Review note is required for vendor decisions');
+      if (fields.blacklisted === true) fields.status = 'REJECTED';
+      const uniqueCategories = categoryIds ? [...new Set(categoryIds)] : undefined;
+      if (uniqueCategories) {
+        const count = await tx.category.count({ where: { id: { in: uniqueCategories } } });
+        if (count !== uniqueCategories.length) throw new BadRequestException('Unknown vendor category');
+      }
+      if ((fields.status ?? before.status) === 'APPROVED') {
+        if (fields.blacklisted ?? before.blacklisted) throw new BadRequestException('Blacklisted vendor cannot be approved');
+        const categoryCount = uniqueCategories ? uniqueCategories.length : await tx.vendorCategory.count({ where: { vendorId: id } });
+        if (!categoryCount) throw new BadRequestException('Assign at least one vendor category before approval');
+        const documentCount = await tx.document.count({ where: { vendorId: id, purpose: { in: ['LEGAL', 'TAX', 'LICENSE'] }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } });
+        if (!documentCount) throw new BadRequestException('A current legal document is required before approval');
+      }
+      if (uniqueCategories) {
+        await tx.vendorCategory.deleteMany({ where: { vendorId: id } });
+        if (uniqueCategories.length) await tx.vendorCategory.createMany({ data: uniqueCategories.map(categoryId => ({ vendorId: id, categoryId })) });
+      }
+      const after = await tx.vendor.update({ where: { id }, data: fields, include: { categories: { include: { category: true } } } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_VENDOR', entity: 'vendor', entityId: id, before: { status: before.status, blacklisted: before.blacklisted }, after: { status: after.status, blacklisted: after.blacklisted, categoryIds: after.categories.map(item => item.categoryId), ...(reviewNote ? { reviewNote } : {}) } } });
       return after;
     });
   }
@@ -85,5 +113,5 @@ export class OperationsController {
   divisions(@Req() request: AuthRequest) { this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'AUDITOR']); return prisma.division.findMany({ orderBy: { name: 'asc' } }); }
 
   @Get('categories')
-  categories(@Req() request: AuthRequest) { this.requireRole(request, ['REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'VENDOR', 'AUDITOR']); return prisma.category.findMany({ orderBy: { name: 'asc' } }); }
+  categories(@Req() request: AuthRequest) { this.requireRole(request, ['REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'FINANCE', 'MANAGEMENT', 'VENDOR', 'AUDITOR']); return prisma.category.findMany({ orderBy: { name: 'asc' } }); }
 }
