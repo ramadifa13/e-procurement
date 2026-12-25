@@ -204,3 +204,10 @@ The evidence below is inherited from the original checklist and has not been ind
 ## Verification ledger (append at each checkpoint)
 
 Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results, coverage gaps, pending items, and blockers. Never record secrets. No new execution evidence was produced by this policy revision.
+
+### Current execution ledger
+
+- Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
+- Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
+- Current result: the Actions UI still exposes only the original `bdc7fab` run as queued/in progress; no result is recorded as passed.
+- Pending: resolve GitHub Actions execution/visibility, provide deployed `PLAYWRIGHT_BASE_URL` and seeded E2E credential, then run Checkpoint A before Phase 2 and Checkpoint B after the redesign.
