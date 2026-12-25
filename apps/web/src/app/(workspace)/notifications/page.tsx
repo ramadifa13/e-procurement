@@ -32,9 +32,13 @@ export default function NotificationsPage() {
       toast.error(err instanceof Error ? err.message : 'Unable to update notification');
     }
   }
+  async function markAllRead() {
+    try { await api('/operations/notifications/read-all', { method: 'PATCH' }); setItems(current => current.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() }))); toast.success('All notifications marked as read'); }
+    catch (err) { toast.error(err instanceof Error ? err.message : 'Unable to update notifications'); }
+  }
   return (
     <>
-      <h1 className="mb-8 text-3xl font-bold">Notifications</h1>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4"><h1 className="text-3xl font-bold">Notifications</h1>{items.some(item => !item.readAt) && <button className="btn" onClick={() => void markAllRead()}>Mark all as read</button>}</div>
       <section className="card divide-y">
         {loading ? (
           <div className="p-8 text-slate-500" role="status">

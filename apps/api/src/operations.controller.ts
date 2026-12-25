@@ -116,6 +116,9 @@ export class OperationsController {
   @Patch('notifications/:id/read')
   notificationRead(@Req() request: AuthRequest, @Param('id') id: string) { return prisma.notification.update({ where: { id, userId: request.profile.id }, data: { readAt: new Date() } }); }
 
+  @Patch('notifications/read-all')
+  notificationReadAll(@Req() request: AuthRequest) { return prisma.notification.updateMany({ where: { userId: request.profile.id, readAt: null }, data: { readAt: new Date() } }); }
+
   @Get('reports/summary')
   async summary(@Req() request: AuthRequest) {
     this.requireRole(request, ['PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'AUDITOR']);
