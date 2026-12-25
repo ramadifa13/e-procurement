@@ -57,7 +57,7 @@ export function ConfirmationDialog({
           <span
             className={`rounded-xl p-3 ${danger ? 'bg-red-50 text-red-700' : 'bg-teal-50 text-teal-700'}`}
           >
-            <AlertTriangle size={20} />
+            <AlertTriangle size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <h2 id={`${dialogId}-title`} className="text-lg font-semibold text-slate-900">
@@ -75,7 +75,7 @@ export function ConfirmationDialog({
             onClick={onCancel}
             disabled={busy}
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
         {children}
