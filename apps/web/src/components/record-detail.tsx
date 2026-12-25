@@ -85,6 +85,9 @@ export function RecordDetail({
       });
       toast.success('Action completed');
       await reload();
+      if (path === 'bids') {
+        setBids(await api<Bid[]>(`/workflow/${module}/${id}/bids`));
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Action failed');
     } finally {
