@@ -22,6 +22,7 @@ type Vendor = {
   categories: { categoryId: string; category: Category }[];
   records: { id: string; number: string; type: string; status: string; amount: string | null }[];
 };
+type VendorHistory = { id: string; action: string; createdAt: string; before: unknown; after: unknown };
 
 export default function VendorDetailPage() {
   const id = useParams<{ id: string }>()?.id;
@@ -32,6 +33,7 @@ export default function VendorDetailPage() {
   const [reviewNote, setReviewNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState<VendorHistory[]>([]);
   const [confirmation, setConfirmation] = useState<{
     title: string;
     description: string;
@@ -53,12 +55,14 @@ export default function VendorDetailPage() {
       api<Vendor>(`/operations/vendors/${id}`),
       api<Category[]>('/operations/categories'),
       api<{ role: string }>('/operations/me'),
+      api<VendorHistory[]>(`/operations/vendors/${id}/history`),
     ])
-      .then(([vendorResult, categoryResult, profile]) => {
+      .then(([vendorResult, categoryResult, profile, historyResult]) => {
         setVendor(vendorResult);
         setCategoryIds(vendorResult.categories.map((item) => item.categoryId));
         setCategories(categoryResult);
         setRole(profile.role);
+        setHistory(historyResult);
       })
       .catch((cause) => setError(cause.message));
   }, [id]);
@@ -247,6 +251,10 @@ export default function VendorDetailPage() {
             <li className="p-5 text-sm text-slate-500">No transactions yet.</li>
           )}
         </ul>
+      </section>
+      <section className="card mt-6 p-6">
+        <h2 className="text-lg font-semibold">Vendor history</h2>
+        {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{new Date(item.createdAt).toLocaleString('id-ID')}</time></li>)}</ol>}
       </section>
     </>
   );

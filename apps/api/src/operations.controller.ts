@@ -105,7 +105,7 @@ export class OperationsController {
 
   @Get('vendors/:id/history')
   async vendorHistory(@Req() request: AuthRequest, @Param('id') id: string) {
-    this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'MANAGEMENT', 'AUDITOR']);
+    this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR']);
     await prisma.vendor.findUniqueOrThrow({ where: { id }, select: { id: true } });
     return prisma.auditLog.findMany({ where: { entity: 'vendor', entityId: id }, orderBy: { createdAt: 'desc' }, take: 100 });
   }
