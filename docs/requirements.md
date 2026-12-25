@@ -19,7 +19,7 @@ Status legend:
 - [x] Vercel serverless catch-all API deployment.
 - [x] Environment-based secrets and .env.example.
 - [x] Prisma schema, migrations, test seed, README, and deployment guide.
-- [~] Full production build and lint evidence must be rerun after the final UI changes.
+- [x] Full production build, lint, and typecheck passed after the latest UI/API changes (`pnpm run build`).
 
 ### B. Authentication, roles, security, and audit
 
