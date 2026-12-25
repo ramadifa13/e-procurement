@@ -49,7 +49,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 - [x] Procurement value, budget allocation/spent, approvals, requisitions, orders, tenders, contracts, vendors, recent records.
 - [x] Twelve-month procurement value chart.
-- [~] Yearly and 12-month charts are implemented and historically build-verified. The yearly chart now queries the full three-year window. Dashboard aggregation follows module read permissions and vendor invitation/open-tender scope; pending approvals count only the currently actionable step. Current build plus responsive and visual review remain open.
+- [~] Yearly and 12-month charts are implemented and historically build-verified. The yearly chart now queries the full three-year window. Dashboard aggregation follows module read permissions and vendor invitation/open-tender scope; unassigned Requesters cannot see organization budget totals. Pending approvals count only the currently actionable step, including Super Administrator override access. Current build plus responsive and visual review remain open.
 
 #### 02 — Procurement Planning [~]
 
@@ -245,6 +245,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Administration catalog editing source batch: Super Administrator can update division code/name and category name/kind through the admin page; API validates changes, audits them transactionally, and blocks kind changes after category use. Remote build and interaction review remain pending.
 - Approval routing source batch: reject overlapping active ranges per module/division/step and prefer a matching division-specific rule over the global default at that step for submissions and evaluations. Remote build and route combination review remain pending.
 - Consolidated remote Vercel Sandbox build for `0439d3f` in session `sbx_NAoKtL9R6DOqKZzQire2GBS1FRSh`, command `cmd_5d69ba7d653a4ab29055dbe7ded5`, finished exit code 0. Prisma generation, database and Nest API builds, and Next production compilation completed. This verifies compilation of the administration, sourcing-thread and approval-routing source batches; production deployment and interactive workflow verification remain open.
+- Dashboard scope follow-up: budget summary requires a Requester division and uses the current budget year; Super Administrator's pending count includes steps they can approve through the override. This source change is after the last remote build and awaits the next consolidated remote gate.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
