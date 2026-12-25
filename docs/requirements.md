@@ -39,7 +39,7 @@ Status legend:
 
 - [x] Procurement value, budget allocation/spent, approvals, requisitions, orders, tenders, contracts, vendors, recent records.
 - [x] Twelve-month procurement value chart.
-- [ ] Yearly chart and final responsive review. Status monitoring is now backed by an API aggregation and rendered as a dashboard summary.
+- [~] Yearly and 12-month charts are implemented and build-verified; final responsive and visual review remains open. Status monitoring is backed by API aggregation and rendered as a dashboard summary.
 
 #### 02 — Procurement Planning [~]
 
@@ -140,7 +140,7 @@ Status legend:
 - [x] Login page redesigned with enterprise split layout, branding, benefits, validation, loading, and error states.
 - [x] Register page redesigned with supplier-focused enterprise layout, validation, loading, and confirmation states.
 - [x] Vendor onboarding redesigned with company-profile layout, validation, loading, error, and responsive states.
-- [ ] Dashboard and charts.
+- [~] Dashboard and charts redesigned with monthly/yearly analytics; final visual review remains open.
 - [ ] Workspace shell, top bar, notifications, and sidebar.
 - [ ] All 16 module list pages.
 - [ ] All module create/edit forms and dedicated complex-form pages.
