@@ -59,7 +59,8 @@ const ruleInput = z
   .refine(
     (value) => value.maxAmount == null || value.maxAmount >= value.minAmount,
     'Maximum amount must be at least minimum amount'
-  );
+  )
+  .refine((value) => can(value.role, value.recordType, 'read'), 'Approver role must be able to read the module');
 const templateKind = z.enum(['PO', 'CONTRACT', 'BAST']);
 const templateInput = z.object({
   kind: templateKind,

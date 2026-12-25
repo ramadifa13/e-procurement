@@ -63,7 +63,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 04 — Approval Management [~]
 
-- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Submit/step transitions notify the next approver, and delegations create a transactional audit event and notify the delegate. Remote build and routing combination review remain open.
+- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access. Submit/step transitions notify the next approver, and delegations create a transactional audit event and notify the delegate. Remote build and routing combination review remain open.
 - [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
@@ -233,6 +233,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Root package scripts no longer advertise missing `smoke:*` files or the skipped unit/Playwright execution commands. README points to this ledger for historical evidence instead of giving broken run instructions.
 - Budget allocation edits now compare against both live financial commitments/spend and the sum of non-cancelled plans inside a serializable transaction. Remote build and workflow review remain pending.
 - Manual vendor creation now has a role-gated list action and a transactional `CREATE_VENDOR` audit event. Classification/document approval remains the existing workflow. Remote build and interaction review remain pending.
+- Approval-rule administration now exposes range/division/status and edit/activation controls; backend validates that the assigned role can read the target module. Remote build and routing behavior review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
