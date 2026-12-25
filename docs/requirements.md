@@ -130,7 +130,7 @@ This policy overrides any conflicting execution or verification instruction in t
 #### 16 — System Administration [~]
 
 - [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
-- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage are implemented (`b651d21`, `8e64d13`); configurable templates, email delivery, backup/restore and administration E2E remain open.
+- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`); configurable templates, email delivery, backup/restore and administration E2E remain open.
 
 ### D. Phase 1 testing and acceptance
 
