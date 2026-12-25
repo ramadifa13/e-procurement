@@ -170,7 +170,7 @@ Status legend:
 
 - Vercel deployments through commit d27434e completed successfully.
 - Monorepo test gate passes: API 4 files/10 tests; database and web have no test files and explicitly pass with `--passWithNoTests`. Lint/typecheck and production build also pass; generated build-info files are not tracked as source changes.
-- Live role smoke checks covered all 11 roles, including 110 read and 110 write guard checks. Playwright currently discovers 26 browser tests across desktop/mobile auth and vendor review/profile; full workflow coverage remains open. Write checks use nonexistent IDs and are not sufficient proof of every workflow.
+- Live production role smoke checks verified all 11 roles and 110 module read/write permission checks. Playwright currently discovers 26 browser tests across desktop/mobile auth and vendor review/profile; full workflow coverage remains open. Write checks use nonexistent IDs and are not sufficient proof of every workflow.
 - Remaining [~] and [ ] items are intentionally open until implementation and matching evidence exist.
 - The goal is complete only when every Phase 1 and Phase 2 item is [x], all automated gates pass, and a final visual/regression audit is recorded.
 
