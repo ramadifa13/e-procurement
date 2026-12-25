@@ -79,7 +79,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 07 — E-Sourcing and RFQ [~]
 
 - [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation.
-- [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner; source-level multi-vendor isolation review and Vercel build remain open.
+- [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references; Vercel build and remaining multi-vendor source review are open.
 
 #### 08 — E-Tendering [~]
 
@@ -218,6 +218,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Notification source batch `253c597`: queued email delivery with claim/retry state and provider idempotency via the existing daily cron. Migration `20261226050000_notification_email` applied successfully through the remote Vercel Sandbox to isolated Supabase test. Vercel build pending due to the account build rate limit; sender/API key are not yet configured, so live email sending is unverified.
 - Backup and restore runbook covers PostgreSQL, private Storage objects, checksums, isolated rehearsal, and production recovery safeguards. Procedure is not yet exercised; it does not establish a successful recovery result.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
+- Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
