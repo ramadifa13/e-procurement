@@ -6,5 +6,17 @@ const config: NextConfig = {
   outputFileTracingRoot: resolve(process.cwd(), '../..'),
   serverExternalPackages: ['@eproc/api', '@eproc/database'],
   experimental: { webpackBuildWorker: false },
+  webpack(config, { isServer }) {
+    if (isServer) {
+      config.externals.push(({ request }: { request?: string }, callback: (error?: Error | null, result?: string) => void) => {
+        if (request && (/^@nestjs\//.test(request) || request === 'class-transformer' || request === 'class-validator')) {
+          callback(null, `commonjs ${request}`);
+          return;
+        }
+        callback();
+      });
+    }
+    return config;
+  },
 };
 export default config;
