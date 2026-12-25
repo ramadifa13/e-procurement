@@ -10,6 +10,7 @@ export function ConfirmationDialog({
   cancelLabel = 'Cancel',
   danger = false,
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children,
@@ -21,6 +22,7 @@ export function ConfirmationDialog({
   cancelLabel?: string;
   danger?: boolean;
   busy?: boolean;
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children?: React.ReactNode;
@@ -87,7 +89,7 @@ export function ConfirmationDialog({
                 : 'btn'
             }
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
           >
             {busy ? 'Processing…' : confirmLabel}
           </button>
