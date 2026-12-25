@@ -53,11 +53,15 @@ export class OperationsController {
   }
 
   @Post('vendors')
-  vendorCreate(@Req() request: AuthRequest, @Body() body: unknown) {
+  async vendorCreate(@Req() request: AuthRequest, @Body() body: unknown) {
     this.requireRole(request, ['PROCUREMENT_OFFICER']);
-    const result = z.object({ name: z.string().min(2), email: z.string().email(), taxId: z.string().optional(), address: z.string().optional(), phone: z.string().optional() }).safeParse(body);
+    const result = z.object({ name: z.string().trim().min(2).max(200), email: z.string().trim().email().max(320), taxId: z.string().trim().min(3).max(100).optional(), address: z.string().trim().max(1000).optional(), phone: z.string().trim().max(50).optional() }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
-    return prisma.vendor.create({ data: result.data });
+    return prisma.$transaction(async tx => {
+      const vendor = await tx.vendor.create({ data: result.data });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_VENDOR', entity: 'vendor', entityId: vendor.id, after: { name: vendor.name, email: vendor.email } } });
+      return vendor;
+    });
   }
 
   @Get('vendors/:id')

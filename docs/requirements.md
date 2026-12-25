@@ -69,7 +69,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 05 — Vendor Management [~]
 
 - [x] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions.
-- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`); responsive UI review remains open.
+- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`). Procurement Officer/Super Administrator can now create a supplier from the vendor list, with transactional audit, then complete classification and documents in detail. Remote build and responsive review remain open.
 
 #### 06 — Vendor Portal [~]
 
@@ -232,6 +232,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Receipt return now rejects orders with a verified, approved, or paid invoice so the accepted quantity used for three-way matching cannot be invalidated silently. Remote build and workflow review remain pending.
 - Root package scripts no longer advertise missing `smoke:*` files or the skipped unit/Playwright execution commands. README points to this ledger for historical evidence instead of giving broken run instructions.
 - Budget allocation edits now compare against both live financial commitments/spend and the sum of non-cancelled plans inside a serializable transaction. Remote build and workflow review remain pending.
+- Manual vendor creation now has a role-gated list action and a transactional `CREATE_VENDOR` audit event. Classification/document approval remains the existing workflow. Remote build and interaction review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
