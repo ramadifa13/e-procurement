@@ -188,8 +188,7 @@ export function RecordDetail({
   const mayApprove =
     pending &&
     (profile.role === 'SUPER_ADMIN' ||
-      pending.role === profile.role ||
-      pending.delegatedToId === profile.id);
+      (pending.delegatedToId ? pending.delegatedToId === profile.id : pending.role === profile.role));
   const maySubmit =
     record.ownerId === profile.id && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status);
   const mayPublish =

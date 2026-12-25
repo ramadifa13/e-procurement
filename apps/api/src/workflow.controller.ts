@@ -274,8 +274,7 @@ export class WorkflowController {
     if (!pending) throw new ConflictException('No pending approval');
     if (
       request.profile.role !== 'SUPER_ADMIN' &&
-      pending.role !== request.profile.role &&
-      pending.delegatedToId !== request.profile.id
+      (pending.delegatedToId ? pending.delegatedToId !== request.profile.id : pending.role !== request.profile.role)
     )
       throw new ForbiddenException();
     const { decision, note } = result.data;
@@ -363,15 +362,26 @@ export class WorkflowController {
       .sort((a, b) => a.step - b.step)[0];
     if (
       !pending ||
-      (pending.role !== request.profile.role && request.profile.role !== 'SUPER_ADMIN')
+      (request.profile.role !== 'SUPER_ADMIN' && (pending.delegatedToId ? pending.delegatedToId !== request.profile.id : pending.role !== request.profile.role))
     )
       throw new ForbiddenException();
     const delegate = await prisma.userProfile.findUnique({ where: { id: result.data.userId } });
     if (!delegate?.active || delegate.role !== pending.role)
       throw new BadRequestException('Delegate must have the required role');
-    return prisma.approval.update({
-      where: { id: pending.id },
-      data: { delegatedToId: delegate.id },
+    return prisma.$transaction(async tx => {
+      const updated = await tx.approval.update({
+        where: { id: pending.id, status: 'IN_REVIEW' },
+        data: { delegatedToId: delegate.id },
+      });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: 'DELEGATE_APPROVAL', entity: module, entityId: id,
+        before: { delegatedToId: pending.delegatedToId },
+        after: { approvalId: pending.id, delegatedToId: delegate.id, step: pending.step },
+      } });
+      await tx.notification.create({ data: {
+        userId: delegate.id, title: 'Approval delegated to you', message: `${record.number}: ${record.title}`,
+      } });
+      return updated;
     });
   }
 

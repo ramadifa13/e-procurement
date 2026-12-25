@@ -63,7 +63,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 04 — Approval Management [~]
 
-- [x] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit.
+- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist; delegations now create a transactional audit event and notify the delegate. Remote build and routing combination review remain open.
 - [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
@@ -220,6 +220,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Private Storage archive utility now supports backup and isolated-target restore with per-file checksums and target confirmation. It has not been run; recovery remains unverified.
 - Shared module list sort is now applied by Prisma before pagination, with a stable ID tie-break and validation for sort/status/search parameters. Remote build and interactive verification are pending.
 - Confirmation dialogs now retain keyboard focus inside the dialog and restore focus to the trigger on close. Several detail/list views now share the requested date formatter. Keyboard and visual review remain pending.
+- Approval delegation now records the previous/new assignee and alerts the delegate in the same database transaction. A delegated step can be acted on only by its assignee or Super Administrator; frontend action visibility matches. Remote build and complete routing review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
