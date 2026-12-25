@@ -79,7 +79,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 07 — E-Sourcing and RFQ [~]
 
 - [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation.
-- [ ] Full negotiation/award history UI and source-level multi-vendor isolation audit.
+- [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner; source-level multi-vendor isolation review and Vercel build remain open.
 
 #### 08 — E-Tendering [~]
 
@@ -212,6 +212,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Planning overview source batch `371918f`: API aggregation by budget, division, year, and category plus a dedicated planning page for allocation, planned value, commitments, paid realization, and available balance. [Vercel build](https://vercel.com/rama-9abb/e-procurement/5h26mK36Gik7AebwPy7f34YJovZP) succeeded. Interactive behavior remains unverified.
 - Tender source batch `8c4b560`: scheduled registration/bidding start, publication timestamp, document requirement at publication, and tender detail schedule display. [Vercel build](https://vercel.com/rama-9abb/e-procurement/EphETftcmQHECX8C3DHFN1oRbE4r) succeeded. Interactive behavior remains unverified.
 - Current evaluation source batch: required evaluation minutes plus document upload before approval and minutes on detail. Vercel build pending after commit/push.
+- Current sourcing detail batch: officer recipient selector, private/public message labels, and award result banner with role-scoped vendor disclosure. Vercel build pending after commit/push.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.

@@ -22,6 +22,8 @@ type HistoryEntry = { id: string; action: string; createdAt: string; before: unk
 type RecordData = {
   id: string;
   ownerId: string;
+  vendorId: string | null;
+  vendor?: { name: string } | null;
   number: string;
   title: string;
   description: string | null;
@@ -31,16 +33,17 @@ type RecordData = {
   dueAt: string | null;
   startsAt: string | null;
   createdAt: string;
+  closedAt?: string | null;
   data?: { mode?: string; publishedAt?: string; minutes?: string };
   approvals?: Approval[];
   children?: { id: string; number: string }[];
-  invitations?: { vendorId: string; status: string }[];
+  invitations?: { vendorId: string; status: string; vendor?: { name: string } }[];
   history?: HistoryEntry[];
   lines: { id: string; description: string; quantity: string; unit: string; unitPrice: string }[];
 };
 type Profile = { id: string; role: string; vendorId: string | null };
 type Bid = { id: string; amount: string; submittedAt: string; vendor?: { name: string } };
-type SourcingMessage = { id: string; body: string; kind: string; vendorId: string | null; meetingAt?: string | null; location?: string | null; attendees?: string[] | null; createdAt: string; author: { name: string; role: string } };
+type SourcingMessage = { id: string; body: string; kind: string; vendorId: string | null; vendor?: { name: string } | null; meetingAt?: string | null; location?: string | null; attendees?: string[] | null; createdAt: string; author: { name: string; role: string } };
 
 export function RecordDetail({
   module,
@@ -58,6 +61,7 @@ export function RecordDetail({
   const [evaluation, setEvaluation] = useState<{ id: string; status: string } | null>(null);
   const [messages, setMessages] = useState<SourcingMessage[]>([]);
   const [messageBody, setMessageBody] = useState('');
+  const [messageVendorId, setMessageVendorId] = useState('');
   const [messageKind, setMessageKind] = useState<'CLARIFICATION' | 'NEGOTIATION' | 'MINUTES'>('CLARIFICATION');
   const [meetingAt, setMeetingAt] = useState('');
   const [meetingLocation, setMeetingLocation] = useState('');
@@ -97,7 +101,7 @@ export function RecordDetail({
     setBusy(true);
     try {
       const endpoint = messageKind === 'MINUTES' ? `/workflow/tenders/${id}/minutes` : `/workflow/${module}/${id}/messages`;
-      const payload = messageKind === 'MINUTES' ? { body: messageBody, meetingAt: meetingAt || undefined, location: meetingLocation || undefined, attendees: attendees.split(',').map(value => value.trim()).filter(Boolean) } : { body: messageBody, kind: messageKind };
+      const payload = messageKind === 'MINUTES' ? { body: messageBody, meetingAt: meetingAt || undefined, location: meetingLocation || undefined, attendees: attendees.split(',').map(value => value.trim()).filter(Boolean) } : { body: messageBody, kind: messageKind, vendorId: profile?.role === 'VENDOR' ? undefined : messageVendorId || undefined };
       await api(endpoint, { method: 'POST', body: JSON.stringify(payload) });
       setMessageBody(''); setMeetingAt(''); setMeetingLocation(''); setAttendees('');
       setMessages(await api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`));
@@ -222,6 +226,7 @@ export function RecordDetail({
     evaluation?.status === 'APPROVED' &&
     ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status);
   const mayConvert = sourcing && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && record.status === 'AWARDED' && !record.children?.length;
+  const mayMessage = profile.role === 'VENDOR' || ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) || (module === 'tenders' && profile.role === 'TENDER_COMMITTEE');
   async function confirmDecision() {
     if (!decision) return;
     const current = decision; setDecision(null);
@@ -256,6 +261,7 @@ export function RecordDetail({
           <p className="mt-4 whitespace-pre-wrap text-slate-600">
             {record.description || 'No description provided.'}
           </p>
+          {sourcing && record.status === 'AWARDED' && <div role="status" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><p className="font-semibold">Award announced{record.closedAt ? ` · ${formatDateTime(record.closedAt)}` : ''}</p><p className="mt-1">{profile.role === 'VENDOR' ? record.vendorId === profile.vendorId ? 'Your company was selected.' : 'Another vendor was selected.' : `Selected vendor: ${record.vendor?.name ?? 'Unavailable'}`}</p></div>}
           {module === 'evaluations' && record.data?.minutes && <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="font-semibold">Evaluation minutes</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{record.data.minutes}</p></section>}
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
             <div>
@@ -309,7 +315,26 @@ export function RecordDetail({
               </ul>
             </div>
           )}
-          {sourcing && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Clarifications and negotiation</h3><div className="mt-3 max-h-72 space-y-3 overflow-y-auto">{messages.length === 0 ? <p className="text-sm text-slate-500">No messages yet.</p> : messages.map(message => <article key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500"><span>{message.author.name} · {message.kind.replaceAll('_', ' ')}</span><time>{new Date(message.createdAt).toLocaleString('id-ID')}</time></div>{message.kind === 'MINUTES' && <p className="mt-1 text-xs text-slate-500">{message.meetingAt ? `Meeting: ${new Date(message.meetingAt).toLocaleString('id-ID')}` : ''}{message.location ? ` · ${message.location}` : ''}{message.attendees?.length ? ` · ${message.attendees.length} attendees` : ''}</p>}<p className="mt-2 whitespace-pre-wrap">{message.body}</p></article>)}</div>{profile.role !== 'AUDITOR' && <div className="mt-4 space-y-2"><div className="flex flex-wrap gap-2"><select aria-label="Message type" className="field w-auto" value={messageKind} onChange={event => setMessageKind(event.target.value as 'CLARIFICATION' | 'NEGOTIATION' | 'MINUTES')}><option value="CLARIFICATION">Clarification</option><option value="NEGOTIATION">Negotiation</option>{module === 'tenders' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) && <option value="MINUTES">Tender minutes</option>}</select><button className="btn" disabled={busy || messageBody.trim().length < 3} onClick={() => void sendMessage()}>Post message</button></div>{messageKind === 'MINUTES' && <div className="grid gap-2 sm:grid-cols-3"><label className="text-sm">Meeting time<input aria-label="Meeting time" className="field mt-1" type="datetime-local" value={meetingAt} onChange={event => setMeetingAt(event.target.value)} /></label><label className="text-sm">Location<input aria-label="Meeting location" className="field mt-1" value={meetingLocation} onChange={event => setMeetingLocation(event.target.value)} /></label><label className="text-sm">Attendees<input aria-label="Meeting attendees" className="field mt-1" placeholder="Comma separated" value={attendees} onChange={event => setAttendees(event.target.value)} /></label></div>}<textarea aria-label="Sourcing message" className="field" rows={3} placeholder="Ask a clarification or record a negotiation point" value={messageBody} onChange={event => setMessageBody(event.target.value)} /></div>}</section>}
+          {sourcing && <section className="mt-8 border-t pt-6">
+            <h3 className="font-semibold">Clarifications and negotiation</h3>
+            <div className="mt-3 max-h-72 space-y-3 overflow-y-auto">
+              {messages.length === 0 ? <p className="text-sm text-slate-500">No messages yet.</p> : messages.map(message =>
+                <article key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500"><span>{message.author.name} · {message.kind.replaceAll('_', ' ')} · {message.vendorId ? `Private: ${message.vendor?.name ?? (profile.role === 'VENDOR' ? 'your company' : 'vendor')}` : 'All participants'}</span><time>{formatDateTime(message.createdAt)}</time></div>
+                  {message.kind === 'MINUTES' && <p className="mt-1 text-xs text-slate-500">{message.meetingAt ? `Meeting: ${formatDateTime(message.meetingAt)}` : ''}{message.location ? ` · ${message.location}` : ''}{message.attendees?.length ? ` · ${message.attendees.length} attendees` : ''}</p>}
+                  <p className="mt-2 whitespace-pre-wrap">{message.body}</p>
+                </article>)}
+            </div>
+            {mayMessage && <div className="mt-4 space-y-2">
+              <div className="flex flex-wrap gap-2">
+                <select aria-label="Message type" className="field w-auto" value={messageKind} onChange={event => setMessageKind(event.target.value as 'CLARIFICATION' | 'NEGOTIATION' | 'MINUTES')}><option value="CLARIFICATION">Clarification</option><option value="NEGOTIATION">Negotiation</option>{module === 'tenders' && profile.role !== 'VENDOR' && <option value="MINUTES">Tender minutes</option>}</select>
+                {profile.role !== 'VENDOR' && messageKind !== 'MINUTES' && <select aria-label="Message recipient" className="field w-auto" value={messageVendorId} onChange={event => setMessageVendorId(event.target.value)}><option value="">All participants</option>{record.invitations?.map(invitation => <option key={invitation.vendorId} value={invitation.vendorId}>{invitation.vendor?.name ?? invitation.vendorId}</option>)}</select>}
+                <button className="btn" disabled={busy || messageBody.trim().length < 3} onClick={() => void sendMessage()}>Post message</button>
+              </div>
+              {messageKind === 'MINUTES' && <div className="grid gap-2 sm:grid-cols-3"><label className="text-sm">Meeting time<input aria-label="Meeting time" className="field mt-1" type="datetime-local" value={meetingAt} onChange={event => setMeetingAt(event.target.value)} /></label><label className="text-sm">Location<input aria-label="Meeting location" className="field mt-1" value={meetingLocation} onChange={event => setMeetingLocation(event.target.value)} /></label><label className="text-sm">Attendees<input aria-label="Meeting attendees" className="field mt-1" placeholder="Comma separated" value={attendees} onChange={event => setAttendees(event.target.value)} /></label></div>}
+              <textarea aria-label="Sourcing message" className="field" rows={3} placeholder="Ask a clarification or record a negotiation point" value={messageBody} onChange={event => setMessageBody(event.target.value)} />
+            </div>}
+          </section>}
         </section>
         <section className="card p-6">
           <h2 className="text-lg font-semibold">Workflow</h2>
