@@ -2,18 +2,214 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Bell, ChartNoAxesCombined, ClipboardList, LogOut, Menu, Shield, Store, X } from 'lucide-react';
+import {
+  Bell,
+  ChartNoAxesCombined,
+  ClipboardList,
+  LogOut,
+  Menu,
+  Shield,
+  Store,
+  X,
+} from 'lucide-react';
 import { sections } from '@/lib/modules';
 import { api, supabase } from '@/lib/api';
 
-const extra = [{ href: '/dashboard', label: 'Dashboard', icon: ChartNoAxesCombined }, { href: '/vendors', label: 'Vendors', icon: Store }, { href: '/reports', label: 'Reports', icon: ClipboardList }, { href: '/admin', label: 'Administration', icon: Shield }];
+const extra = [
+  { href: '/dashboard', label: 'Dashboard', icon: ChartNoAxesCombined },
+  { href: '/vendors', label: 'Vendors', icon: Store },
+  { href: '/reports', label: 'Reports', icon: ClipboardList },
+  { href: '/admin', label: 'Administration', icon: Shield },
+];
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname(); const router = useRouter(); const [open, setOpen] = useState(false); const [ready, setReady] = useState(false); const [role, setRole] = useState(''); const [capabilities, setCapabilities] = useState<Record<string, { read: boolean; write: boolean }>>({});
+  const pathname = usePathname() ?? '';
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [role, setRole] = useState('');
+  const [capabilities, setCapabilities] = useState<
+    Record<string, { read: boolean; write: boolean }>
+  >({});
   const [error, setError] = useState('');
-  useEffect(() => { void supabase().auth.getSession().then(async ({ data }) => { if (!data.session) { router.replace('/login'); return; } try { const profile = await api<{ role: string }>('/operations/me'); const permissions = await api<Record<string, { read: boolean; write: boolean }>>('/operations/capabilities'); setRole(profile.role); setCapabilities(permissions); setReady(true); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to load workspace'); } }); }, [router]);
-  if (error) return <div className="mx-auto mt-24 max-w-lg rounded-xl border bg-white p-8"><h1 className="text-xl font-semibold">Unable to load workspace</h1><p role="alert" className="mt-3 text-sm text-red-700">{error}</p><button className="btn mt-6" onClick={() => window.location.reload()}>Retry</button></div>;
-  if (!ready) return <div className="flex min-h-screen items-center justify-center text-slate-500">Loading workspace…</div>;
-  const manage = extra.slice(1).filter(item => item.href === '/vendors' ? ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR'].includes(role) : item.href === '/reports' ? ['SUPER_ADMIN', 'PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'AUDITOR'].includes(role) : ['SUPER_ADMIN', 'AUDITOR'].includes(role));
-  return <div className="min-h-screen lg:pl-72"><aside className={`${open ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 w-72 overflow-y-auto bg-ink px-4 py-6 text-slate-300 transition-transform lg:translate-x-0`}><div className="flex items-center justify-between px-3"><Link href="/dashboard" className="flex items-center gap-3 text-lg font-bold text-white"><span className="rounded-lg bg-teal-600 p-2 text-sm">EP</span>E-Procurement</Link><button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu"><X /></button></div><nav className="mt-8 space-y-1" aria-label="Primary navigation">{extra.slice(0, 1).map(item => <NavLink key={item.href} {...item} active={pathname === item.href} onClick={() => setOpen(false)} />)}{role === 'VENDOR' && <NavLink href="/vendor/profile" label="Company profile" icon={Store} active={pathname.startsWith('/vendor/profile')} onClick={() => setOpen(false)} />}{['Procurement', 'Sourcing', 'Fulfillment', 'Finance'].map(group => { const available = sections.filter(item => item.group === group && capabilities[item.slug]?.read); return available.length ? <div key={group}><p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">{group}</p>{available.map(item => <NavLink key={item.slug} href={`/modules/${item.slug}`} label={item.label} icon={ClipboardList} active={pathname.startsWith(`/modules/${item.slug}`)} onClick={() => setOpen(false)} />)}</div> : null; })}{manage.length > 0 && <><p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">Manage</p>{manage.map(item => <NavLink key={item.href} {...item} active={pathname.startsWith(item.href)} onClick={() => setOpen(false)} />)}</>}</nav></aside>{open && <button className="fixed inset-0 z-30 bg-black/40 lg:hidden" aria-label="Close navigation" onClick={() => setOpen(false)} />}<div className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-white px-5 lg:px-10"><button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button><span className="hidden font-semibold lg:block">Integrated Procurement Management</span><div className="flex items-center gap-4"><Link href="/notifications" aria-label="Notifications"><Bell size={20} /></Link><button className="flex items-center gap-2 text-sm" onClick={async () => { await supabase().auth.signOut(); router.replace('/login'); }}><LogOut size={18} /> Sign out</button></div></div><main className="mx-auto max-w-7xl p-5 lg:p-10">{children}</main></div>;
+  useEffect(() => {
+    void supabase()
+      .auth.getSession()
+      .then(async ({ data }) => {
+        if (!data.session) {
+          router.replace('/login');
+          return;
+        }
+        try {
+          const profile = await api<{ role: string }>('/operations/me');
+          const permissions = await api<Record<string, { read: boolean; write: boolean }>>(
+            '/operations/capabilities'
+          );
+          setRole(profile.role);
+          setCapabilities(permissions);
+          setReady(true);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Unable to load workspace');
+        }
+      });
+  }, [router]);
+  if (error)
+    return (
+      <div className="mx-auto mt-24 max-w-lg rounded-xl border bg-white p-8">
+        <h1 className="text-xl font-semibold">Unable to load workspace</h1>
+        <p role="alert" className="mt-3 text-sm text-red-700">
+          {error}
+        </p>
+        <button className="btn mt-6" onClick={() => window.location.reload()}>
+          Retry
+        </button>
+      </div>
+    );
+  if (!ready)
+    return (
+      <div className="flex min-h-screen items-center justify-center text-slate-500">
+        Loading workspace…
+      </div>
+    );
+  const manage = extra
+    .slice(1)
+    .filter((item) =>
+      item.href === '/vendors'
+        ? [
+            'SUPER_ADMIN',
+            'PROCUREMENT_OFFICER',
+            'PROCUREMENT_MANAGER',
+            'TENDER_COMMITTEE',
+            'MANAGEMENT',
+            'AUDITOR',
+          ].includes(role)
+        : item.href === '/reports'
+          ? ['SUPER_ADMIN', 'PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'AUDITOR'].includes(
+              role
+            )
+          : ['SUPER_ADMIN', 'AUDITOR'].includes(role)
+    );
+  return (
+    <div className="min-h-screen lg:pl-72">
+      <aside
+        className={`${open ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 w-72 overflow-y-auto bg-ink px-4 py-6 text-slate-300 transition-transform lg:translate-x-0`}
+      >
+        <div className="flex items-center justify-between px-3">
+          <Link href="/dashboard" className="flex items-center gap-3 text-lg font-bold text-white">
+            <span className="rounded-lg bg-teal-600 p-2 text-sm">EP</span>E-Procurement
+          </Link>
+          <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
+            <X />
+          </button>
+        </div>
+        <nav className="mt-8 space-y-1" aria-label="Primary navigation">
+          {extra.slice(0, 1).map((item) => (
+            <NavLink
+              key={item.href}
+              {...item}
+              active={pathname === item.href}
+              onClick={() => setOpen(false)}
+            />
+          ))}
+          {role === 'VENDOR' && (
+            <NavLink
+              href="/vendor/profile"
+              label="Company profile"
+              icon={Store}
+              active={pathname.startsWith('/vendor/profile')}
+              onClick={() => setOpen(false)}
+            />
+          )}
+          {['Procurement', 'Sourcing', 'Fulfillment', 'Finance'].map((group) => {
+            const available = sections.filter(
+              (item) => item.group === group && capabilities[item.slug]?.read
+            );
+            return available.length ? (
+              <div key={group}>
+                <p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {group}
+                </p>
+                {available.map((item) => (
+                  <NavLink
+                    key={item.slug}
+                    href={`/modules/${item.slug}`}
+                    label={item.label}
+                    icon={ClipboardList}
+                    active={pathname.startsWith(`/modules/${item.slug}`)}
+                    onClick={() => setOpen(false)}
+                  />
+                ))}
+              </div>
+            ) : null;
+          })}
+          {manage.length > 0 && (
+            <>
+              <p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Manage
+              </p>
+              {manage.map((item) => (
+                <NavLink
+                  key={item.href}
+                  {...item}
+                  active={pathname.startsWith(item.href)}
+                  onClick={() => setOpen(false)}
+                />
+              ))}
+            </>
+          )}
+        </nav>
+      </aside>
+      {open && (
+        <button
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          aria-label="Close navigation"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <div className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-white px-5 lg:px-10">
+        <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+          <Menu />
+        </button>
+        <span className="hidden font-semibold lg:block">Integrated Procurement Management</span>
+        <div className="flex items-center gap-4">
+          <Link href="/notifications" aria-label="Notifications">
+            <Bell size={20} />
+          </Link>
+          <button
+            className="flex items-center gap-2 text-sm"
+            onClick={async () => {
+              await supabase().auth.signOut();
+              router.replace('/login');
+            }}
+          >
+            <LogOut size={18} /> Sign out
+          </button>
+        </div>
+      </div>
+      <main className="mx-auto max-w-7xl p-5 lg:p-10">{children}</main>
+    </div>
+  );
 }
-function NavLink({ href, label, icon: Icon, active, onClick }: { href: string; label: string; icon: typeof ClipboardList; active: boolean; onClick: () => void }) { return <Link href={href} onClick={onClick} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active ? 'bg-teal-700 text-white' : 'hover:bg-slate-800 hover:text-white'}`}><Icon size={17} />{label}</Link>; }
+function NavLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+  onClick,
+}: {
+  href: string;
+  label: string;
+  icon: typeof ClipboardList;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active ? 'bg-teal-700 text-white' : 'hover:bg-slate-800 hover:text-white'}`}
+    >
+      <Icon size={17} />
+      {label}
+    </Link>
+  );
+}
