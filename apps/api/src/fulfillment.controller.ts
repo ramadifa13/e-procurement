@@ -113,7 +113,8 @@ export class FulfillmentController {
     const invoice = await prisma.invoice.findUnique({ where: { id }, include: { record: { include: { lines: true } }, documents: true } });
     if (!invoice) throw new NotFoundException();
     await this.order(request, invoice.recordId);
-    return invoice;
+    const history = await prisma.auditLog.findMany({ where: { entity: 'invoice', entityId: id }, orderBy: { createdAt: 'desc' }, select: { id: true, action: true, after: true, createdAt: true } });
+    return { ...invoice, history };
   }
 
   @Post('invoices/:id/verify')

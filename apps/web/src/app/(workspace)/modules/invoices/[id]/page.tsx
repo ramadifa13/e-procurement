@@ -13,6 +13,7 @@ type Invoice = {
   dueAt: string;
   status: string;
   paymentReference: string | null;
+  history: { id: string; action: string; createdAt: string }[];
   record: {
     id: string;
     number: string;
@@ -139,6 +140,12 @@ export default function InvoicePage() {
           )}
         </section>
       </div>
+      <section className="card mt-6 p-6">
+        <h2 className="text-lg font-semibold">Payment and verification history</h2>
+        <ul className="mt-4 divide-y text-sm">
+          {invoice.history.length === 0 ? <li className="py-3 text-slate-500">No history yet.</li> : invoice.history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3"><span>{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{new Date(item.createdAt).toLocaleString('id-ID')}</time></li>)}
+        </ul>
+      </section>
       <DocumentPanel target={{ invoiceId: id }} editable={!!purpose} purpose={purpose} />
       <ConfirmationDialog
         open={confirmPaid}
