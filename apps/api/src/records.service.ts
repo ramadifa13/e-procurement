@@ -34,7 +34,9 @@ export class RecordsService {
   async get(profile: UserProfile, module: ModuleName, id: string) {
     const record = await prisma.procurementRecord.findFirst({ where: { AND: [this.scope(profile, module), { id }] }, include: { lines: true, approvals: profile.role === 'VENDOR' ? false : true, documents: true, receipts: profile.role === 'VENDOR' ? false : true, invoices: profile.role === 'VENDOR' ? false : true, children: { where: { type: 'orders' }, select: { id: true, number: true } }, invitations: profile.role === 'VENDOR' ? { where: { vendorId: profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : { include: { vendor: true } } } });
     if (!record) throw new NotFoundException();
-    return record;
+    if (profile.role === 'VENDOR') return record;
+    const history = await prisma.auditLog.findMany({ where: { entity: module, entityId: id }, orderBy: { createdAt: 'desc' }, take: 100 });
+    return { ...record, history };
   }
 
   async create(profile: UserProfile, module: ModuleName, body: unknown) {

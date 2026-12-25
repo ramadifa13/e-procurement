@@ -16,6 +16,7 @@ type Approval = {
   note: string | null;
   delegatedToId: string | null;
 };
+type HistoryEntry = { id: string; action: string; createdAt: string; before: unknown; after: unknown };
 type RecordData = {
   id: string;
   ownerId: string;
@@ -30,6 +31,7 @@ type RecordData = {
   approvals?: Approval[];
   children?: { id: string; number: string }[];
   invitations?: { vendorId: string; status: string }[];
+  history?: HistoryEntry[];
   lines: { id: string; description: string; quantity: string; unit: string; unitPrice: string }[];
 };
 type Profile = { id: string; role: string; vendorId: string | null };
@@ -243,6 +245,7 @@ export function RecordDetail({
               </ul>
             </div>
           )}
+          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span>{entry.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{new Date(entry.createdAt).toLocaleString('id-ID')}</time></li>)}</ol>}</section>}
           {sourcing && bids.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Bids</h3>
