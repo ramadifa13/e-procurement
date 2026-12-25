@@ -170,7 +170,7 @@ export function SourcingForm({ module }: { module: Module }) {
             className="btn"
             disabled={busy || !selected || (mode === 'RESTRICTED' && vendorIds.length === 0)}
           >
-            {busy ? 'Saving…' : 'Create opportunity'}
+            {busy ? 'Saving...' : 'Create opportunity'}
           </button>
         </div>
       </form>
