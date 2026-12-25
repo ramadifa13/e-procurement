@@ -13,6 +13,7 @@ import { PerformanceController } from './performance.controller';
 import { ReportsController } from './reports.controller';
 import { DashboardController } from './dashboard.controller';
 import { HealthController } from './health.controller';
+import { PlanningController } from './planning.controller';
 
 @Module({
   controllers: [
@@ -29,6 +30,7 @@ import { HealthController } from './health.controller';
     ReportsController,
     DashboardController,
     HealthController,
+    PlanningController,
   ],
   providers: [RecordsService],
 })

@@ -54,7 +54,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 02 — Procurement Planning [~]
 
 - [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents. Production smoke also verifies requester document access scoped to their division.
-- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance; full annual realization/allocation controls remain open in source.
+- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented in the current source batch with division scoping; Vercel build remains pending.
 
 #### 03 — Purchase Requisition [~]
 
@@ -207,7 +207,9 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 
 - Latest user scope change: stop GitHub Actions, unit test execution, and Playwright E2E execution; focus on completing source functionality. `.github/workflows/ci.yml` is removed in the current source batch. Historical test results below remain historical only.
 - RFQ detail incident: Vercel runtime logs for `/api/records/rfqs/525e4a72-6cf0-4722-98ed-a4e570a46e51` showed Prisma `P2022` because `Receipt.returned` was missing. On the user-confirmed isolated Supabase test project, remote `prisma migrate status` found three pending migrations; remote `prisma migrate deploy` applied `20261226010000_receipt_returns`, `20261226020000_receipt_certificate`, and `20261226030000_receipt_delivery_tracking`. A subsequent authenticated, read-only GET to that exact deployed RFQ API returned HTTP 200. Migration credentials were not recorded in the repository.
-- Current source batch: purchase-order cancellation with transactional budget restoration, dependency guards, reason and audit trail; approved-order dispatch with vendor notification; UI actions and history display. Vercel build and deployed behavior are pending after commit/push.
+- Source batch `e3cfa7a`: purchase-order cancellation with transactional budget restoration, dependency guards, reason and audit trail; approved-order dispatch with vendor notification; UI actions and history display. Interactive behavior remains unverified under the current source-focused process.
+- [Vercel deployment for `e3cfa7a`](https://vercel.com/rama-9abb/e-procurement/965uYdfg3zo54LaqekNUCyfWkdM7) completed successfully. Interactive purchase-order actions have not been executed; the build is evidence of compilation and deployment only.
+- Planning overview source batch: API aggregation by budget, division, year, and category plus a dedicated planning page for allocation, planned value, commitments, paid realization, and available balance. Vercel build pending after commit/push.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
@@ -217,5 +219,4 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Contract panel source was reconstructed against the existing contract API, including milestones, obligations, addenda and termination. Its build passed on `5f000eb`; interactive UI behavior remains unverified.
 - On `5f000eb`, [CI 51838316827](https://github.com/ramadifa13/e-procurement/actions/runs/51838316827) passed production build, lint, typecheck and unit tests. The browser job failed at its configuration guard: both `PLAYWRIGHT_BASE_URL` and `SEED_TEST_PASSWORD` were empty. No E2E tests ran, and this is not Checkpoint A.
 - [Vercel deployment for `5f000eb`](https://vercel.com/rama-9abb/e-procurement/A6BQZ32bJG6jXEN1nkcFkZXeo36S) reports success. Non-destructive production GET checks returned HTTP 200 for `/api/health` (which queries the database) and `/login`; `/` redirected with HTTP 307 as expected. Full workflow and visual verification remain open.
-- Pending: establish a deployed isolated test URL and seeded E2E credential for the browser job, then run Checkpoint A after Phase 1 implementation is complete. Checkpoint B remains pending after the redesign. Do not run mutating checks against the production database.
-- Access blocker: the repository's GitHub Actions secrets endpoint returns HTTP 403 to this connection, so the agent cannot configure `SEED_TEST_PASSWORD`. The user confirmed the supplied Supabase project is reserved for testing; an isolated preview/staging deployment URL and GitHub Actions secret/variable still need to be configured. No credential values are recorded here.
+- Prior workflow blocker (no longer active): the repository's GitHub Actions secrets endpoint returned HTTP 403, so seeded E2E could not run. The user later removed GitHub Actions and E2E execution from active scope. No credential values are recorded here.
