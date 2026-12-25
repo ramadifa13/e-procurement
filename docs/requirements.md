@@ -49,7 +49,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 - [x] Procurement value, budget allocation/spent, approvals, requisitions, orders, tenders, contracts, vendors, recent records.
 - [x] Twelve-month procurement value chart.
-- [~] Yearly and 12-month charts are implemented and historically build-verified. Dashboard record aggregation now follows module read permissions and vendor invitation/open-tender scope; pending approvals count only the currently actionable step. Current build plus responsive and visual review remain open.
+- [~] Yearly and 12-month charts are implemented and historically build-verified. The yearly chart now queries the full three-year window. Dashboard aggregation follows module read permissions and vendor invitation/open-tender scope; pending approvals count only the currently actionable step. Current build plus responsive and visual review remain open.
 
 #### 02 — Procurement Planning [~]
 
@@ -237,6 +237,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Record creation/edit now rejects cross-module linkage fields instead of storing or silently ignoring them. The generic create page for modules without a valid creation workflow now returns 404; dedicated module forms remain. Remote build and workflow review remain pending.
 - Award and PO conversion now recheck winning supplier approval, category, blacklist, and current documents at decision time, so later eligibility changes cannot silently produce a new order. Remote build/workflow review remain pending.
 - Dashboard aggregation now filters by readable module and vendor opportunity visibility; budget totals are hidden for roles without planning/budget access, and pending approval counts exclude future steps. Current remote build and role review remain pending.
+- Annual PO chart now reads the full current/prior-two-year window instead of reusing only the last 12 months. Current remote build and visual review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
