@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { sections } from '@/lib/modules';
 import { api, supabase } from '@/lib/api';
+import { ConfirmationDialog } from './confirmation-dialog';
 
 const extra = [
   { href: '/dashboard', label: 'Dashboard', icon: ChartNoAxesCombined },
@@ -33,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     Record<string, { read: boolean; write: boolean }>
   >({});
   const [error, setError] = useState('');
+  const [signOutOpen, setSignOutOpen] = useState(false);
   useEffect(() => {
     void supabase()
       .auth.getSession()
@@ -184,16 +186,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <button
             className="btn-secondary px-3 py-2 text-sm"
-            onClick={async () => {
-              await supabase().auth.signOut();
-              router.replace('/login');
-            }}
+            onClick={() => setSignOutOpen(true)}
           >
             <LogOut size={18} /> Sign out
           </button>
         </div>
       </div>
       <main className="mx-auto max-w-7xl p-5 lg:p-10">{children}</main>
+      <ConfirmationDialog
+        open={signOutOpen}
+        title="Sign out of E-Procurement?"
+        description="Your current session will be closed and you will return to the sign-in page."
+        confirmLabel="Sign out"
+        danger
+        onCancel={() => setSignOutOpen(false)}
+        onConfirm={async () => {
+          await supabase().auth.signOut();
+          router.replace('/login');
+        }}
+      />
     </div>
   );
 }
