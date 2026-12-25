@@ -53,6 +53,7 @@ model UserProfile {
   updatedAt DateTime @updatedAt
   records ProcurementRecord[] @relation("Owner")
   approvals Approval[] @relation("Approver")
+  sourcingMessages SourcingMessage[] @relation("SourcingAuthor")
 }
 
 model Division {
@@ -90,6 +91,7 @@ model Vendor {
   records ProcurementRecord[]
   reviews PerformanceReview[]
   invitations OpportunityInvitation[]
+  sourcingMessages SourcingMessage[] @relation("SourcingVendor")
 }
 
 model VendorCategory {
@@ -155,6 +157,7 @@ model ProcurementRecord {
   addenda ContractAddendum[]
   performanceReviews PerformanceReview[]
   invitations OpportunityInvitation[]
+  sourcingMessages SourcingMessage[] @relation("SourcingRecord")
   @@index([type, status, createdAt])
   @@index([divisionId, type])
   @@index([vendorId, type])
@@ -227,6 +230,24 @@ model OpportunityInvitation {
   registeredAt DateTime?
   @@unique([recordId, vendorId])
   @@index([vendorId, status])
+}
+
+model SourcingMessage {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @db.Uuid
+  record ProcurementRecord @relation("SourcingRecord", fields: [recordId], references: [id], onDelete: Cascade)
+  vendorId String? @db.Uuid
+  vendor Vendor? @relation("SourcingVendor", fields: [vendorId], references: [id])
+  authorId String @db.Uuid
+  author UserProfile @relation("SourcingAuthor", fields: [authorId], references: [id])
+  kind String
+  body String @db.Text
+  replyToId String? @db.Uuid
+  replyTo SourcingMessage? @relation("SourcingReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies SourcingMessage[] @relation("SourcingReplies")
+  createdAt DateTime @default(now())
+  @@index([recordId, createdAt])
+  @@index([vendorId, recordId])
 }
 
 model Receipt {

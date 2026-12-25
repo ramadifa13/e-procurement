@@ -1,4 +1,15 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
@@ -20,125 +31,467 @@ export class WorkflowController {
     return value as ModuleName;
   }
 
+  @Get(':module/:id/messages')
+  async messages(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string
+  ) {
+    const module = this.module(raw);
+    if (!['rfqs', 'tenders'].includes(module))
+      throw new BadRequestException('Messages are only available for sourcing');
+    const record = await this.records.get(request.profile, module, id);
+    if (request.profile.role === 'VENDOR') {
+      if (!request.profile.vendorId) throw new ForbiddenException();
+      const visible =
+        record.status && ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(record.status);
+      const invited = record.invitations?.some(
+        (item) => item.vendorId === request.profile.vendorId
+      );
+      const openTender =
+        module === 'tenders' && (record.data as Record<string, unknown>)?.mode === 'OPEN';
+      if (!visible || (!invited && !openTender)) throw new ForbiddenException();
+      return prisma.sourcingMessage.findMany({
+        where: { recordId: id, OR: [{ vendorId: request.profile.vendorId }, { vendorId: null }] },
+        include: { author: { select: { name: true, role: true } } },
+        orderBy: { createdAt: 'asc' },
+      });
+    }
+    if (!can(request.profile.role, module, 'write')) throw new ForbiddenException();
+    return prisma.sourcingMessage.findMany({
+      where: { recordId: id },
+      include: {
+        author: { select: { name: true, role: true } },
+        vendor: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  @Post(':module/:id/messages')
+  async message(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
+    const module = this.module(raw);
+    if (!['rfqs', 'tenders'].includes(module))
+      throw new BadRequestException('Messages are only available for sourcing');
+    const parsed = z
+      .object({
+        body: z.string().trim().min(3).max(5000),
+        kind: z.enum(['CLARIFICATION', 'NEGOTIATION']).default('CLARIFICATION'),
+        vendorId: z.string().uuid().nullable().optional(),
+        replyToId: z.string().uuid().nullable().optional(),
+      })
+      .safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    const record = await this.records.get(request.profile, module, id);
+    if (!['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(record.status))
+      throw new ConflictException('Sourcing messages are unavailable in this status');
+    let vendorId = parsed.data.vendorId ?? null;
+    if (request.profile.role === 'VENDOR') {
+      if (!request.profile.vendorId) throw new ForbiddenException();
+      const invited = record.invitations?.some(
+        (item) => item.vendorId === request.profile.vendorId
+      );
+      const openTender =
+        module === 'tenders' && (record.data as Record<string, unknown>)?.mode === 'OPEN';
+      if (!invited && !openTender) throw new ForbiddenException();
+      vendorId = request.profile.vendorId;
+    } else {
+      if (!can(request.profile.role, module, 'write')) throw new ForbiddenException();
+      if (vendorId && !record.invitations?.some((item) => item.vendorId === vendorId))
+        throw new BadRequestException('Vendor is not invited to this sourcing event');
+    }
+    if (parsed.data.replyToId) {
+      const parent = await prisma.sourcingMessage.findFirst({
+        where: {
+          id: parsed.data.replyToId,
+          recordId: id,
+          ...(vendorId ? { OR: [{ vendorId }, { vendorId: null }] } : {}),
+        },
+      });
+      if (!parent) throw new BadRequestException('Reply target is not part of this thread');
+    }
+    const created = await prisma.$transaction(async (tx) => {
+      const item = await tx.sourcingMessage.create({
+        data: {
+          recordId: id,
+          vendorId,
+          authorId: request.profile.id,
+          kind: parsed.data.kind,
+          body: parsed.data.body,
+          replyToId: parsed.data.replyToId ?? null,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: request.profile.id,
+          action: 'SOURCING_MESSAGE',
+          entity: module,
+          entityId: id,
+          after: { messageId: item.id, kind: item.kind, vendorId },
+        },
+      });
+      return item;
+    });
+    return created;
+  }
+
   @Post(':module/:id/submit')
   async submit(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
     const module = this.module(raw);
     if (!can(request.profile.role, module, 'write')) throw new ForbiddenException();
     const record = await this.records.get(request.profile, module, id);
-    if (record.ownerId !== request.profile.id && request.profile.role !== 'SUPER_ADMIN') throw new ForbiddenException();
-    if (!['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) throw new ConflictException('Record has already been submitted');
-    if (module === 'planning' && (!record.budgetId || !record.divisionId || !record.categoryId || !record.amount || !record.dueAt)) throw new BadRequestException('Plan requires budget, category, estimate and schedule');
-    if (module === 'requisitions' && (!record.parentId || !record.budgetId || !record.lines.length || !record.amount)) throw new BadRequestException('Requisition requires approved plan, budget and items');
+    if (record.ownerId !== request.profile.id && request.profile.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException();
+    if (!['DRAFT', 'REVISION_REQUIRED'].includes(record.status))
+      throw new ConflictException('Record has already been submitted');
+    if (
+      module === 'planning' &&
+      (!record.budgetId ||
+        !record.divisionId ||
+        !record.categoryId ||
+        !record.amount ||
+        !record.dueAt)
+    )
+      throw new BadRequestException('Plan requires budget, category, estimate and schedule');
+    if (
+      module === 'requisitions' &&
+      (!record.parentId || !record.budgetId || !record.lines.length || !record.amount)
+    )
+      throw new BadRequestException('Requisition requires approved plan, budget and items');
     if (module === 'orders') {
-      if (!record.vendorId || !record.budgetId || !record.dueAt || !record.lines.length) throw new BadRequestException('PO requires vendor, budget, delivery date and line items');
-      const total = calculateOrderTotal(record.lines.map(line => ({ quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) })));
-      if (total <= 0 || Math.abs(total - Number(record.amount ?? 0)) > 0.01) throw new BadRequestException('PO line total must match order amount');
+      if (!record.vendorId || !record.budgetId || !record.dueAt || !record.lines.length)
+        throw new BadRequestException('PO requires vendor, budget, delivery date and line items');
+      const total = calculateOrderTotal(
+        record.lines.map((line) => ({
+          quantity: Number(line.quantity),
+          unitPrice: Number(line.unitPrice),
+          taxRate: Number(line.taxRate),
+          discount: Number(line.discount),
+        }))
+      );
+      if (total <= 0 || Math.abs(total - Number(record.amount ?? 0)) > 0.01)
+        throw new BadRequestException('PO line total must match order amount');
       const data = record.data as Record<string, unknown>;
-      if (typeof data.paymentTerms !== 'string' || !data.paymentTerms.trim()) throw new BadRequestException('PO payment terms required');
+      if (typeof data.paymentTerms !== 'string' || !data.paymentTerms.trim())
+        throw new BadRequestException('PO payment terms required');
     }
     const amount = Number(record.amount ?? 0);
-    const rules = await prisma.approvalRule.findMany({ where: { recordType: module, active: true, OR: [{ divisionId: record.divisionId }, { divisionId: null }], minAmount: { lte: amount }, AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: amount } }] }] }, orderBy: { step: 'asc' } });
-    if (['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(module) && !rules.length) throw new ConflictException('Configure approval rules before submitting');
-    return prisma.$transaction(async tx => {
-      const updated = await tx.procurementRecord.update({ where: { id, status: record.status }, data: { status: rules.length ? 'IN_REVIEW' : 'SUBMITTED' } });
-      if (record.status === 'REVISION_REQUIRED') await tx.approval.deleteMany({ where: { recordId: id } });
-      if (rules.length) await tx.approval.createMany({ data: rules.map(rule => ({ recordId: id, step: rule.step, role: rule.role })) });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT', entity: module, entityId: id, after: { status: updated.status } } });
+    const rules = await prisma.approvalRule.findMany({
+      where: {
+        recordType: module,
+        active: true,
+        OR: [{ divisionId: record.divisionId }, { divisionId: null }],
+        minAmount: { lte: amount },
+        AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: amount } }] }],
+      },
+      orderBy: { step: 'asc' },
+    });
+    if (
+      ['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(
+        module
+      ) &&
+      !rules.length
+    )
+      throw new ConflictException('Configure approval rules before submitting');
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.procurementRecord.update({
+        where: { id, status: record.status },
+        data: { status: rules.length ? 'IN_REVIEW' : 'SUBMITTED' },
+      });
+      if (record.status === 'REVISION_REQUIRED')
+        await tx.approval.deleteMany({ where: { recordId: id } });
+      if (rules.length)
+        await tx.approval.createMany({
+          data: rules.map((rule) => ({ recordId: id, step: rule.step, role: rule.role })),
+        });
+      await tx.auditLog.create({
+        data: {
+          actorId: request.profile.id,
+          action: 'SUBMIT',
+          entity: module,
+          entityId: id,
+          after: { status: updated.status },
+        },
+      });
       return updated;
     });
   }
 
   @Post(':module/:id/approval')
-  async decide(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string, @Body() body: unknown) {
+  async decide(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
     const module = this.module(raw);
-    const result = z.object({ decision: z.enum(['APPROVED', 'REJECTED', 'REVISION_REQUIRED']), note: z.string().trim().min(1).max(2000) }).safeParse(body);
+    const result = z
+      .object({
+        decision: z.enum(['APPROVED', 'REJECTED', 'REVISION_REQUIRED']),
+        note: z.string().trim().min(1).max(2000),
+      })
+      .safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);
-    if (record.status !== 'IN_REVIEW') throw new ConflictException('Record is not awaiting approval');
-    const pending = record.approvals.filter(a => a.status === 'IN_REVIEW').sort((a, b) => a.step - b.step)[0];
+    if (record.status !== 'IN_REVIEW')
+      throw new ConflictException('Record is not awaiting approval');
+    const pending = record.approvals
+      .filter((a) => a.status === 'IN_REVIEW')
+      .sort((a, b) => a.step - b.step)[0];
     if (!pending) throw new ConflictException('No pending approval');
-    if (request.profile.role !== 'SUPER_ADMIN' && pending.role !== request.profile.role && pending.delegatedToId !== request.profile.id) throw new ForbiddenException();
+    if (
+      request.profile.role !== 'SUPER_ADMIN' &&
+      pending.role !== request.profile.role &&
+      pending.delegatedToId !== request.profile.id
+    )
+      throw new ForbiddenException();
     const { decision, note } = result.data;
-    return prisma.$transaction(async tx => {
-      await tx.approval.update({ where: { id: pending.id, status: 'IN_REVIEW' }, data: { status: decision, note, approverId: request.profile.id, actedAt: new Date() } });
-      const remaining = await tx.approval.count({ where: { recordId: id, status: 'IN_REVIEW' } });
-      const status = decision === 'APPROVED' ? (remaining ? 'IN_REVIEW' : 'APPROVED') : decision;
-      if (status === 'APPROVED' && module === 'requisitions') {
-        if (!record.budgetId || !record.parentId || !record.amount) throw new ConflictException('Requisition is missing plan or budget');
-        const [budget, plan, approved] = await Promise.all([
-          tx.budget.findUnique({ where: { id: record.budgetId } }),
-          tx.procurementRecord.findUnique({ where: { id: record.parentId } }),
-          tx.procurementRecord.aggregate({ where: { type: 'requisitions', parentId: record.parentId, status: 'APPROVED' }, _sum: { amount: true } }),
-        ]);
-        if (!budget || !plan || plan.status !== 'APPROVED' || Number(approved._sum.amount ?? 0) + Number(record.amount) > Number(plan.amount ?? 0) + 0.01) throw new ConflictException('Requisition exceeds approved plan');
-        if (Number(budget.committed) + Number(budget.spent) + Number(record.amount) > Number(budget.allocation) + 0.01) throw new ConflictException('Insufficient budget allocation');
-        await tx.budget.update({ where: { id: budget.id }, data: { committed: { increment: record.amount } } });
-      }
-      const updated = await tx.procurementRecord.update({ where: { id }, data: { status, ...(status === 'APPROVED' && module === 'requisitions' ? { reservedAmount: Number(record.amount) } : {}) } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: `APPROVAL_${decision}`, entity: module, entityId: id, after: { note, status } } });
-      await tx.notification.create({ data: { userId: record.ownerId, title: `Approval ${decision}`, message: `${record.number}: ${note}` } });
-      return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    return prisma.$transaction(
+      async (tx) => {
+        await tx.approval.update({
+          where: { id: pending.id, status: 'IN_REVIEW' },
+          data: { status: decision, note, approverId: request.profile.id, actedAt: new Date() },
+        });
+        const remaining = await tx.approval.count({ where: { recordId: id, status: 'IN_REVIEW' } });
+        const status = decision === 'APPROVED' ? (remaining ? 'IN_REVIEW' : 'APPROVED') : decision;
+        if (status === 'APPROVED' && module === 'requisitions') {
+          if (!record.budgetId || !record.parentId || !record.amount)
+            throw new ConflictException('Requisition is missing plan or budget');
+          const [budget, plan, approved] = await Promise.all([
+            tx.budget.findUnique({ where: { id: record.budgetId } }),
+            tx.procurementRecord.findUnique({ where: { id: record.parentId } }),
+            tx.procurementRecord.aggregate({
+              where: { type: 'requisitions', parentId: record.parentId, status: 'APPROVED' },
+              _sum: { amount: true },
+            }),
+          ]);
+          if (
+            !budget ||
+            !plan ||
+            plan.status !== 'APPROVED' ||
+            Number(approved._sum.amount ?? 0) + Number(record.amount) >
+              Number(plan.amount ?? 0) + 0.01
+          )
+            throw new ConflictException('Requisition exceeds approved plan');
+          if (
+            Number(budget.committed) + Number(budget.spent) + Number(record.amount) >
+            Number(budget.allocation) + 0.01
+          )
+            throw new ConflictException('Insufficient budget allocation');
+          await tx.budget.update({
+            where: { id: budget.id },
+            data: { committed: { increment: record.amount } },
+          });
+        }
+        const updated = await tx.procurementRecord.update({
+          where: { id },
+          data: {
+            status,
+            ...(status === 'APPROVED' && module === 'requisitions'
+              ? { reservedAmount: Number(record.amount) }
+              : {}),
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: request.profile.id,
+            action: `APPROVAL_${decision}`,
+            entity: module,
+            entityId: id,
+            after: { note, status },
+          },
+        });
+        await tx.notification.create({
+          data: {
+            userId: record.ownerId,
+            title: `Approval ${decision}`,
+            message: `${record.number}: ${note}`,
+          },
+        });
+        return updated;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
   }
 
   @Post(':module/:id/delegate')
-  async delegate(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string, @Body() body: unknown) {
+  async delegate(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
     const module = this.module(raw);
     const result = z.object({ userId: z.string().uuid() }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);
-    const pending = record.approvals.filter(a => a.status === 'IN_REVIEW').sort((a, b) => a.step - b.step)[0];
-    if (!pending || (pending.role !== request.profile.role && request.profile.role !== 'SUPER_ADMIN')) throw new ForbiddenException();
+    const pending = record.approvals
+      .filter((a) => a.status === 'IN_REVIEW')
+      .sort((a, b) => a.step - b.step)[0];
+    if (
+      !pending ||
+      (pending.role !== request.profile.role && request.profile.role !== 'SUPER_ADMIN')
+    )
+      throw new ForbiddenException();
     const delegate = await prisma.userProfile.findUnique({ where: { id: result.data.userId } });
-    if (!delegate?.active || delegate.role !== pending.role) throw new BadRequestException('Delegate must have the required role');
-    return prisma.approval.update({ where: { id: pending.id }, data: { delegatedToId: delegate.id } });
+    if (!delegate?.active || delegate.role !== pending.role)
+      throw new BadRequestException('Delegate must have the required role');
+    return prisma.approval.update({
+      where: { id: pending.id },
+      data: { delegatedToId: delegate.id },
+    });
   }
 
   @Post(':module/:id/publish')
-  async publish(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
+  async publish(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string
+  ) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
+    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write'))
+      throw new ForbiddenException();
     const record = await this.records.get(request.profile, module, id);
-    if (!['APPROVED', 'SUBMITTED'].includes(record.status) || !record.dueAt || record.dueAt <= new Date()) throw new ConflictException('Approved opportunity with a future deadline required');
-    return prisma.$transaction(async tx => {
-      const updated = await tx.procurementRecord.update({ where: { id, status: record.status }, data: { status: 'PUBLISHED' } });
-      const invitations = await tx.opportunityInvitation.findMany({ where: { recordId: id }, select: { vendorId: true } });
-      const recipients = await tx.userProfile.findMany({ where: { vendorId: { in: invitations.map(item => item.vendorId) }, active: true }, select: { id: true } });
-      if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({ userId: user.id, title: 'Procurement invitation', message: `${record.number}: ${record.title}` })) });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'PUBLISH_OPPORTUNITY', entity: module, entityId: id } });
+    if (
+      !['APPROVED', 'SUBMITTED'].includes(record.status) ||
+      !record.dueAt ||
+      record.dueAt <= new Date()
+    )
+      throw new ConflictException('Approved opportunity with a future deadline required');
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.procurementRecord.update({
+        where: { id, status: record.status },
+        data: { status: 'PUBLISHED' },
+      });
+      const invitations = await tx.opportunityInvitation.findMany({
+        where: { recordId: id },
+        select: { vendorId: true },
+      });
+      const recipients = await tx.userProfile.findMany({
+        where: { vendorId: { in: invitations.map((item) => item.vendorId) }, active: true },
+        select: { id: true },
+      });
+      if (recipients.length)
+        await tx.notification.createMany({
+          data: recipients.map((user) => ({
+            userId: user.id,
+            title: 'Procurement invitation',
+            message: `${record.number}: ${record.title}`,
+          })),
+        });
+      await tx.auditLog.create({
+        data: {
+          actorId: request.profile.id,
+          action: 'PUBLISH_OPPORTUNITY',
+          entity: module,
+          entityId: id,
+        },
+      });
       return updated;
     });
   }
 
   @Post('tenders/:id/register')
   async registerTender(@Req() request: AuthRequest, @Param('id') id: string) {
-    if (request.profile.role !== 'VENDOR' || !request.profile.vendorId) throw new ForbiddenException();
+    if (request.profile.role !== 'VENDOR' || !request.profile.vendorId)
+      throw new ForbiddenException();
     const tender = await this.records.get(request.profile, 'tenders', id);
-    if (!['PUBLISHED', 'OPEN'].includes(tender.status) || !tender.dueAt || tender.dueAt <= new Date()) throw new ConflictException('Tender registration is closed');
-    const vendor = tender.categoryId ? await prisma.vendor.findFirst({ where: { id: request.profile.vendorId, ...eligibleVendorWhere(tender.categoryId) } }) : null;
-    if (!vendor) throw new ForbiddenException('Approved vendor with current documents in tender category required');
-    return prisma.$transaction(async tx => {
-      const invitation = await tx.opportunityInvitation.upsert({ where: { recordId_vendorId: { recordId: id, vendorId: vendor.id } }, create: { recordId: id, vendorId: vendor.id, status: 'REGISTERED', registeredAt: new Date() }, update: { status: 'REGISTERED', registeredAt: new Date() } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'REGISTER_TENDER', entity: 'tenders', entityId: id, after: { vendorId: vendor.id } } });
+    if (
+      !['PUBLISHED', 'OPEN'].includes(tender.status) ||
+      !tender.dueAt ||
+      tender.dueAt <= new Date()
+    )
+      throw new ConflictException('Tender registration is closed');
+    const vendor = tender.categoryId
+      ? await prisma.vendor.findFirst({
+          where: { id: request.profile.vendorId, ...eligibleVendorWhere(tender.categoryId) },
+        })
+      : null;
+    if (!vendor)
+      throw new ForbiddenException(
+        'Approved vendor with current documents in tender category required'
+      );
+    return prisma.$transaction(async (tx) => {
+      const invitation = await tx.opportunityInvitation.upsert({
+        where: { recordId_vendorId: { recordId: id, vendorId: vendor.id } },
+        create: {
+          recordId: id,
+          vendorId: vendor.id,
+          status: 'REGISTERED',
+          registeredAt: new Date(),
+        },
+        update: { status: 'REGISTERED', registeredAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: request.profile.id,
+          action: 'REGISTER_TENDER',
+          entity: 'tenders',
+          entityId: id,
+          after: { vendorId: vendor.id },
+        },
+      });
       return invitation;
     });
   }
 
   @Post(':module/:id/bids')
-  async bid(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string, @Body() body: unknown) {
+  async bid(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || request.profile.role !== 'VENDOR' || !request.profile.vendorId) throw new ForbiddenException();
-    const result = z.object({ amount: z.coerce.number().positive(), data: z.record(z.unknown()).default({}) }).safeParse(body);
+    if (
+      !['rfqs', 'tenders'].includes(module) ||
+      request.profile.role !== 'VENDOR' ||
+      !request.profile.vendorId
+    )
+      throw new ForbiddenException();
+    const result = z
+      .object({ amount: z.coerce.number().positive(), data: z.record(z.unknown()).default({}) })
+      .safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);
-    const vendor = record.categoryId ? await prisma.vendor.findFirst({ where: { id: request.profile.vendorId, ...eligibleVendorWhere(record.categoryId) } }) : null;
-    if (!vendor) throw new ForbiddenException('Vendor approval, category, and current documents required');
-    if (!['PUBLISHED', 'OPEN'].includes(record.status) || !record.dueAt || record.dueAt <= new Date()) throw new ConflictException('Bidding is closed');
-    if (!record.invitations.some(item => item.vendorId === vendor.id && (module === 'rfqs' || item.status === 'REGISTERED'))) throw new ForbiddenException(module === 'tenders' ? 'Register for the tender before bidding' : 'RFQ invitation required');
+    const vendor = record.categoryId
+      ? await prisma.vendor.findFirst({
+          where: { id: request.profile.vendorId, ...eligibleVendorWhere(record.categoryId) },
+        })
+      : null;
+    if (!vendor)
+      throw new ForbiddenException('Vendor approval, category, and current documents required');
+    if (
+      !['PUBLISHED', 'OPEN'].includes(record.status) ||
+      !record.dueAt ||
+      record.dueAt <= new Date()
+    )
+      throw new ConflictException('Bidding is closed');
+    if (
+      !record.invitations.some(
+        (item) => item.vendorId === vendor.id && (module === 'rfqs' || item.status === 'REGISTERED')
+      )
+    )
+      throw new ForbiddenException(
+        module === 'tenders' ? 'Register for the tender before bidding' : 'RFQ invitation required'
+      );
     try {
-      return await prisma.bid.create({ data: { recordId: id, vendorId: vendor.id, amount: result.data.amount, data: result.data.data as object } });
+      return await prisma.bid.create({
+        data: {
+          recordId: id,
+          vendorId: vendor.id,
+          amount: result.data.amount,
+          data: result.data.data as object,
+        },
+      });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Bid already submitted');
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Bid already submitted');
       throw error;
     }
   }
@@ -148,84 +501,283 @@ export class WorkflowController {
     const module = this.module(raw);
     if (!['rfqs', 'tenders'].includes(module)) throw new BadRequestException();
     const record = await this.records.get(request.profile, module, id);
-    if (request.profile.role === 'VENDOR') return prisma.bid.findMany({ where: { recordId: id, vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } });
+    if (request.profile.role === 'VENDOR')
+      return prisma.bid.findMany({
+        where: {
+          recordId: id,
+          vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000',
+        },
+      });
     if (!can(request.profile.role, module, 'write')) throw new ForbiddenException();
-    if (record.dueAt && record.dueAt > new Date()) throw new ForbiddenException('Bids remain sealed until deadline');
-    return prisma.bid.findMany({ where: { recordId: id }, include: { vendor: true }, orderBy: { amount: 'asc' } });
+    if (record.dueAt && record.dueAt > new Date())
+      throw new ForbiddenException('Bids remain sealed until deadline');
+    return prisma.bid.findMany({
+      where: { recordId: id },
+      include: { vendor: true },
+      orderBy: { amount: 'asc' },
+    });
   }
 
   @Post(':module/:id/evaluate')
-  async evaluate(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string, @Body() body: unknown) {
+  async evaluate(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
-    const parsed = z.object({ weights: z.object({ administrative: z.number().min(0).max(100), technical: z.number().min(0).max(100), price: z.number().min(0).max(100) }), scores: z.array(z.object({ bidId: z.string().uuid(), administrative: z.number().min(0).max(100), technical: z.number().min(0).max(100) })).min(1) }).safeParse(body);
+    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write'))
+      throw new ForbiddenException();
+    const parsed = z
+      .object({
+        weights: z.object({
+          administrative: z.number().min(0).max(100),
+          technical: z.number().min(0).max(100),
+          price: z.number().min(0).max(100),
+        }),
+        scores: z
+          .array(
+            z.object({
+              bidId: z.string().uuid(),
+              administrative: z.number().min(0).max(100),
+              technical: z.number().min(0).max(100),
+            })
+          )
+          .min(1),
+      })
+      .safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const { weights, scores } = parsed.data;
-    if (Math.abs(weights.administrative + weights.technical + weights.price - 100) > 0.0001) throw new BadRequestException('Weights must total 100');
+    if (Math.abs(weights.administrative + weights.technical + weights.price - 100) > 0.0001)
+      throw new BadRequestException('Weights must total 100');
     const source = await this.records.get(request.profile, module, id);
-    if (!source.dueAt || source.dueAt > new Date() || !['PUBLISHED', 'OPEN', 'CLOSED'].includes(source.status)) throw new ConflictException('Evaluation starts after bidding closes');
+    if (
+      !source.dueAt ||
+      source.dueAt > new Date() ||
+      !['PUBLISHED', 'OPEN', 'CLOSED'].includes(source.status)
+    )
+      throw new ConflictException('Evaluation starts after bidding closes');
     const bids = await prisma.bid.findMany({ where: { recordId: id } });
-    if (!bids.length || bids.length !== scores.length || new Set(scores.map(score => score.bidId)).size !== bids.length || bids.some(bid => !scores.some(score => score.bidId === bid.id))) throw new BadRequestException('Score every bid exactly once');
-    if (await prisma.procurementRecord.count({ where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } } })) throw new ConflictException('An evaluation already exists');
-    const rules = await prisma.approvalRule.findMany({ where: { recordType: 'evaluations', active: true, OR: [{ divisionId: source.divisionId }, { divisionId: null }], minAmount: { lte: source.amount ?? 0 }, AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: source.amount ?? 0 } }] }] }, orderBy: { step: 'asc' } });
+    if (
+      !bids.length ||
+      bids.length !== scores.length ||
+      new Set(scores.map((score) => score.bidId)).size !== bids.length ||
+      bids.some((bid) => !scores.some((score) => score.bidId === bid.id))
+    )
+      throw new BadRequestException('Score every bid exactly once');
+    if (
+      await prisma.procurementRecord.count({
+        where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } },
+      })
+    )
+      throw new ConflictException('An evaluation already exists');
+    const rules = await prisma.approvalRule.findMany({
+      where: {
+        recordType: 'evaluations',
+        active: true,
+        OR: [{ divisionId: source.divisionId }, { divisionId: null }],
+        minAmount: { lte: source.amount ?? 0 },
+        AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: source.amount ?? 0 } }] }],
+      },
+      orderBy: { step: 'asc' },
+    });
     if (!rules.length) throw new ConflictException('Configure evaluation approval rules first');
-    const ranking = calculateBidRanking(bids.map(bid => ({ id: bid.id, vendorId: bid.vendorId, amount: Number(bid.amount) })), scores, weights);
-    return prisma.$transaction(async tx => {
-      for (const item of ranking) await tx.bid.update({ where: { id: item.bidId }, data: { adminScore: item.administrative, technicalScore: item.technical, priceScore: item.price } });
-      const evaluation = await tx.procurementRecord.create({ data: { number: `EVAL-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, type: 'evaluations', title: `Evaluation: ${source.title}`, ownerId: request.profile.id, parentId: id, vendorId: ranking[0].vendorId, amount: ranking[0].amount, divisionId: source.divisionId, categoryId: source.categoryId, status: 'IN_REVIEW', data: { weights, ranking, recommendedBidId: ranking[0].bidId }, approvals: { create: rules.map(rule => ({ step: rule.step, role: rule.role })) } } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'EVALUATE_BIDS', entity: module, entityId: id, after: { evaluationId: evaluation.id, recommendedBidId: ranking[0].bidId } } });
+    const ranking = calculateBidRanking(
+      bids.map((bid) => ({ id: bid.id, vendorId: bid.vendorId, amount: Number(bid.amount) })),
+      scores,
+      weights
+    );
+    return prisma.$transaction(async (tx) => {
+      for (const item of ranking)
+        await tx.bid.update({
+          where: { id: item.bidId },
+          data: {
+            adminScore: item.administrative,
+            technicalScore: item.technical,
+            priceScore: item.price,
+          },
+        });
+      const evaluation = await tx.procurementRecord.create({
+        data: {
+          number: `EVAL-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+          type: 'evaluations',
+          title: `Evaluation: ${source.title}`,
+          ownerId: request.profile.id,
+          parentId: id,
+          vendorId: ranking[0].vendorId,
+          amount: ranking[0].amount,
+          divisionId: source.divisionId,
+          categoryId: source.categoryId,
+          status: 'IN_REVIEW',
+          data: { weights, ranking, recommendedBidId: ranking[0].bidId },
+          approvals: { create: rules.map((rule) => ({ step: rule.step, role: rule.role })) },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: request.profile.id,
+          action: 'EVALUATE_BIDS',
+          entity: module,
+          entityId: id,
+          after: { evaluationId: evaluation.id, recommendedBidId: ranking[0].bidId },
+        },
+      });
       return evaluation;
     });
   }
 
   @Get(':module/:id/evaluation')
-  async evaluation(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
+  async evaluation(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string
+  ) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || request.profile.role === 'VENDOR') throw new ForbiddenException();
+    if (!['rfqs', 'tenders'].includes(module) || request.profile.role === 'VENDOR')
+      throw new ForbiddenException();
     await this.records.get(request.profile, module, id);
-    return prisma.procurementRecord.findFirst({ where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } }, include: { approvals: true }, orderBy: { createdAt: 'desc' } });
+    return prisma.procurementRecord.findFirst({
+      where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } },
+      include: { approvals: true },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   @Post(':module/:id/award')
   async award(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
+    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write'))
+      throw new ForbiddenException();
     const source = await this.records.get(request.profile, module, id);
-    if (!source.dueAt || source.dueAt > new Date() || !['PUBLISHED', 'OPEN', 'CLOSED'].includes(source.status)) throw new ConflictException('Bidding must be closed');
-    const evaluation = await prisma.procurementRecord.findFirst({ where: { type: 'evaluations', parentId: id, status: 'APPROVED' } });
+    if (
+      !source.dueAt ||
+      source.dueAt > new Date() ||
+      !['PUBLISHED', 'OPEN', 'CLOSED'].includes(source.status)
+    )
+      throw new ConflictException('Bidding must be closed');
+    const evaluation = await prisma.procurementRecord.findFirst({
+      where: { type: 'evaluations', parentId: id, status: 'APPROVED' },
+    });
     if (!evaluation?.vendorId) throw new ConflictException('Approved evaluation required');
-    return prisma.$transaction(async tx => {
-      const updated = await tx.procurementRecord.update({ where: { id, status: source.status }, data: { status: 'AWARDED', vendorId: evaluation.vendorId, closedAt: new Date() } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'AWARD', entity: module, entityId: id, after: { vendorId: updated.vendorId, evaluationId: evaluation.id } } });
-      const recipients = await tx.userProfile.findMany({ where: { vendorId: evaluation.vendorId } });
-      if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({ userId: user.id, title: 'Procurement award', message: `${source.number}: Your bid was selected.` })) });
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.procurementRecord.update({
+        where: { id, status: source.status },
+        data: { status: 'AWARDED', vendorId: evaluation.vendorId, closedAt: new Date() },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: request.profile.id,
+          action: 'AWARD',
+          entity: module,
+          entityId: id,
+          after: { vendorId: updated.vendorId, evaluationId: evaluation.id },
+        },
+      });
+      const recipients = await tx.userProfile.findMany({
+        where: { vendorId: evaluation.vendorId },
+      });
+      if (recipients.length)
+        await tx.notification.createMany({
+          data: recipients.map((user) => ({
+            userId: user.id,
+            title: 'Procurement award',
+            message: `${source.number}: Your bid was selected.`,
+          })),
+        });
       return updated;
     });
   }
 
   @Post(':module/:id/convert-to-order')
-  async convertToOrder(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
+  async convertToOrder(
+    @Req() request: AuthRequest,
+    @Param('module') raw: string,
+    @Param('id') id: string
+  ) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || !['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(request.profile.role)) throw new ForbiddenException();
+    if (
+      !['rfqs', 'tenders'].includes(module) ||
+      !['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(request.profile.role)
+    )
+      throw new ForbiddenException();
     const source = await this.records.get(request.profile, module, id);
-    if (source.status !== 'AWARDED' || !source.vendorId) throw new ConflictException('Awarded opportunity required');
-    const evaluation = await prisma.procurementRecord.findFirst({ where: { type: 'evaluations', parentId: id, status: 'APPROVED' } });
+    if (source.status !== 'AWARDED' || !source.vendorId)
+      throw new ConflictException('Awarded opportunity required');
+    const evaluation = await prisma.procurementRecord.findFirst({
+      where: { type: 'evaluations', parentId: id, status: 'APPROVED' },
+    });
     if (!evaluation) throw new ConflictException('Approved evaluation required');
     const bid = await prisma.bid.findFirst({ where: { recordId: id, vendorId: source.vendorId } });
     if (!bid) throw new ConflictException('Winning bid not found');
-    if (await prisma.procurementRecord.count({ where: { type: 'orders', parentId: id, status: { not: 'CANCELLED' } } })) throw new ConflictException('An order already exists');
-    return prisma.$transaction(async tx => {
-      const requisition = source.parentId ? await tx.procurementRecord.findUnique({ where: { id: source.parentId } }) : null;
-      if (!requisition || requisition.type !== 'requisitions' || !requisition.budgetId || Number(requisition.reservedAmount) <= 0) throw new ConflictException('Approved, funded requisition required');
-      const budget = await tx.budget.findUnique({ where: { id: requisition.budgetId } });
-      if (!budget) throw new ConflictException('Budget not found');
-      const delta = Number(bid.amount) - Number(requisition.reservedAmount);
-      if (Number(budget.committed) + Number(budget.spent) + delta > Number(budget.allocation) + 0.01) throw new ConflictException('Award exceeds available budget');
-      await tx.budget.update({ where: { id: budget.id }, data: { committed: { increment: delta } } });
-      await tx.procurementRecord.update({ where: { id: requisition.id }, data: { reservedAmount: 0 } });
-      const order = await tx.procurementRecord.create({ data: { number: `PO-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, type: 'orders', title: source.title, description: source.description, ownerId: request.profile.id, parentId: id, vendorId: source.vendorId, divisionId: source.divisionId, categoryId: source.categoryId, budgetId: budget.id, amount: bid.amount, reservedAmount: bid.amount, status: 'DRAFT', data: { winningBidId: bid.id, sourceNumber: source.number }, lines: { create: [{ description: source.title, unit: 'LOT', quantity: 1, unitPrice: bid.amount }] } } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CONVERT_TO_ORDER', entity: 'orders', entityId: order.id, after: { sourceId: id, vendorId: order.vendorId, amount: String(order.amount) } } });
-      return order;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    if (
+      await prisma.procurementRecord.count({
+        where: { type: 'orders', parentId: id, status: { not: 'CANCELLED' } },
+      })
+    )
+      throw new ConflictException('An order already exists');
+    return prisma.$transaction(
+      async (tx) => {
+        const requisition = source.parentId
+          ? await tx.procurementRecord.findUnique({ where: { id: source.parentId } })
+          : null;
+        if (
+          !requisition ||
+          requisition.type !== 'requisitions' ||
+          !requisition.budgetId ||
+          Number(requisition.reservedAmount) <= 0
+        )
+          throw new ConflictException('Approved, funded requisition required');
+        const budget = await tx.budget.findUnique({ where: { id: requisition.budgetId } });
+        if (!budget) throw new ConflictException('Budget not found');
+        const delta = Number(bid.amount) - Number(requisition.reservedAmount);
+        if (
+          Number(budget.committed) + Number(budget.spent) + delta >
+          Number(budget.allocation) + 0.01
+        )
+          throw new ConflictException('Award exceeds available budget');
+        await tx.budget.update({
+          where: { id: budget.id },
+          data: { committed: { increment: delta } },
+        });
+        await tx.procurementRecord.update({
+          where: { id: requisition.id },
+          data: { reservedAmount: 0 },
+        });
+        const order = await tx.procurementRecord.create({
+          data: {
+            number: `PO-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+            type: 'orders',
+            title: source.title,
+            description: source.description,
+            ownerId: request.profile.id,
+            parentId: id,
+            vendorId: source.vendorId,
+            divisionId: source.divisionId,
+            categoryId: source.categoryId,
+            budgetId: budget.id,
+            amount: bid.amount,
+            reservedAmount: bid.amount,
+            status: 'DRAFT',
+            data: { winningBidId: bid.id, sourceNumber: source.number },
+            lines: {
+              create: [
+                { description: source.title, unit: 'LOT', quantity: 1, unitPrice: bid.amount },
+              ],
+            },
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: request.profile.id,
+            action: 'CONVERT_TO_ORDER',
+            entity: 'orders',
+            entityId: order.id,
+            after: { sourceId: id, vendorId: order.vendorId, amount: String(order.amount) },
+          },
+        });
+        return order;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    );
   }
 }

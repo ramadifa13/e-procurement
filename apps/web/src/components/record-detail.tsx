@@ -34,6 +34,7 @@ type RecordData = {
 };
 type Profile = { id: string; role: string; vendorId: string | null };
 type Bid = { id: string; amount: string; submittedAt: string; vendor?: { name: string } };
+type SourcingMessage = { id: string; body: string; kind: string; vendorId: string | null; createdAt: string; author: { name: string; role: string } };
 
 export function RecordDetail({
   module,
@@ -49,6 +50,9 @@ export function RecordDetail({
   const [profile, setProfile] = useState<Profile | null>(null);
   const [bids, setBids] = useState<Bid[]>([]);
   const [evaluation, setEvaluation] = useState<{ id: string; status: string } | null>(null);
+  const [messages, setMessages] = useState<SourcingMessage[]>([]);
+  const [messageBody, setMessageBody] = useState('');
+  const [messageKind, setMessageKind] = useState<'CLARIFICATION' | 'NEGOTIATION'>('CLARIFICATION');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const sourcing = module === 'rfqs' || module === 'tenders';
@@ -69,6 +73,21 @@ export function RecordDetail({
         .then(setBids)
         .catch(() => setBids([]));
   }, [module, id, sourcing, profile, record?.status]);
+  useEffect(() => {
+    if (sourcing && profile) void api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`).then(setMessages).catch(() => setMessages([]));
+  }, [module, id, sourcing, profile, record?.status]);
+
+  async function sendMessage() {
+    if (messageBody.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await api(`/workflow/${module}/${id}/messages`, { method: 'POST', body: JSON.stringify({ body: messageBody, kind: messageKind }) });
+      setMessageBody('');
+      setMessages(await api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`));
+      toast.success('Message posted');
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Unable to post message'); }
+    finally { setBusy(false); }
+  }
   useEffect(() => {
     if (sourcing && profile && profile.role !== 'VENDOR')
       void api<{ id: string; status: string } | null>(`/workflow/${module}/${id}/evaluation`)
@@ -232,6 +251,7 @@ export function RecordDetail({
               </ul>
             </div>
           )}
+          {sourcing && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Clarifications and negotiation</h3><div className="mt-3 max-h-72 space-y-3 overflow-y-auto">{messages.length === 0 ? <p className="text-sm text-slate-500">No messages yet.</p> : messages.map(message => <article key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm"><div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500"><span>{message.author.name} · {message.kind.replaceAll('_', ' ')}</span><time>{new Date(message.createdAt).toLocaleString('id-ID')}</time></div><p className="mt-2 whitespace-pre-wrap">{message.body}</p></article>)}</div>{profile.role !== 'AUDITOR' && <div className="mt-4 space-y-2"><div className="flex flex-wrap gap-2"><select aria-label="Message type" className="field w-auto" value={messageKind} onChange={event => setMessageKind(event.target.value as 'CLARIFICATION' | 'NEGOTIATION')}><option value="CLARIFICATION">Clarification</option><option value="NEGOTIATION">Negotiation</option></select><button className="btn" disabled={busy || messageBody.trim().length < 3} onClick={() => void sendMessage()}>Post message</button></div><textarea aria-label="Sourcing message" className="field" rows={3} placeholder="Ask a clarification or record a negotiation point" value={messageBody} onChange={event => setMessageBody(event.target.value)} /></div>}</section>}
         </section>
         <section className="card p-6">
           <h2 className="text-lg font-semibold">Workflow</h2>
