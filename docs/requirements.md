@@ -141,7 +141,7 @@ Status legend:
 - [x] Register page redesigned with supplier-focused enterprise layout, validation, loading, and confirmation states.
 - [x] Vendor onboarding redesigned with company-profile layout, validation, loading, error, and responsive states.
 - [~] Dashboard and charts redesigned with monthly/yearly analytics; final visual review remains open.
-- [ ] Workspace shell, top bar, notifications, and sidebar.
+- [~] Workspace shell includes responsive navigation, collapsible icon sidebar, active states, and modern permission loading; top bar/notifications and final visual review remain open.
 - [ ] All 16 module list pages.
 - [ ] All module create/edit forms and dedicated complex-form pages.
 - [ ] All detail, evaluation, contract, receipt, invoice, vendor, report, and administration pages.
