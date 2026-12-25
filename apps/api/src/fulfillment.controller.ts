@@ -117,7 +117,7 @@ export class FulfillmentController {
   @Get('invoices/:id')
   async invoice(@Req() request: AuthRequest, @Param('id') id: string) {
     if (!can(request.profile.role, 'invoices', 'read')) throw new ForbiddenException();
-    const invoice = await prisma.invoice.findUnique({ where: { id }, include: { record: { include: { lines: true } }, documents: true } });
+    const invoice = await prisma.invoice.findUnique({ where: { id }, include: { record: { include: { lines: true } } } });
     if (!invoice) throw new NotFoundException();
     await this.order(request, invoice.recordId);
     const history = await prisma.auditLog.findMany({ where: { entity: 'invoice', entityId: id }, orderBy: { createdAt: 'desc' }, select: { id: true, action: true, after: true, createdAt: true } });
