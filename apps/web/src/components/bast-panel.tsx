@@ -9,7 +9,7 @@ import { TemplatePrint } from './template-print';
 type Certificate = { number: string; note: string | null; issuedAt: string };
 type Order = { number: string; title: string; description: string | null; amount: string | null; dueAt: string | null; vendor: { name: string } | null };
 
-export function BastPanel({ orderId }: { orderId: string }) {
+export function BastPanel({ orderId, onIssued }: { orderId: string; onIssued?: () => void }) {
   const [role, setRole] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const [certificate, setCertificate] = useState<Certificate | null>(null);
@@ -31,7 +31,7 @@ export function BastPanel({ orderId }: { orderId: string }) {
     try {
       const note = String(new FormData(event.currentTarget).get('note') || '');
       const result = await api<Certificate>(`/fulfillment/orders/${orderId}/bast`, { method: 'POST', body: JSON.stringify({ note: note || undefined }) });
-      setCertificate(result); setOpen(false); toast.success('BAST issued');
+      setCertificate(result); setOpen(false); onIssued?.(); toast.success('BAST issued');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to issue BAST'); }
     finally { setBusy(false); }
   }

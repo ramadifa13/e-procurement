@@ -43,6 +43,7 @@ export class FulfillmentController {
     return prisma.$transaction(async tx => {
       const order = await tx.procurementRecord.findUnique({ where: { id }, include: { lines: true } });
       if (!order || order.type !== 'orders') throw new NotFoundException('Purchase order not found');
+      if (!approvedOrders.includes(order.status) || !order.lines.length) throw new ConflictException('Approved purchase order with line items required');
       const receipts = await tx.receipt.findMany({ where: { recordId: id, accepted: true, returned: false } });
       const complete = order.lines.every(line => receipts.filter(item => item.lineId === line.id).reduce((sum, item) => sum + Number(item.quantity), 0) >= Number(line.quantity) - 0.0001);
       if (!complete) throw new ConflictException('All ordered quantities must be accepted before issuing BAST');
@@ -51,7 +52,7 @@ export class FulfillmentController {
       const certificate = await tx.receiptCertificate.create({ data: { recordId: id, number: `BAST-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, note: parsed.data.note, issuedById: request.profile.id } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'ISSUE_BAST', entity: 'receiptCertificate', entityId: certificate.id, after: { orderId: id } } });
       return certificate;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post('orders/:id/receipts')
@@ -82,12 +83,14 @@ export class FulfillmentController {
     return prisma.$transaction(async tx => {
       const receipt = await tx.receipt.findFirst({ where: { id: receiptId, recordId: id, accepted: true, returned: false } });
       if (!receipt) throw new ConflictException('Accepted receipt not found or already returned');
+      const certificate = await tx.receiptCertificate.findUnique({ where: { recordId: id }, select: { id: true } });
+      if (certificate) throw new ConflictException('Issued BAST prevents returning accepted goods without a certificate correction workflow');
       const financiallyMatched = await tx.invoice.count({ where: { recordId: id, status: { in: ['IN_REVIEW', 'APPROVED', 'PAID'] } } });
       if (financiallyMatched) throw new ConflictException('Receipts tied to verified or paid invoices cannot be returned without a financial correction workflow');
       const updated = await tx.receipt.update({ where: { id: receipt.id }, data: { returned: true, returnReason: parsed.data.reason, returnedAt: new Date(), returnedById: request.profile.id } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'RETURN_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, reason: parsed.data.reason, quantity: String(receipt.quantity) } } });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get('invoices')
