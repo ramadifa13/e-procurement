@@ -31,8 +31,9 @@ export class RecordsService {
     const sort = query.sort ?? 'created-desc';
     const direction = sort.endsWith('asc') ? 'asc' : 'desc';
     const orderBy: Prisma.ProcurementRecordOrderByWithRelationInput[] = [sort.startsWith('title') ? { title: direction } : sort.startsWith('number') ? { number: direction } : { createdAt: direction }, { id: 'asc' }];
-    const page = Math.max(1, Number(query.page) || 1);
-    const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
+    const page = query.page === undefined ? 1 : Number(query.page);
+    const pageSize = query.pageSize === undefined ? 20 : Number(query.pageSize);
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) throw new BadRequestException('Invalid pagination');
     const where: Prisma.ProcurementRecordWhereInput = { AND: [this.scope(profile, module), query.search ? { OR: [{ title: { contains: query.search, mode: 'insensitive' } }, { number: { contains: query.search, mode: 'insensitive' } }] } : {}, query.status ? { status: query.status } : {}] };
     const [items, total] = await prisma.$transaction([prisma.procurementRecord.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize, include: { vendor: profile.role === 'VENDOR' && ['rfqs', 'tenders'].includes(module) ? false : { select: { name: true } }, division: { select: { name: true, code: true } }, category: { select: { name: true, kind: true } } } }), prisma.procurementRecord.count({ where })]);
     return { items: profile.role === 'VENDOR' && ['rfqs', 'tenders'].includes(module) ? items.map(item => ({ ...item, vendorId: item.vendorId === profile.vendorId ? item.vendorId : null })) : items, total, page, pageSize };
