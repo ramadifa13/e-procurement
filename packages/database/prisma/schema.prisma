@@ -267,6 +267,8 @@ model Receipt {
   returnReason String?
   returnedAt DateTime?
   returnedById String? @db.Uuid
+  trackingNumber String?
+  deliveredAt DateTime?
   receivedAt DateTime @default(now())
   @@index([recordId, lineId])
 }

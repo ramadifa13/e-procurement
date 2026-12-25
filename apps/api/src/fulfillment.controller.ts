@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AuthGuard, AuthRequest } from './auth.guard';
 import { calculateOrderTotal } from './workflow.math';
 
-const receiptInput = z.object({ lineId: z.string().uuid(), quantity: z.number().positive(), accepted: z.boolean(), discrepancy: z.string().trim().min(3).optional() }).refine(value => value.accepted || !!value.discrepancy, 'Discrepancy required for rejected goods');
+const receiptInput = z.object({ lineId: z.string().uuid(), quantity: z.number().positive(), accepted: z.boolean(), discrepancy: z.string().trim().min(3).optional(), trackingNumber: z.string().trim().max(120).optional(), deliveredAt: z.coerce.date().optional() }).refine(value => value.accepted || !!value.discrepancy, 'Discrepancy required for rejected goods');
 const invoiceInput = z.object({ orderId: z.string().uuid(), number: z.string().trim().min(3).max(80), amount: z.number().positive(), dueAt: z.coerce.date() });
 const approvedOrders = ['APPROVED', 'ACTIVE', 'COMPLETED'];
 
@@ -66,7 +66,7 @@ export class FulfillmentController {
       if (!line) throw new BadRequestException('Line does not belong to this purchase order');
       const previous = await tx.receipt.aggregate({ where: { lineId: line.id, accepted: true, returned: false }, _sum: { quantity: true } });
       if (parsed.data.accepted && Number(previous._sum.quantity ?? 0) + parsed.data.quantity > Number(line.quantity) + 0.0001) throw new ConflictException('Accepted quantity exceeds ordered quantity');
-      const receipt = await tx.receipt.create({ data: { recordId: id, lineId: line.id, quantity: parsed.data.quantity, accepted: parsed.data.accepted, discrepancy: parsed.data.discrepancy } });
+      const receipt = await tx.receipt.create({ data: { recordId: id, lineId: line.id, quantity: parsed.data.quantity, accepted: parsed.data.accepted, discrepancy: parsed.data.discrepancy, trackingNumber: parsed.data.trackingNumber, deliveredAt: parsed.data.deliveredAt } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: parsed.data.accepted ? 'RECEIVE_GOODS' : 'REJECT_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, lineId: line.id, quantity: parsed.data.quantity } } });
       return receipt;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

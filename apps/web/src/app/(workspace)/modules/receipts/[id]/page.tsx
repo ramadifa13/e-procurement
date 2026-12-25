@@ -8,7 +8,7 @@ import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { BastPanel } from '@/components/bast-panel';
 type Line = { id: string; description: string; unit: string; quantity: string };
 type Order = { id: string; number: string; title: string; lines: Line[] };
-type Receipt = { id: string; lineId: string; quantity: string; accepted: boolean; returned: boolean; returnReason: string | null; discrepancy: string | null; receivedAt: string; returnedAt: string | null; line: Line };
+type Receipt = { id: string; lineId: string; quantity: string; accepted: boolean; returned: boolean; returnReason: string | null; discrepancy: string | null; trackingNumber: string | null; deliveredAt: string | null; receivedAt: string; returnedAt: string | null; line: Line };
 export default function ReceiptPage() {
   const { id } = useParams<{ id: string }>()!; const [order, setOrder] = useState<Order | null>(null); const [receipts, setReceipts] = useState<Receipt[]>([]); const [role, setRole] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [returning, setReturning] = useState<Receipt | null>(null); const [returnReason, setReturnReason] = useState('');
   const reload = () => Promise.all([api<Order>(`/records/orders/${id}`), api<Receipt[]>(`/fulfillment/orders/${id}/receipts`)]).then(([o, r]) => { setOrder(o); setReceipts(r); }).catch(e => setError(e.message));
