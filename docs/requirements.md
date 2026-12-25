@@ -34,7 +34,7 @@ This policy overrides any conflicting execution or verification instruction in t
 - [x] Vercel serverless catch-all API deployment.
 - [x] Environment-based secrets and .env.example.
 - [x] Prisma schema, migrations, test seed, README, and deployment guide.
-- [x] Full production build, lint, and typecheck passed after the latest UI/API changes (`pnpm run build`).
+- [x] Production build, lint, and typecheck passed on `5f000eb` in [GitHub Actions CI 51838316827](https://github.com/ramadifa13/e-procurement/actions/runs/51838316827).
 
 ### B. Authentication, roles, security, and audit
 
@@ -210,8 +210,10 @@ Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
-- Latest Vercel commit status for `2fbfc1d`: [deployment failed](https://vercel.com/rama-9abb/e-procurement/J2Ac2C7jDsin96Xko2cUrzga4ECG). GitHub exposes only the failure status and an inspect command; the Vercel build log has not been obtained, so the cause is unconfirmed.
-- CI source fix (pending remote verification): run the production build, which generates the Prisma client and compiles workspace packages, before lint/typecheck/test. A successful run on the new revision is required to close this item.
+- Vercel [build events for `2fbfc1d`](https://vercel.com/rama-9abb/e-procurement/J2Ac2C7jDsin96Xko2cUrzga4ECG) confirm the same `contract-panel.tsx` syntax error seen in GitHub Actions. The component was repaired in `5f000eb` and its subsequent Vercel deployment succeeded.
+- CI source fix in `a0e6506`: run the production build, which generates the Prisma client and compiles workspace packages, before lint/typecheck/test. This order passed on `5f000eb`.
 - [CI 51838008261](https://github.com/ramadifa13/e-procurement/actions/runs/51838008261) for `a0e6506` confirmed Prisma generation and API compilation, then failed in the Next.js build because `apps/web/src/components/contract-panel.tsx` contained a pasted terminal truncation message and incomplete JSX. The matching [Vercel deployment status](https://vercel.com/rama-9abb/e-procurement/HZNbENBqcF4RE1Qtv4LN9qTaHCMq) is also failed; its private build log remains unavailable.
-- Contract panel source has been reconstructed against the existing contract API, including milestones, obligations, addenda and termination. Build and UI behavior remain pending remote verification on the next revision.
-- Pending: obtain Vercel deployment logs or dashboard access, provide a deployed isolated test URL and seeded E2E credential for the browser job, then run Checkpoint A after Phase 1 implementation is complete. Checkpoint B remains pending after the redesign.
+- Contract panel source was reconstructed against the existing contract API, including milestones, obligations, addenda and termination. Its build passed on `5f000eb`; interactive UI behavior remains unverified.
+- On `5f000eb`, [CI 51838316827](https://github.com/ramadifa13/e-procurement/actions/runs/51838316827) passed production build, lint, typecheck and unit tests. The browser job failed at its configuration guard: both `PLAYWRIGHT_BASE_URL` and `SEED_TEST_PASSWORD` were empty. No E2E tests ran, and this is not Checkpoint A.
+- [Vercel deployment for `5f000eb`](https://vercel.com/rama-9abb/e-procurement/A6BQZ32bJG6jXEN1nkcFkZXeo36S) reports success. Non-destructive production GET checks returned HTTP 200 for `/api/health` (which queries the database) and `/login`; `/` redirected with HTTP 307 as expected. Full workflow and visual verification remain open.
+- Pending: establish a deployed isolated test URL and seeded E2E credential for the browser job, then run Checkpoint A after Phase 1 implementation is complete. Checkpoint B remains pending after the redesign. Do not run mutating checks against the production database.
