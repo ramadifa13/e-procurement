@@ -241,7 +241,7 @@ export function RecordDetail({
             <div>
               <dt className="text-sm text-slate-500">Deadline</dt>
               <dd className="font-medium">
-                {record.dueAt ? new Date(record.dueAt).toLocaleString('id-ID') : '—'}
+                {record.dueAt ? formatDateTime(record.dueAt) : '—'}
               </dd>
             </div>
           </dl>
