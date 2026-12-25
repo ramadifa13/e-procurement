@@ -120,4 +120,21 @@ export class ContractsController {
     const parsed = z.object({ reason: z.string().trim().min(5).max(2000) }).safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return prisma.$transaction(async tx => { const updated = await tx.procurementRecord.update({ where: { id, status: 'ACTIVE' }, data: { status: 'CANCELLED', closedAt: new Date() } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'TERMINATE_CONTRACT', entity: 'contracts', entityId: id, after: { reason: parsed.data.reason } } }); return updated; });
   }
+
+  @Post(':id/renew')
+  async renew(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.require(request, ['LEGAL']);
+    const contract = await this.contract(request, id);
+    if (!['ACTIVE', 'EXPIRED'].includes(contract.status)) throw new ConflictException('Active or expired contract required');
+    const parsed = dateRange.and(z.object({ title: z.string().trim().min(3).max(200), description: z.string().trim().max(10000).optional() })).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    if (parsed.data.startsAt <= (contract.dueAt ?? new Date(0))) throw new BadRequestException('Renewal must start after the current contract end date');
+    const existing = await prisma.procurementRecord.findFirst({ where: { parentId: id, type: 'contracts', status: { in: ['DRAFT', 'APPROVED', 'ACTIVE'] } } });
+    if (existing) throw new ConflictException('An active renewal already exists for this contract');
+    return prisma.$transaction(async tx => {
+      const renewed = await tx.procurementRecord.create({ data: { number: `CTR-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, type: 'contracts', title: parsed.data.title, description: parsed.data.description, ownerId: request.profile.id, parentId: contract.id, vendorId: contract.vendorId, divisionId: contract.divisionId, categoryId: contract.categoryId, budgetId: contract.budgetId, amount: contract.amount, startsAt: parsed.data.startsAt, dueAt: parsed.data.dueAt, data: { renewalOf: contract.id } } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'RENEW_CONTRACT', entity: 'contracts', entityId: renewed.id, after: { renewedFrom: contract.id, startsAt: parsed.data.startsAt.toISOString(), dueAt: parsed.data.dueAt.toISOString() } } });
+      return renewed;
+    });
+  }
 }
