@@ -106,11 +106,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={`min-h-screen transition-[padding] ${collapsed ? 'lg:pl-20' : 'lg:pl-72'}`}>
       <aside
-        className={`${open ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 ${collapsed ? 'w-20' : 'w-72'} overflow-y-auto bg-ink px-3 py-6 text-slate-300 transition-all lg:translate-x-0`}
+        className={`${open ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 w-72 ${collapsed ? 'lg:w-20' : 'lg:w-72'} overflow-y-auto bg-ink px-3 py-6 text-slate-300 transition-all lg:translate-x-0`}
       >
         <div className="flex items-center justify-between px-3">
-          <Link href="/dashboard" className={`flex items-center gap-3 text-lg font-bold text-white ${collapsed ? 'justify-center' : ''}`} title="E-Procurement">
-            <span className="rounded-lg bg-teal-600 p-2 text-sm">EP</span>{!collapsed && 'E-Procurement'}
+          <Link href="/dashboard" className={`flex items-center gap-3 text-lg font-bold text-white ${collapsed ? 'lg:justify-center' : ''}`} title="E-Procurement">
+            <span className="rounded-lg bg-teal-600 p-2 text-sm">EP</span><span className={collapsed ? 'lg:hidden' : ''}>E-Procurement</span>
           </Link>
           <button className="hidden rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:block" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? '»' : '«'}</button>
           <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
@@ -143,9 +143,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
             return available.length ? (
               <div key={group}>
-                {!collapsed && <p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <p className={`px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500 ${collapsed ? 'lg:hidden' : ''}`}>
                   {group}
-                </p>}
+                </p>
                 {available.map((item) => (
                   <NavLink
                     key={item.slug}
@@ -161,9 +161,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
           {manage.length > 0 && (
             <>
-              {!collapsed && <p className="px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className={`px-3 pb-2 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500 ${collapsed ? 'lg:hidden' : ''}`}>
                 Manage
-              </p>}
+              </p>
               {manage.map((item) => (
                 <NavLink
                   key={item.href}
@@ -236,11 +236,12 @@ function NavLink({
     <Link
       href={href}
       onClick={onClick}
+      aria-current={active ? 'page' : undefined}
       title={collapsed ? label : undefined}
-      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${collapsed ? 'justify-center' : ''} ${active ? 'bg-teal-700 text-white' : 'hover:bg-slate-800 hover:text-white'}`}
+      className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${collapsed ? 'lg:justify-center' : ''} ${active ? 'bg-teal-700 text-white' : 'hover:bg-slate-800 hover:text-white'}`}
     >
       <Icon size={17} />
-      {!collapsed && label}
+      <span className={collapsed ? 'lg:hidden' : ''}>{label}</span>
     </Link>
   );
 }
