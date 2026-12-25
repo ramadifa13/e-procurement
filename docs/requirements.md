@@ -105,7 +105,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 12 — Goods and Service Receipt [~]
 
 - [x] PO verification, partial/full receipt, line quantities, quality/discrepancy notes, evidence, and invoice matching.
-- [~] Receipt returns, BAST, and delivery tracking persistence/API/UI are implemented (`bed3ad5`, `c695a87`, `be6467e`, `4677819`). BAST print now uses live PO data and is visible to authorized PO readers; issue remains limited to receiving roles. Current build and full workflow review remain open.
+- [~] Receipt returns, BAST, and delivery tracking persistence/API/UI are implemented (`bed3ad5`, `c695a87`, `be6467e`, `4677819`). BAST print uses live PO data and is visible to authorized PO readers; issue remains limited to receiving roles. Receipt return now blocks once an invoice is verified/approved/paid, preserving its three-way match. Current build and full workflow review remain open.
 
 #### 13 — Invoice Management [~]
 
@@ -229,6 +229,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Workspace shell source review fixed the collapsed-desktop to mobile transition so menu labels and width remain available; active links now expose `aria-current`. Responsive visual review remains pending.
 - Invoice RBAC source review aligned list, detail, document, and menu permissions and rejected vendor access where both profile and record vendor IDs are null. Remote build and role-scoped deployed checks remain pending.
 - Vendor performance eligibility now counts only accepted receipts that have not been returned; remote build and calculation review remain pending.
+- Receipt return now rejects orders with a verified, approved, or paid invoice so the accepted quantity used for three-way matching cannot be invalidated silently. Remote build and workflow review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

@@ -82,6 +82,8 @@ export class FulfillmentController {
     return prisma.$transaction(async tx => {
       const receipt = await tx.receipt.findFirst({ where: { id: receiptId, recordId: id, accepted: true, returned: false } });
       if (!receipt) throw new ConflictException('Accepted receipt not found or already returned');
+      const financiallyMatched = await tx.invoice.count({ where: { recordId: id, status: { in: ['IN_REVIEW', 'APPROVED', 'PAID'] } } });
+      if (financiallyMatched) throw new ConflictException('Receipts tied to verified or paid invoices cannot be returned without a financial correction workflow');
       const updated = await tx.receipt.update({ where: { id: receipt.id }, data: { returned: true, returnReason: parsed.data.reason, returnedAt: new Date(), returnedById: request.profile.id } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'RETURN_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, reason: parsed.data.reason, quantity: String(receipt.quantity) } } });
       return updated;
