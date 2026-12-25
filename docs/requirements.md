@@ -64,7 +64,7 @@ This policy overrides any conflicting execution or verification instruction in t
 #### 03 — Purchase Requisition [~]
 
 - [x] Request form, specifications, quantity, price, priority, documents, numbering, persistence, submission, and approval history.
-- [ ] Complete revision/edit history UI and workflow E2E test.
+- [~] Revision/edit audit history is exposed in record detail (`28e07db`); full revision workflow E2E remains open.
 
 #### 04 — Approval Management [~]
 
