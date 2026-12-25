@@ -43,7 +43,7 @@ Status legend:
 
 #### 02 — Procurement Planning [~]
 
-- [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents.
+- [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents. Production smoke also verifies requester document access scoped to their division.
 - [~] Production smoke workflow now verifies planning → requisition → RFQ/tender → vendor bid acceptance; full annual realization/allocation controls and complete workflow E2E remain open.
 
 #### 03 — Purchase Requisition [~]
