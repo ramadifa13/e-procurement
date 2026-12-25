@@ -10,6 +10,7 @@
     "test": "pnpm -r test",
     "smoke:workflow": "node --env-file=.env scripts/smoke-workflow.mjs",
     "smoke:fulfillment": "node --env-file=.env scripts/smoke-fulfillment.mjs",
-    "smoke:roles": "node --env-file=.env scripts/smoke-roles.mjs"
+    "smoke:roles": "node --env-file=.env scripts/smoke-roles.mjs",
+    "smoke:planning-docs": "node --env-file=.env scripts/smoke-planning-docs.mjs"
   }
 }

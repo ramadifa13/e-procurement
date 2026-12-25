@@ -39,7 +39,10 @@ export class DocumentsController {
         const invited = visibleStatus && !!request.profile.vendorId && !!(await prisma.opportunityInvitation.findUnique({ where: { recordId_vendorId: { recordId: record.id, vendorId: request.profile.vendorId } } }));
         if (!openTender && !invited) throw new ForbiddenException();
       }
-      if (request.profile.role === 'REQUESTER' && record.ownerId !== request.profile.id) throw new ForbiddenException();
+      if (request.profile.role === 'REQUESTER') {
+        const ownDivisionPlan = !write && record.type === 'planning' && !!request.profile.divisionId && record.divisionId === request.profile.divisionId;
+        if (record.ownerId !== request.profile.id && !ownDivisionPlan) throw new ForbiddenException();
+      }
       if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) throw new BadRequestException('Documents can only be added to editable records');
       return;
     }
