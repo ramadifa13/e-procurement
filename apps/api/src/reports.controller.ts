@@ -53,6 +53,7 @@ export class ReportsController {
     const where = this.where(filters);
     const count = await prisma.procurementRecord.count({ where });
     if (count > 10000) throw new BadRequestException('Export exceeds 10,000 records. Narrow the date or organization filters.');
+    await prisma.auditLog.create({ data: { actorId: request.profile.id, action: 'EXPORT_REPORT', entity: 'report', entityId: format.data, after: { format: format.data, from: filters.from.toISOString(), to: filters.to.toISOString(), divisionId: filters.divisionId ?? null, categoryId: filters.categoryId ?? null, count } } });
     const records = await prisma.procurementRecord.findMany({ where, orderBy: { createdAt: 'asc' }, include: { division: true, category: true, vendor: true } });
     const headers = ['Number', 'Module', 'Title', 'Status', 'Amount IDR', 'Division', 'Category', 'Vendor', 'Created'];
     const rows = records.map(item => [item.number, item.type, item.title, item.status, Number(item.amount ?? 0), item.division?.name ?? '', item.category?.name ?? '', item.vendor?.name ?? '', item.createdAt.toISOString().slice(0, 10)]);
