@@ -115,7 +115,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 14 — Vendor Performance [~]
 
 - [x] Configurable quality/timeliness/price/compliance/service weights, scorecards, scores, ranking, and review persistence.
-- [~] Recommendation and persisted review-history UI are implemented; complete calculation/workflow source audit remains open.
+- [~] Recommendation and persisted review-history UI are implemented. Eligibility now excludes returned receipts; complete calculation/workflow and deployed review remain open.
 
 #### 15 — Reporting and Analytics [~]
 
@@ -228,6 +228,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Reporting chart source batch: division/category value and module count charts use the existing filtered overview data, with empty states and tables retained. Remote build and visual review remain pending.
 - Workspace shell source review fixed the collapsed-desktop to mobile transition so menu labels and width remain available; active links now expose `aria-current`. Responsive visual review remains pending.
 - Invoice RBAC source review aligned list, detail, document, and menu permissions and rejected vendor access where both profile and record vendor IDs are null. Remote build and role-scoped deployed checks remain pending.
+- Vendor performance eligibility now counts only accepted receipts that have not been returned; remote build and calculation review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

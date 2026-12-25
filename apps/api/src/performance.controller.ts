@@ -44,7 +44,7 @@ export class PerformanceController {
   @Get('eligible-orders')
   async eligibleOrders(@Req() request: AuthRequest) {
     this.write(request);
-    const received = await prisma.receipt.groupBy({ by: ['recordId'], where: { accepted: true } });
+    const received = await prisma.receipt.groupBy({ by: ['recordId'], where: { accepted: true, returned: false } });
     return prisma.procurementRecord.findMany({ where: { id: { in: received.map(item => item.recordId) }, type: 'orders', status: { in: ['APPROVED', 'ACTIVE', 'COMPLETED'] }, vendorId: { not: null } }, include: { vendor: true }, orderBy: { createdAt: 'desc' }, take: 100 });
   }
 
@@ -63,7 +63,7 @@ export class PerformanceController {
     const parsed = reviewInput.safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const order = await prisma.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
     if (!order || order.type !== 'orders' || !order.vendorId || !['APPROVED', 'ACTIVE', 'COMPLETED'].includes(order.status)) throw new ConflictException('Approved vendor purchase order required');
-    if (!(await prisma.receipt.count({ where: { recordId: order.id, accepted: true } }))) throw new ConflictException('At least one accepted receipt is required');
+    if (!(await prisma.receipt.count({ where: { recordId: order.id, accepted: true, returned: false } }))) throw new ConflictException('At least one accepted, non-returned receipt is required');
     const policy = await prisma.performanceWeights.findUnique({ where: { activeKey: 'current' } });
     if (!policy) throw new ConflictException('Configure performance weights first');
     const scores = Object.fromEntries(performanceKeys.map(key => [key, parsed.data[key]])) as Record<(typeof performanceKeys)[number], number>;
