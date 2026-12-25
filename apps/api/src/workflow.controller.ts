@@ -565,6 +565,7 @@ export class WorkflowController {
       throw new ForbiddenException();
     const parsed = z
       .object({
+        minutes: z.string().trim().min(10).max(10000),
         weights: z.object({
           administrative: z.number().min(0).max(100),
           technical: z.number().min(0).max(100),
@@ -644,7 +645,7 @@ export class WorkflowController {
           divisionId: source.divisionId,
           categoryId: source.categoryId,
           status: 'IN_REVIEW',
-          data: { weights, ranking, recommendedBidId: ranking[0].bidId },
+          data: { weights, ranking, recommendedBidId: ranking[0].bidId, minutes: parsed.data.minutes },
           approvals: { create: rules.map((rule) => ({ step: rule.step, role: rule.role })) },
         },
       });

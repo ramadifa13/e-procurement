@@ -31,7 +31,7 @@ type RecordData = {
   dueAt: string | null;
   startsAt: string | null;
   createdAt: string;
-  data?: { mode?: string; publishedAt?: string };
+  data?: { mode?: string; publishedAt?: string; minutes?: string };
   approvals?: Approval[];
   children?: { id: string; number: string }[];
   invitations?: { vendorId: string; status: string }[];
@@ -256,6 +256,7 @@ export function RecordDetail({
           <p className="mt-4 whitespace-pre-wrap text-slate-600">
             {record.description || 'No description provided.'}
           </p>
+          {module === 'evaluations' && record.data?.minutes && <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="font-semibold">Evaluation minutes</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{record.data.minutes}</p></section>}
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
             <div>
               <dt className="text-sm text-slate-500">Amount</dt>
@@ -426,7 +427,7 @@ export function RecordDetail({
       <DocumentPanel
         target={{ recordId: id }}
         editable={
-          record.ownerId === profile.id && (['DRAFT', 'REVISION_REQUIRED'].includes(record.status) || (module === 'tenders' && record.status === 'APPROVED'))
+          record.ownerId === profile.id && (['DRAFT', 'REVISION_REQUIRED'].includes(record.status) || (module === 'tenders' && record.status === 'APPROVED') || (module === 'evaluations' && record.status === 'IN_REVIEW'))
         }
       />
     </>

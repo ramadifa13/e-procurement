@@ -84,12 +84,12 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented in the current source batch; Vercel build and complete tender source audit remain open.
+- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Complete tender source audit remains open.
 
 #### 09 — Bid Evaluation [~]
 
 - [x] Administrative/technical/price scores, configurable weights, ranking, recommendation, approval, sealed bids, and PO conversion.
-- [ ] Evaluation minutes/attachments and complete evaluation UI flow.
+- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Vercel build and complete evaluation source audit remain open.
 
 #### 10 — Purchase Order [~]
 
@@ -210,7 +210,8 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Source batch `e3cfa7a`: purchase-order cancellation with transactional budget restoration, dependency guards, reason and audit trail; approved-order dispatch with vendor notification; UI actions and history display. Interactive behavior remains unverified under the current source-focused process.
 - [Vercel deployment for `e3cfa7a`](https://vercel.com/rama-9abb/e-procurement/965uYdfg3zo54LaqekNUCyfWkdM7) completed successfully. Interactive purchase-order actions have not been executed; the build is evidence of compilation and deployment only.
 - Planning overview source batch `371918f`: API aggregation by budget, division, year, and category plus a dedicated planning page for allocation, planned value, commitments, paid realization, and available balance. [Vercel build](https://vercel.com/rama-9abb/e-procurement/5h26mK36Gik7AebwPy7f34YJovZP) succeeded. Interactive behavior remains unverified.
-- Current tender source batch: scheduled registration/bidding start, publication timestamp, document requirement at publication, and tender detail schedule display. Vercel build pending after commit/push.
+- Tender source batch `8c4b560`: scheduled registration/bidding start, publication timestamp, document requirement at publication, and tender detail schedule display. [Vercel build](https://vercel.com/rama-9abb/e-procurement/EphETftcmQHECX8C3DHFN1oRbE4r) succeeded. Interactive behavior remains unverified.
+- Current evaluation source batch: required evaluation minutes plus document upload before approval and minutes on detail. Vercel build pending after commit/push.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.

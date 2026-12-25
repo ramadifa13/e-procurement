@@ -32,7 +32,8 @@ export class DocumentsController {
       const record = await prisma.procurementRecord.findUnique({ where: { id: data.recordId } });
       if (!record || !(record.type in modules)) throw new NotFoundException();
       const module = record.type as ModuleName;
-      if (!can(request.profile.role, module, write ? 'write' : 'read')) throw new ForbiddenException();
+      const evaluationAuthor = write && record.type === 'evaluations' && record.status === 'IN_REVIEW' && record.ownerId === request.profile.id && ['PROCUREMENT_OFFICER', 'TENDER_COMMITTEE', 'SUPER_ADMIN'].includes(request.profile.role);
+      if (!evaluationAuthor && !can(request.profile.role, module, write ? 'write' : 'read')) throw new ForbiddenException();
       if (request.profile.role === 'VENDOR' && record.vendorId !== request.profile.vendorId) {
         const visibleStatus = ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(record.status);
         const mode = record.data && typeof record.data === 'object' && !Array.isArray(record.data) ? record.data.mode : undefined;
@@ -44,7 +45,7 @@ export class DocumentsController {
         const ownDivisionPlan = !write && record.type === 'planning' && !!request.profile.divisionId && record.divisionId === request.profile.divisionId;
         if (record.ownerId !== request.profile.id && !ownDivisionPlan) throw new ForbiddenException();
       }
-      if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && !(record.type === 'tenders' && record.status === 'APPROVED')) throw new BadRequestException('Documents can only be added to editable records');
+      if (write && !['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && !(record.type === 'tenders' && record.status === 'APPROVED') && !evaluationAuthor) throw new BadRequestException('Documents can only be added to editable records');
       return;
     }
     if (data.vendorId) {
