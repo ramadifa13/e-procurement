@@ -350,6 +350,11 @@ export function RecordDetail({
             {mayConvert && <button className="btn w-full" disabled={busy} onClick={convert}>Create purchase order</button>}
             {sourcing && record.children?.map(child => <Link key={child.id} className="block text-center text-sm text-teal-700" href={`/modules/orders/${child.id}`}>Purchase order: {child.number}</Link>)}
             {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Link className="btn w-full" href={`/modules/orders/${id}/edit`}>Edit purchase order</Link>}
+            {module === 'orders' && (
+              <button type="button" className="btn-secondary w-full" onClick={() => window.print()}>
+                Print purchase order
+              </button>
+            )}
           </div>
           {record.approvals && (
             <ol className="mt-6 space-y-3 text-sm">

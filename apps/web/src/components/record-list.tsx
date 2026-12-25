@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import type { ModuleSlug } from '@/lib/modules';
 type RecordItem = { id: string; number: string; title: string; status: string; amount: string | null; createdAt: string };
 const statuses = ['DRAFT', 'SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'REVISION_REQUIRED', 'PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED', 'ACTIVE', 'COMPLETED', 'CANCELLED', 'PAID'];
 const statusClass = (status: string) => ['APPROVED', 'PAID', 'COMPLETED', 'AWARDED'].includes(status) ? 'bg-emerald-50 text-emerald-700' : ['REJECTED', 'CANCELLED'].includes(status) ? 'bg-red-50 text-red-700' : ['IN_REVIEW', 'OPEN'].includes(status) ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-700';
-const dateTime = (value: string) => new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(value));
+const dateTime = formatDateTime;
 export function RecordList({ module, title }: { module: ModuleSlug; title: string }) {
   const [items, setItems] = useState<RecordItem[]>([]); const [total, setTotal] = useState(0); const [page, setPage] = useState(1); const [search, setSearch] = useState(''); const [status, setStatus] = useState(''); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [menu, setMenu] = useState<string | null>(null); const [canWrite, setCanWrite] = useState(false);
   useEffect(() => { api<Record<string, { read: boolean; write: boolean }>>('/operations/capabilities').then(data => setCanWrite(Boolean(data[module]?.write))).catch(() => setCanWrite(false)); }, [module]);

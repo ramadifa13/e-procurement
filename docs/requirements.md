@@ -84,7 +84,7 @@ Status legend:
 #### 10 — Purchase Order [~]
 
 - [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
-- [ ] Print/export, cancellation/revision history, and complete workflow E2E.
+- [x] Purchase-order print action with print stylesheet; cancellation/revision history and complete workflow E2E remain open.
 
 #### 11 — Contract Management [~]
 
