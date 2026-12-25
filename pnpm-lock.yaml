@@ -71,6 +71,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@eproc/api':
+        specifier: workspace:*
+        version: link:../api
       '@supabase/ssr':
         specifier: ^0.6.1
         version: 0.6.1(@supabase/supabase-js@2.121.0)

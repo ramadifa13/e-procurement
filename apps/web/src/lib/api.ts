@@ -8,7 +8,7 @@ export const supabase = () =>
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api${path}`, {
+  const response = await fetch(`/api${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -26,7 +26,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
 export async function downloadApi(path: string, filename: string) {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api${path}`, { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+  const response = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${data.session.access_token}` } });
   if (!response.ok) throw new Error(`Download failed (${response.status})`);
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

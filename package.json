@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@10.24.0",
   "scripts": {
-    "dev": "pnpm --filter @eproc/database build && pnpm -r --parallel dev",
+    "dev": "pnpm --filter @eproc/database build && pnpm --filter @eproc/api build && pnpm --filter @eproc/web dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "typecheck": "pnpm -r typecheck",

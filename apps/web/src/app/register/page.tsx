@@ -9,7 +9,7 @@ export default function RegisterPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError('');
     const data = new FormData(event.currentTarget);
-    const result = await supabase().auth.signUp({ email: String(data.get('email')), password: String(data.get('password')), options: { emailRedirectTo: `${window.location.origin}/vendor/onboard` } });
+    const result = await supabase().auth.signUp({ email: String(data.get('email')), password: String(data.get('password')), options: { emailRedirectTo: `${window.location.origin}/vendor/onboard`, data: { registration_type: 'vendor' } } });
     setBusy(false);
     if (result.error) { setError(result.error.message); return; }
     if (result.data.session) router.push('/vendor/onboard'); else setMessage('Check your email to confirm your account, then sign in and complete the vendor profile.');

@@ -1,3 +1,10 @@
 import type { NextConfig } from 'next';
-const config: NextConfig = { reactStrictMode: true, experimental: { webpackBuildWorker: false } };
+import { resolve } from 'node:path';
+
+const config: NextConfig = {
+  reactStrictMode: true,
+  outputFileTracingRoot: resolve(process.cwd(), '../..'),
+  serverExternalPackages: ['@eproc/api', '@eproc/database'],
+  experimental: { webpackBuildWorker: false },
+};
 export default config;
