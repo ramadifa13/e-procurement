@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { DocumentPanel } from '@/components/document-panel';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
 
 type Category = { id: string; name: string };
 type Vendor = {
@@ -23,6 +24,7 @@ export default function VendorDetailPage() {
   const [reviewNote, setReviewNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ title: string; description: string; changes: Record<string, unknown>; message: string } | null>(null);
 
   async function reload() {
     if (!id) return;
@@ -62,6 +64,7 @@ export default function VendorDetailPage() {
   if (!vendor || !id) return <div className="card h-48 animate-pulse bg-slate-100" />;
 
   return <>
+    <ConfirmationDialog open={Boolean(confirmation)} title={confirmation?.title ?? ''} description={confirmation?.description ?? ''} confirmLabel="Continue" danger={confirmation?.changes.blacklisted === true || confirmation?.changes.status === 'REJECTED'} busy={busy} onCancel={() => setConfirmation(null)} onConfirm={() => { if (!confirmation) return; const action = confirmation; setConfirmation(null); void update(action.changes, action.message); }} />
     <Link className="text-sm text-teal-700" href="/vendors">← Vendors</Link>
     <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
       <div><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Vendor review</p><h1 className="mt-1 text-3xl font-bold">{vendor.name}</h1><p className="mt-2 text-slate-500">{vendor.email}</p></div>
