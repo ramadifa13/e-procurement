@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 export function ConfirmationDialog({
@@ -28,6 +28,7 @@ export function ConfirmationDialog({
   children?: React.ReactNode;
 }) {
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogId = useId();
   useEffect(() => {
     if (!open) return;
     cancelButtonRef.current?.focus();
@@ -44,12 +45,12 @@ export function ConfirmationDialog({
       role="presentation"
       onMouseDown={onCancel}
     >
-      <section
+        <section
         className="card w-full max-w-md p-6 shadow-xl"
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="confirmation-title"
-        aria-describedby="confirmation-description"
+          aria-labelledby={`${dialogId}-title`}
+          aria-describedby={`${dialogId}-description`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-4">
@@ -59,10 +60,10 @@ export function ConfirmationDialog({
             <AlertTriangle size={20} />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="confirmation-title" className="text-lg font-semibold text-slate-900">
+            <h2 id={`${dialogId}-title`} className="text-lg font-semibold text-slate-900">
               {title}
             </h2>
-            <p id="confirmation-description" className="mt-2 text-sm leading-6 text-slate-600">
+            <p id={`${dialogId}-description`} className="mt-2 text-sm leading-6 text-slate-600">
               {description}
             </p>
           </div>
@@ -72,6 +73,7 @@ export function ConfirmationDialog({
             aria-label="Close dialog"
             title="Close dialog"
             onClick={onCancel}
+            disabled={busy}
           >
             <X size={18} />
           </button>
