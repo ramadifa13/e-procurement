@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { UserManagement } from '@/components/user-management';
 import { DocumentTemplates } from '@/components/document-templates';
 import { ApprovalRules, type ApprovalRule } from '@/components/approval-rules';
 import { BudgetManagement, type ManagedBudget } from '@/components/budget-management';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
 
 type Profile = { id: string; name: string; email: string; role: string; active: boolean };
 type Audit = { id: string; action: string; entity: string; entityId: string; createdAt: string };
@@ -23,6 +25,8 @@ export default function AdminPage() {
   const [rules, setRules] = useState<ApprovalRule[]>([]);
   const [budgets, setBudgets] = useState<ManagedBudget[]>([]);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState<{ type: 'divisions' | 'categories'; id: string; name: string; code?: string; kind?: string } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api<Profile>('/operations/me').then(async me => {
@@ -37,12 +41,24 @@ export default function AdminPage() {
   }, []);
 
   const refreshUsers = () => { void api<Profile[]>('/identity/users').then(setUsers); };
+  async function saveCatalog() {
+    if (!editing) return;
+    setSaving(true);
+    try {
+      await api(`/admin/${editing.type}/${editing.id}`, { method: 'PATCH', body: JSON.stringify(editing.type === 'divisions' ? { name: editing.name, code: editing.code } : { name: editing.name, kind: editing.kind }) });
+      if (editing.type === 'divisions') setDivisions(await api<Division[]>('/admin/divisions'));
+      else setCategories(await api<Category[]>('/admin/categories'));
+      toast.success('Updated successfully'); setEditing(null);
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Unable to update'); }
+    finally { setSaving(false); }
+  }
 
   return <>
     <div className="mb-8"><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">System</p><h1 className="mt-1 text-3xl font-bold">Administration</h1><p className="mt-2 text-slate-500">Manage identities, organization and approval routing.</p></div>
     {error && <p role="alert" className="card p-6 text-red-600">{error}</p>}
     {profile && <section className="card p-6"><h2 className="text-lg font-semibold">Your account</h2><dl className="mt-4 grid gap-4 sm:grid-cols-3"><div><dt className="text-sm text-slate-500">Name</dt><dd>{profile.name}</dd></div><div><dt className="text-sm text-slate-500">Email</dt><dd>{profile.email}</dd></div><div><dt className="text-sm text-slate-500">Role</dt><dd>{profile.role.replaceAll('_', ' ')}</dd></div></dl></section>}
-    {profile?.role === 'SUPER_ADMIN' && <div className="mt-6 grid gap-6 lg:grid-cols-2"><Resource title="Divisions" href="/admin/divisions/new" action="Add division" columns={['Code', 'Name']} rows={divisions.map(item => [item.code, item.name])} /><Resource title="Categories" href="/admin/categories/new" action="Add category" columns={['Name', 'Kind']} rows={categories.map(item => [item.name, item.kind])} /><ApprovalRules rules={rules} divisions={divisions} onChanged={async () => setRules(await api<ApprovalRule[]>('/admin/approval-rules'))} /></div>}
+    {profile?.role === 'SUPER_ADMIN' && <div className="mt-6 grid gap-6 lg:grid-cols-2"><Resource title="Divisions" href="/admin/divisions/new" action="Add division" columns={['Code', 'Name']} rows={divisions.map(item => [item.code, item.name])} onEdit={index => { const item = divisions[index]; if (item) setEditing({ type: 'divisions', id: item.id, name: item.name, code: item.code }); }} /><Resource title="Categories" href="/admin/categories/new" action="Add category" columns={['Name', 'Kind']} rows={categories.map(item => [item.name, item.kind])} onEdit={index => { const item = categories[index]; if (item) setEditing({ type: 'categories', id: item.id, name: item.name, kind: item.kind }); }} /><ApprovalRules rules={rules} divisions={divisions} onChanged={async () => setRules(await api<ApprovalRule[]>('/admin/approval-rules'))} /></div>}
+    <ConfirmationDialog open={Boolean(editing)} title={`Edit ${editing?.type === 'divisions' ? 'division' : 'category'}`} description="Changes to this catalog entry will be recorded in the audit history." confirmLabel="Save changes" busy={saving} confirmDisabled={!editing || editing.name.trim().length < 2 || (editing.type === 'divisions' && !editing.code?.trim())} onCancel={() => setEditing(null)} onConfirm={() => void saveCatalog()}><div className="mt-4 space-y-3"><label className="block text-sm font-medium">Name<input className="field mt-1" value={editing?.name ?? ''} onChange={event => setEditing(current => current ? { ...current, name: event.target.value } : null)} minLength={2} required /></label>{editing?.type === 'divisions' ? <label className="block text-sm font-medium">Code<input className="field mt-1" value={editing.code ?? ''} onChange={event => setEditing(current => current ? { ...current, code: event.target.value.toUpperCase() } : null)} pattern="[A-Z0-9_-]+" required /></label> : <label className="block text-sm font-medium">Kind<select className="field mt-1" value={editing?.kind ?? 'GOODS'} onChange={event => setEditing(current => current ? { ...current, kind: event.target.value } : null)}><option value="GOODS">Goods</option><option value="SERVICE">Service</option></select></label>}</div></ConfirmationDialog>
     {['SUPER_ADMIN', 'FINANCE'].includes(profile?.role ?? '') && <BudgetManagement budgets={budgets} onChanged={async () => setBudgets(await api<ManagedBudget[]>('/admin/budgets'))} />}
     {profile?.role === 'SUPER_ADMIN' && <UserManagement users={users} onChanged={refreshUsers} />}
     {profile?.role === 'SUPER_ADMIN' && <DocumentTemplates />}
@@ -51,4 +67,4 @@ export default function AdminPage() {
   </>;
 }
 
-function Resource({ title, href, action, columns, rows }: { title: string; href?: string; action?: string; columns: string[]; rows: string[][] }) { return <section className="card overflow-hidden"><div className="flex items-center justify-between gap-3 border-b p-5"><h2 className="text-lg font-semibold">{title}</h2>{href && <Link className="btn text-sm" href={href}>{action}</Link>}</div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr>{columns.map(column => <th className="px-5 py-3 font-medium" key={column}>{column}</th>)}</tr></thead><tbody className="divide-y">{rows.length === 0 ? <tr><td className="p-5 text-slate-500" colSpan={columns.length}>No records yet.</td></tr> : rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td className="px-5 py-3" key={i}>{cell}</td>)}</tr>)}</tbody></table></div></section>; }
+function Resource({ title, href, action, columns, rows, onEdit }: { title: string; href?: string; action?: string; columns: string[]; rows: string[][]; onEdit?: (index: number) => void }) { return <section className="card overflow-hidden"><div className="flex items-center justify-between gap-3 border-b p-5"><h2 className="text-lg font-semibold">{title}</h2>{href && <Link className="btn text-sm" href={href}>{action}</Link>}</div><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr>{columns.map(column => <th className="px-5 py-3 font-medium" key={column}>{column}</th>)}{onEdit && <th className="px-5 py-3 font-medium">Action</th>}</tr></thead><tbody className="divide-y">{rows.length === 0 ? <tr><td className="p-5 text-slate-500" colSpan={columns.length + (onEdit ? 1 : 0)}>No records yet.</td></tr> : rows.map((row, index) => <tr key={index}>{row.map((cell, i) => <td className="px-5 py-3" key={i}>{cell}</td>)}{onEdit && <td className="px-5 py-3"><button type="button" className="text-teal-700 hover:underline" onClick={() => onEdit(index)}>Edit</button></td>}</tr>)}</tbody></table></div></section>; }

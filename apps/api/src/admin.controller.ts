@@ -105,6 +105,19 @@ export class AdminController {
     });
   }
 
+  @Patch('divisions/:id')
+  async updateDivision(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.admin(request);
+    const parsed = divisionInput.partial().refine(value => Object.keys(value).length > 0, 'Provide a division field').safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const before = await tx.division.findUniqueOrThrow({ where: { id } });
+      const item = await tx.division.update({ where: { id }, data: parsed.data });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_DIVISION', entity: 'division', entityId: id, before: { name: before.name, code: before.code }, after: { name: item.name, code: item.code } } });
+      return item;
+    });
+  }
+
   @Get('categories')
   categories(@Req() request: AuthRequest) {
     this.admin(request);
@@ -127,6 +140,23 @@ export class AdminController {
           after: parsed.data,
         },
       });
+      return item;
+    });
+  }
+
+  @Patch('categories/:id')
+  async updateCategory(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.admin(request);
+    const parsed = categoryInput.partial().refine(value => Object.keys(value).length > 0, 'Provide a category field').safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const before = await tx.category.findUniqueOrThrow({ where: { id } });
+      if (parsed.data.kind && parsed.data.kind !== before.kind) {
+        const [records, vendors] = await Promise.all([tx.procurementRecord.count({ where: { categoryId: id } }), tx.vendorCategory.count({ where: { categoryId: id } })]);
+        if (records || vendors) throw new BadRequestException('Category kind cannot change after use');
+      }
+      const item = await tx.category.update({ where: { id }, data: parsed.data });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_CATEGORY', entity: 'category', entityId: id, before: { name: before.name, kind: before.kind }, after: { name: item.name, kind: item.kind } } });
       return item;
     });
   }
