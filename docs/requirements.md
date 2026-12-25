@@ -120,7 +120,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 15 — Reporting and Analytics [~]
 
 - [x] Date/division/category overview, budgets, vendors, savings, timeline, XLSX export, PDF export, and reports page.
-- [ ] Complete chart coverage, export flow review, and responsive audit.
+- [~] Report page now charts timeline, division value, category value, and module record counts from the live overview API, with tabular breakdowns and XLSX/PDF export still available. Export flow and responsive review remain open.
 
 #### 16 — System Administration [~]
 
@@ -225,6 +225,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - BAST detail/print now uses its linked PO's real vendor, value, title, and due date; read and issue capabilities are separated. Remote build and interactive review remain pending.
 - Contract source batch `0e6d760`: files have verified/rejected status and a Legal review action with reason and audit. Final contract approval requires at least one document and no unverified documents. Vendor document responses hide internal review notes. Migration `20261226060000_document_verification` applied successfully through Vercel Sandbox to isolated Supabase test. Remote build remains blocked by Vercel build rate limit.
 - Targeted remote build on Vercel Sandbox `sbx_jsMJlOcmYKATRA1II0KWhT2x95Ok` for revision `554e139` ran `pnpm build` and finished exit code 0. It generated Prisma Client and built the database, Nest API and Next web packages. Only public Supabase build variables were supplied. This is compilation evidence for that revision, not a successful Vercel deployment or workflow verification. The targeted build was justified by three applied migrations and the continuing deployment rate limit.
+- Reporting chart source batch: division/category value and module count charts use the existing filtered overview data, with empty states and tables retained. Remote build and visual review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
