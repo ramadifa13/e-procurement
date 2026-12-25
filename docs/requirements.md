@@ -59,7 +59,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 03 — Purchase Requisition [~]
 
 - [x] Request form, specifications, quantity, price, priority, documents, numbering, persistence, submission, and approval history.
-- [~] Revision/edit audit history is exposed in record detail (`28e07db`); complete revision workflow source audit remains open.
+- [~] Revision/edit audit history is exposed in record detail (`28e07db`). Source validation now rejects unsupported metadata and invalid schedule/budget-year changes; complete revision workflow and deployed review remain open.
 
 #### 04 — Approval Management [~]
 
@@ -219,6 +219,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Backup and restore runbook covers PostgreSQL, private Storage objects, checksums, isolated rehearsal, and production recovery safeguards. Procedure is not yet exercised; it does not establish a successful recovery result.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
+- Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.

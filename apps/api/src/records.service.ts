@@ -44,6 +44,8 @@ export class RecordsService {
     const parsed = recordInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const input = parsed.data;
+    const createDataKeys = Object.keys(input.data);
+    if (createDataKeys.some(key => key !== 'mode') || (createDataKeys.length && !['rfqs', 'tenders'].includes(module))) throw new BadRequestException('Unsupported record metadata');
     if (input.startsAt && input.dueAt && input.startsAt > input.dueAt) throw new BadRequestException('Completion must follow start date');
     if (profile.role === 'REQUESTER' && input.divisionId && input.divisionId !== profile.divisionId) throw new BadRequestException('Use your own division');
     if (profile.role === 'VENDOR' && input.vendorId !== profile.vendorId) throw new BadRequestException('Use your own vendor');
@@ -96,14 +98,25 @@ export class RecordsService {
   async update(profile: UserProfile, module: ModuleName, id: string, body: unknown) {
     const parsed = recordInput.partial().safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    if (parsed.data.data !== undefined) {
+      const keys = Object.keys(parsed.data.data);
+      if (module !== 'orders' || keys.length !== 1 || keys[0] !== 'paymentTerms' || typeof parsed.data.data.paymentTerms !== 'string' || parsed.data.data.paymentTerms.trim().length < 3 || parsed.data.data.paymentTerms.length > 2000) throw new BadRequestException('Only purchase-order payment terms can be edited as metadata');
+    }
     if (parsed.data.parentId !== undefined || parsed.data.budgetId !== undefined || parsed.data.divisionId !== undefined || parsed.data.categoryId !== undefined || parsed.data.vendorId !== undefined) throw new BadRequestException('Linked records, budget, division, category and vendor cannot be changed');
     const current = await this.get(profile, module, id);
     if (!['DRAFT', 'REVISION_REQUIRED'].includes(current.status)) throw new ConflictException('Only drafts or revision requests can be edited');
+    const startsAt = parsed.data.startsAt ?? current.startsAt;
+    const dueAt = parsed.data.dueAt ?? current.dueAt;
+    if (startsAt && dueAt && startsAt >= dueAt) throw new BadRequestException('Completion must follow start date');
+    if (module === 'planning' && parsed.data.dueAt && current.budgetId) {
+      const budget = await prisma.budget.findUnique({ where: { id: current.budgetId }, select: { year: true } });
+      if (!budget || parsed.data.dueAt.getFullYear() !== budget.year) throw new BadRequestException('Plan completion year must match its budget');
+    }
+    if (['rfqs', 'tenders'].includes(module) && dueAt && dueAt <= new Date()) throw new BadRequestException('Bid deadline must be in the future');
     if (profile.role === 'REQUESTER' && current.ownerId !== profile.id) throw new ConflictException('Only your own records can be edited');
     if (module === 'orders' && current.parentId && parsed.data.amount !== undefined && Math.abs(parsed.data.amount - Number(current.amount ?? 0)) > 0.01) throw new ConflictException('Awarded order amount cannot be changed');
     if (['planning', 'requisitions', 'rfqs', 'tenders'].includes(module) && parsed.data.amount !== undefined) throw new BadRequestException('Amount is managed by the procurement workflow');
     if (module === 'rfqs' || module === 'tenders') {
-      if (parsed.data.data?.mode !== undefined) throw new BadRequestException('Sourcing mode cannot be changed');
       if (parsed.data.vendorIds && current.data && typeof current.data === 'object' && !Array.isArray(current.data) && current.data.mode === 'RESTRICTED' && !parsed.data.vendorIds.length) throw new BadRequestException('Restricted sourcing requires invited vendors');
     }
     const { lines, data, vendorIds, ...fields } = parsed.data;
