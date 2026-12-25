@@ -135,9 +135,12 @@ export class RecordsService {
     }
     const { lines, data, vendorIds, ...fields } = parsed.data;
     const revisedAmount = parsed.data.amount;
+    let requisitionAmount: number | undefined;
     if (lines && ['orders', 'requisitions'].includes(module)) {
       const total = calculateOrderTotal(lines);
-      if (!lines.length || total <= 0 || Math.abs(total - Number(current.amount ?? 0)) > 0.01) throw new BadRequestException('Line total must match the approved amount');
+      if (!lines.length || total <= 0) throw new BadRequestException('Line total must be positive');
+      if (module === 'orders' && Math.abs(total - Number(current.amount ?? 0)) > 0.01) throw new BadRequestException('Order line total must match the awarded amount');
+      if (module === 'requisitions') requisitionAmount = total;
     }
     return prisma.$transaction(async tx => {
       if (module === 'planning' && revisedAmount !== undefined) {
@@ -149,6 +152,15 @@ export class RecordsService {
         if (!budget || Number(otherPlans._sum.amount ?? 0) + revisedAmount > Number(budget.allocation) + 0.01)
           throw new ConflictException('Revised plan exceeds budget allocation');
       }
+      if (module === 'requisitions' && requisitionAmount !== undefined) {
+        if (!current.parentId) throw new ConflictException('Source plan is missing');
+        const [plan, approved] = await Promise.all([
+          tx.procurementRecord.findUnique({ where: { id: current.parentId }, select: { type: true, status: true, amount: true } }),
+          tx.procurementRecord.aggregate({ where: { type: 'requisitions', parentId: current.parentId, id: { not: id }, status: 'APPROVED' }, _sum: { amount: true } }),
+        ]);
+        if (!plan || plan.type !== 'planning' || plan.status !== 'APPROVED' || Number(approved._sum.amount ?? 0) + requisitionAmount > Number(plan.amount ?? 0) + 0.01)
+          throw new ConflictException('Revised requisition exceeds its approved plan');
+      }
       if (vendorIds && (module === 'rfqs' || module === 'tenders')) {
         const unique = [...new Set(vendorIds)];
         if (!current.categoryId) throw new BadRequestException('Sourcing category is required');
@@ -159,7 +171,7 @@ export class RecordsService {
       }
       if (lines) { await tx.recordLine.deleteMany({ where: { recordId: id } }); await tx.recordLine.createMany({ data: lines.map(line => ({ ...line, recordId: id })) }); }
       const existingData = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? current.data : {};
-      const updated = await tx.procurementRecord.update({ where: { id }, data: { ...fields, ...(data ? { data: { ...existingData, ...data } as Prisma.InputJsonValue } : {}), version: { increment: 1 } } });
+      const updated = await tx.procurementRecord.update({ where: { id, version: current.version, status: current.status }, data: { ...fields, ...(requisitionAmount !== undefined ? { amount: requisitionAmount } : {}), ...(data ? { data: { ...existingData, ...data } as Prisma.InputJsonValue } : {}), version: { increment: 1 } } });
       await tx.auditLog.create({ data: { actorId: profile.id, action: 'UPDATE', entity: module, entityId: id, before: { version: current.version }, after: { version: updated.version } } });
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

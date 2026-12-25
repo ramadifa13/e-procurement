@@ -59,7 +59,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 03 — Purchase Requisition [~]
 
 - [x] Request form, specifications, quantity, price, priority, documents, numbering, persistence, submission, and approval history.
-- [~] Revision/edit audit history is exposed in record detail (`28e07db`). Source validation now rejects unsupported metadata and invalid schedule/budget-year changes; complete revision workflow and deployed review remain open.
+- [~] Revision/edit audit history is exposed in record detail (`28e07db`). Draft/revision requisitions now have a dedicated item edit form; their total is recalculated from the saved lines and checked against the approved source plan. Source validation rejects unsupported metadata and invalid schedule/budget-year changes; remote build and deployed review remain open.
 
 #### 04 — Approval Management [~]
 
@@ -249,6 +249,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Shared record-list source audit found that Receipts showed a "New record" link to a 404 route. Creation belongs to the PO receiving flow; the list now offers creation only for modules with a real dedicated form. This source change is awaiting the next consolidated remote build.
 - Fulfillment source review: BAST issuance now requires an approved order with line items, and accepted receipts cannot be returned after BAST issuance. The checks and mutations use serializable transactions; a certificate correction flow would be required to reverse an issued BAST. Remote build and workflow verification remain pending.
 - Planning revision source batch: a dedicated plan edit page updates title, description, estimate and dates. The API permits estimate edits only for editable plans and checks all other active plans against the same budget allocation transactionally. Remote build and interaction verification remain pending.
+- Requisition revision source batch: a dedicated edit page updates specifications, priority, schedule and line items; the API recalculates the total and checks the approved plan's remaining amount in a serializable transaction. Remote build and interaction verification remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
