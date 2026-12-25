@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import type { ModuleSlug } from '@/lib/modules';
 import { formatDateTime } from '@/lib/format';
 import { DocumentPanel } from './document-panel';
+import { ConfirmationDialog } from './confirmation-dialog';
 
 type Approval = {
   id: string;
@@ -61,6 +62,9 @@ export function RecordDetail({
   const [attendees, setAttendees] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [decision, setDecision] = useState<'APPROVED' | 'REJECTED' | 'REVISION_REQUIRED' | 'BID' | null>(null);
+  const [decisionNote, setDecisionNote] = useState('');
+  const [bidAmount, setBidAmount] = useState('');
   const sourcing = module === 'rfqs' || module === 'tenders';
   const reload = () =>
     api<RecordData>(`/records/${module}/${id}`)
@@ -185,9 +189,19 @@ export function RecordDetail({
     evaluation?.status === 'APPROVED' &&
     ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status);
   const mayConvert = sourcing && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && record.status === 'AWARDED' && !record.children?.length;
+  async function confirmDecision() {
+    if (!decision) return;
+    const current = decision; setDecision(null);
+    if (current === 'BID') await action('bids', { amount: Number(bidAmount) });
+    else await action('approval', { decision: current, note: decisionNote.trim() });
+    setDecisionNote(''); setBidAmount('');
+  }
 
   return (
     <>
+      <ConfirmationDialog open={Boolean(decision)} title={decision === 'BID' ? 'Submit bid' : `${decision?.replaceAll('_', ' ')} record`} description="Provide the required details before continuing this workflow action." confirmLabel="Continue" busy={busy} onCancel={() => setDecision(null)} onConfirm={() => void confirmDecision()}>
+        {decision === 'BID' ? <label className="mt-4 block text-sm font-medium">Bid amount (IDR)<input className="field mt-1" type="number" min="0.01" value={bidAmount} onChange={event => setBidAmount(event.target.value)} required /></label> : <label className="mt-4 block text-sm font-medium">Note<textarea className="field mt-1" value={decisionNote} onChange={event => setDecisionNote(event.target.value)} minLength={3} required /></label>}
+      </ConfirmationDialog>
       <Link href={`/modules/${module}`} className="text-sm text-teal-700">
         ← Back to {title}
       </Link>
@@ -276,8 +290,7 @@ export function RecordDetail({
                   className="btn w-full"
                   disabled={busy}
                   onClick={() => {
-                    const note = prompt('Approval note');
-                    if (note) void action('approval', { decision: 'APPROVED', note });
+                    setDecision('APPROVED');
                   }}
                 >
                   Approve
@@ -286,8 +299,7 @@ export function RecordDetail({
                   className="w-full rounded-xl border border-red-200 px-4 py-2 text-red-700"
                   disabled={busy}
                   onClick={() => {
-                    const note = prompt('Reason for rejection');
-                    if (note) void action('approval', { decision: 'REJECTED', note });
+                    setDecision('REJECTED');
                   }}
                 >
                   Reject
@@ -296,8 +308,7 @@ export function RecordDetail({
                   className="w-full rounded-xl border px-4 py-2"
                   disabled={busy}
                   onClick={() => {
-                    const note = prompt('Requested revision');
-                    if (note) void action('approval', { decision: 'REVISION_REQUIRED', note });
+                    setDecision('REVISION_REQUIRED');
                   }}
                 >
                   Request revision
@@ -314,8 +325,7 @@ export function RecordDetail({
                 className="btn w-full"
                 disabled={busy}
                 onClick={() => {
-                  const amount = prompt('Bid amount (IDR)');
-                  if (amount && Number(amount) > 0) void action('bids', { amount: Number(amount) });
+                  setDecision('BID');
                 }}
               >
                 Submit bid
