@@ -125,7 +125,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 16 — System Administration [~]
 
 - [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
-- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery source is implemented through the notification cron and its migration is applied remotely; verified sender/API key and Vercel build remain open. PostgreSQL and private Storage recovery source/runbook exist; an isolated restore rehearsal remains open.
+- [~] User invite, RBAC, activate/deactivate controls, approval rules, budget allocation controls, audit and private storage upload/download audit are implemented. Finance and Super Administrator can view/adjust budgets via the UI; remote build/review remain open. Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery source is implemented through the notification cron and its migration is applied remotely; verified sender/API key and Vercel build remain open. PostgreSQL and private Storage recovery source/runbook exist; an isolated restore rehearsal remains open.
 
 ### D. Phase 1 source and deployment acceptance
 
@@ -240,6 +240,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Annual PO chart now reads the full current/prior-two-year window instead of reusing only the last 12 months. Current remote build and visual review remain pending.
 - Shared API error handling now extracts form and field messages from validation responses, and signed document downloads reserve their browser tab synchronously. Remote build and interactive review remain pending.
 - Record list pagination now rejects fractional, negative, non-numeric, and oversized page inputs with HTTP 400 instead of passing invalid offsets to Prisma. Remote build remains pending.
+- Finance and Super Administrator can now open budget management, adjust allocations with confirmation, and create budgets using the division endpoint they can read. Backend allocation guards remain authoritative. Remote build/interaction review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ? ['SUPER_ADMIN', 'PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'AUDITOR'].includes(
               role
             )
-          : ['SUPER_ADMIN', 'AUDITOR'].includes(role)
+          : ['SUPER_ADMIN', 'AUDITOR', 'FINANCE'].includes(role)
     );
   return (
     <div className={`min-h-screen transition-[padding] ${collapsed ? 'lg:pl-20' : 'lg:pl-72'}`}>

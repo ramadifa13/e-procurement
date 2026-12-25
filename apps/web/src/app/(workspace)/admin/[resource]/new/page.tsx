@@ -15,7 +15,7 @@ export default function NewAdminResource() {
   const params = useParams<{ resource: string }>()!; const router = useRouter(); const resource = params.resource;
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [divisions, setDivisions] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => { if (resource === 'users' || resource === 'approval-rules' || resource === 'budgets') void api<{ id: string; name: string }[]>('/admin/divisions').then(setDivisions).catch(() => setDivisions([])); }, [resource]);
+  useEffect(() => { if (resource === 'users' || resource === 'approval-rules' || resource === 'budgets') void api<{ id: string; name: string }[]>(resource === 'budgets' ? '/operations/divisions' : '/admin/divisions').then(setDivisions).catch(() => setDivisions([])); }, [resource]);
   if (!resources.some(item => item === resource)) return <div className="card p-8">Unknown resource.</div>;
   const title = resource === 'users' ? 'Invite user' : resource === 'divisions' ? 'Add division' : resource === 'categories' ? 'Add category' : resource === 'budgets' ? 'Add budget' : 'Add approval rule';
   async function submit(event: FormEvent<HTMLFormElement>) {
