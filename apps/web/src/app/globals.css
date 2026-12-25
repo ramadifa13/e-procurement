@@ -14,3 +14,4 @@ button, a, input, select, textarea { @apply focus-visible:outline-none focus-vis
 .status-badge { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold leading-5; }
 .skeleton { @apply animate-pulse rounded-xl bg-gradient-to-r from-slate-100 via-slate-200 to-slate-100 bg-[length:200%_100%]; animation: shimmer 1.6s ease-in-out infinite; }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .skeleton { animation: none; } }
