@@ -184,7 +184,7 @@ export function RecordDetail({
   if (!record || !profile) return <div className="card h-64 animate-pulse bg-slate-100" />;
   const pending = record.approvals
     ?.filter((a) => a.status === 'IN_REVIEW')
-    .sort((a, b) => a.step - b.step)[0];
+    .sort((a, b) => a.step - b.step || a.id.localeCompare(b.id))[0];
   const mayApprove =
     pending &&
     (profile.role === 'SUPER_ADMIN' ||

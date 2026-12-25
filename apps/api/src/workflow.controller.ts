@@ -237,6 +237,13 @@ export class WorkflowController {
         await tx.approval.createMany({
           data: rules.map((rule) => ({ recordId: id, step: rule.step, role: rule.role })),
         });
+      if (rules.length) {
+        const first = await tx.approval.findFirst({ where: { recordId: id, status: 'IN_REVIEW' }, orderBy: [{ step: 'asc' }, { id: 'asc' }] });
+        const recipients = first ? await tx.userProfile.findMany({ where: { role: first.role, active: true }, select: { id: true } }) : [];
+        if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({
+          userId: user.id, title: 'Approval requested', message: `${record.number}: ${record.title}`,
+        })) });
+      }
       await tx.auditLog.create({
         data: {
           actorId: request.profile.id,
@@ -270,7 +277,7 @@ export class WorkflowController {
       throw new ConflictException('Record is not awaiting approval');
     const pending = record.approvals
       .filter((a) => a.status === 'IN_REVIEW')
-      .sort((a, b) => a.step - b.step)[0];
+      .sort((a, b) => a.step - b.step || a.id.localeCompare(b.id))[0];
     if (!pending) throw new ConflictException('No pending approval');
     if (
       request.profile.role !== 'SUPER_ADMIN' &&
@@ -340,6 +347,17 @@ export class WorkflowController {
             message: `${record.number}: ${note}`,
           },
         });
+        if (decision === 'APPROVED' && remaining) {
+          const next = await tx.approval.findFirst({ where: { recordId: id, status: 'IN_REVIEW' }, orderBy: [{ step: 'asc' }, { id: 'asc' }] });
+          if (next) {
+            const recipients = next.delegatedToId
+              ? [{ id: next.delegatedToId }]
+              : await tx.userProfile.findMany({ where: { role: next.role, active: true }, select: { id: true } });
+            if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({
+              userId: user.id, title: 'Approval requested', message: `${record.number}: ${record.title}`,
+            })) });
+          }
+        }
         return updated;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
@@ -359,7 +377,7 @@ export class WorkflowController {
     const record = await this.records.get(request.profile, module, id);
     const pending = record.approvals
       .filter((a) => a.status === 'IN_REVIEW')
-      .sort((a, b) => a.step - b.step)[0];
+      .sort((a, b) => a.step - b.step || a.id.localeCompare(b.id))[0];
     if (
       !pending ||
       (request.profile.role !== 'SUPER_ADMIN' && (pending.delegatedToId ? pending.delegatedToId !== request.profile.id : pending.role !== request.profile.role))
