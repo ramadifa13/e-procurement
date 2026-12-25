@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 
 type Bid = { id: string; amount: string; vendor: { name: string } };
 export default function EvaluatePage() {
-  const params = useParams<{ module: string; id: string }>(); const router = useRouter();
+  const params = useParams<{ module: string; id: string }>()!; const router = useRouter();
   const [bids, setBids] = useState<Bid[]>([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!['rfqs', 'tenders'].includes(params.module)) return; api<Bid[]>(`/workflow/${params.module}/${params.id}/bids`).then(setBids).catch(e => setError(e.message)); }, [params.module, params.id]);
   async function submit(event: FormEvent<HTMLFormElement>) {

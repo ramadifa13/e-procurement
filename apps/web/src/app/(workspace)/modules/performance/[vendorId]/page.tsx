@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 type Review = { id: string; period: string; orderId: string; quality: string; timeliness: string; price: string; compliance: string; service: string; total: string; recommendation: string; notes: string | null; createdAt: string };
 type Scorecard = { vendor: { name: string; status: string; blacklisted: boolean }; reviews: Review[]; average: string | null; count: number };
 export default function VendorScorecardPage() {
-  const { vendorId } = useParams<{ vendorId: string }>(); const [data, setData] = useState<Scorecard | null>(null); const [error, setError] = useState('');
+  const { vendorId } = useParams<{ vendorId: string }>()!; const [data, setData] = useState<Scorecard | null>(null); const [error, setError] = useState('');
   useEffect(() => { api<Scorecard>(`/performance/vendors/${vendorId}`).then(setData).catch(e => setError(e.message)); }, [vendorId]);
   if (error) return <p role="alert" className="card p-6 text-red-600">{error}</p>;
   if (!data) return <div className="card h-52 animate-pulse bg-slate-100" />;

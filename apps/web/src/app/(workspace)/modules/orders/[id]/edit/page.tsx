@@ -13,7 +13,7 @@ type FormValues = { title: string; description: string; dueAt: string; paymentTe
 type Order = { id: string; status: string; title: string; description: string | null; amount: string | null; dueAt: string | null; data: { paymentTerms?: string }; lines: { description: string; unit: string; quantity: string; unitPrice: string; taxRate: string; discount: string }[] };
 
 export default function EditOrderPage() {
-  const { id } = useParams<{ id: string }>(); const router = useRouter(); const [order, setOrder] = useState<Order | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const { id } = useParams<{ id: string }>()!; const router = useRouter(); const [order, setOrder] = useState<Order | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const { register, control, reset, handleSubmit, watch } = useForm<FormValues>({ defaultValues: { title: '', description: '', dueAt: '', paymentTerms: '', lines: [] } });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   useEffect(() => { api<Order>(`/records/orders/${id}`).then(data => { setOrder(data); reset({ title: data.title, description: data.description ?? '', dueAt: data.dueAt ? new Date(data.dueAt).toISOString().slice(0, 16) : '', paymentTerms: data.data?.paymentTerms ?? '', lines: data.lines.map(line => ({ description: line.description, unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) })) }); }).catch(e => setError(e.message)); }, [id, reset]);

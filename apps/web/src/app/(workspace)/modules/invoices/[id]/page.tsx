@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { DocumentPanel } from '@/components/document-panel';
 type Invoice = { id: string; number: string; amount: string; dueAt: string; status: string; paymentReference: string | null; record: { id: string; number: string; title: string; amount: string | null; vendorId: string | null } };
 export default function InvoicePage() {
-  const { id } = useParams<{ id: string }>(); const [invoice, setInvoice] = useState<Invoice | null>(null); const [role, setRole] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const { id } = useParams<{ id: string }>()!; const [invoice, setInvoice] = useState<Invoice | null>(null); const [role, setRole] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const reload = () => api<Invoice>(`/fulfillment/invoices/${id}`).then(setInvoice).catch(e => setError(e.message));
   useEffect(() => { void reload(); void api<{ role: string }>('/operations/me').then(profile => setRole(profile.role)).catch(e => setError(e.message)); }, [id]);
   async function action(kind: 'verify' | 'approve' | 'paid') { setBusy(true); try { const body = kind === 'paid' ? { paymentReference: prompt('Payment reference') } : undefined; if (kind === 'paid' && !body?.paymentReference) return; await api(`/fulfillment/invoices/${id}/${kind}`, { method: 'POST', body: body ? JSON.stringify(body) : undefined }); toast.success('Invoice updated'); await reload(); } catch (err) { toast.error(err instanceof Error ? err.message : 'Action failed'); } finally { setBusy(false); } }

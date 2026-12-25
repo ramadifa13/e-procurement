@@ -12,7 +12,7 @@ const roles = ['REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDE
 const approvalRoles = roles.filter(role => role !== 'REQUESTER');
 
 export default function NewAdminResource() {
-  const params = useParams<{ resource: string }>(); const router = useRouter(); const resource = params.resource;
+  const params = useParams<{ resource: string }>()!; const router = useRouter(); const resource = params.resource;
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [divisions, setDivisions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => { if (resource === 'users' || resource === 'approval-rules' || resource === 'budgets') void api<{ id: string; name: string }[]>('/admin/divisions').then(setDivisions).catch(() => setDivisions([])); }, [resource]);
