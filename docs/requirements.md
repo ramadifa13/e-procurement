@@ -115,7 +115,7 @@ This policy overrides any conflicting execution or verification instruction in t
 #### 13 — Invoice Management [~]
 
 - [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
-- [ ] Payment proof/history UI and complete vendor-to-finance E2E.
+- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`); complete vendor-to-finance E2E remains open.
 
 #### 14 — Vendor Performance [~]
 
