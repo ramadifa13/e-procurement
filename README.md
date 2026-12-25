@@ -40,4 +40,6 @@ The connected Supabase test project has the initial migration, a private `procur
 
 `pnpm smoke:sourcing-messages` posts a labeled clarification on a live TEST RFQ as the seeded vendor and verifies that the vendor and Procurement Officer can read the correct thread. Vendor messages are scoped to that vendor plus public messages; sourcing staff can read the full event thread.
 
+`pnpm smoke:tender-minutes` posts and reads a labeled `MINUTES` record on a published TEST tender as Procurement Officer. Tender Committee, Procurement Officer and Super Administrator can create these minutes; eligible vendors can read published minutes.
+
 `pnpm test:e2e` runs Playwright sign-in and dashboard checks for all 11 seeded roles on desktop and mobile, plus vendor review and vendor profile checks on both viewports. Set `PLAYWRIGHT_BASE_URL` to the Vercel URL and `SEED_TEST_PASSWORD` in your shell. After switching Vercel `DATABASE_URL` to the transaction pooler, all 22 login checks and the vendor review/profile checks passed against the deployed app. This suite does not yet cover every module workflow or responsive detail.
