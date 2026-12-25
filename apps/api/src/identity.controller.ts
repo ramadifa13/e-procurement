@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { prisma } from '@eproc/database';
 import { z } from 'zod';
@@ -62,7 +62,8 @@ export class IdentityController {
     if (request.profile.role !== 'SUPER_ADMIN') throw new ForbiddenException();
     const parsed = z.object({ name: z.string().min(2).optional(), role: staffRoles.optional(), divisionId: z.string().uuid().nullable().optional(), active: z.boolean().optional() }).safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    const current = await prisma.userProfile.findUniqueOrThrow({ where: { id } });
+    const current = await prisma.userProfile.findUnique({ where: { id } });
+    if (!current) throw new NotFoundException('User not found');
     if (current.role === 'SUPER_ADMIN' || id === request.profile.id) throw new ForbiddenException('Cannot modify a super administrator account');
     if (current.role === 'VENDOR' && parsed.data.role) throw new BadRequestException('Vendor roles are linked to vendor profiles');
     return prisma.$transaction(async tx => {
