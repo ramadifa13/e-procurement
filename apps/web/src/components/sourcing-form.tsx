@@ -82,8 +82,9 @@ export function SourcingForm({ module }: { module: Module }) {
       <Link href={`/modules/${module}`} className="text-sm text-teal-700">
         ← {module === 'rfqs' ? 'RFQs' : 'Tenders'}
       </Link>
-      <h1 className="mb-8 mt-4 text-3xl font-bold">{title}</h1>
-      <form onSubmit={submit} className="card max-w-3xl space-y-5 p-6">
+      <div className="mb-6 mt-3"><h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1><p className="mt-2 text-sm text-slate-600">Choose an approved requisition, set the bid window, and invite eligible suppliers.</p></div>
+      <form onSubmit={submit} className="card grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)] lg:gap-8">
+        <div className="min-w-0 space-y-5">
         <label className="block text-sm font-medium">
           Approved requisition
           <select
@@ -104,13 +105,9 @@ export function SourcingForm({ module }: { module: Module }) {
             ))}
           </select>
         </label>
-        <label className="block text-sm font-medium">
+        <div className="grid gap-5 sm:grid-cols-2"><label className="block text-sm font-medium">
           Title
-          <input className="field mt-1" name="title" minLength={3} required />
-        </label>
-        <label className="block text-sm font-medium">
-          Description and specifications
-          <textarea className="field mt-1" name="description" />
+          <input className="field mt-1" name="title" minLength={3} maxLength={200} required />
         </label>
         {module === 'tenders' && (
           <label className="block text-sm font-medium">
@@ -124,15 +121,19 @@ export function SourcingForm({ module }: { module: Module }) {
               <option value="RESTRICTED">Restricted</option>
             </select>
           </label>
-        )}
-        {module === 'tenders' && <label className="block text-sm font-medium">
+        )}</div>
+        <label className="block text-sm font-medium">
+          Description and specifications
+          <textarea className="field mt-1 min-h-28" name="description" maxLength={10000} />
+        </label>
+        <div className="grid gap-5 sm:grid-cols-2">{module === 'tenders' && <label className="block text-sm font-medium">
           Registration and bidding opens
           <input className="field mt-1" name="startsAt" type="datetime-local" required />
         </label>}
         <label className="block text-sm font-medium">
           Bid deadline
           <input className="field mt-1" name="dueAt" type="datetime-local" required />
-        </label>
+        </label></div>
         {mode === 'RESTRICTED' && (
           <fieldset className="rounded-xl border p-4">
             <legend className="px-2 text-sm font-semibold">Invite approved vendors</legend>
@@ -162,13 +163,15 @@ export function SourcingForm({ module }: { module: Module }) {
             )}
           </fieldset>
         )}
+        </div>
+        <aside className="self-start rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm lg:sticky lg:top-6" aria-label="Opportunity summary"><h2 className="font-semibold text-slate-900">Package summary</h2><dl className="mt-4 space-y-3"><div><dt className="text-slate-500">Requisition</dt><dd className="mt-1 font-medium">{requisition ? `${requisition.number} · ${requisition.title}` : 'Select a requisition'}</dd></div><div><dt className="text-slate-500">Estimated value</dt><dd className="mt-1 font-medium">{requisition ? `${Number(requisition.amount ?? 0).toLocaleString('id-ID')} IDR` : '—'}</dd></div><div><dt className="text-slate-500">Access</dt><dd className="mt-1 font-medium">{mode === 'OPEN' ? 'Open tender' : `Restricted · ${vendorIds.length} invited`}</dd></div><div><dt className="text-slate-500">Eligible suppliers</dt><dd className="mt-1 font-medium">{requisition ? eligible.length : '—'}</dd></div></dl><p className="mt-5 border-t pt-4 text-xs leading-5 text-slate-600">Publication and supplier access follow the approval and document workflow after this draft is created.</p></aside>
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-red-600 lg:col-span-2">
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-3 border-t pt-5">
-          <Link href={`/modules/${module}`} className="rounded-xl border px-4 py-2">
+        <div className="flex flex-wrap justify-end gap-3 border-t pt-5 lg:col-span-2">
+          <Link href={`/modules/${module}`} className="btn-secondary">
             Cancel
           </Link>
           <button

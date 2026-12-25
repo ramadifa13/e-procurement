@@ -170,7 +170,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [ ] Desktop review at standard wide viewport.
 - [ ] Tablet review.
 - [ ] Mobile review.
-- [ ] Visual review of /modules/rfqs/new and all other complex forms.
+- [~] `/modules/rfqs/new` and the shared tender create form now use a wider responsive grid and a live package summary; deployed desktop/tablet/mobile visual review and other complex forms remain open.
 - [ ] No overlapping icons/placeholders, clipped tables, broken dialogs, or excessive whitespace.
 - [ ] No functional regression after redesign.
 
@@ -217,6 +217,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Current contract source batch: renewal form and successor registry in contract detail. Build pending after commit/push.
 - Notification source batch `253c597`: queued email delivery with claim/retry state and provider idempotency via the existing daily cron. Migration `20261226050000_notification_email` applied successfully through the remote Vercel Sandbox to isolated Supabase test. Vercel build pending due to the account build rate limit; sender/API key are not yet configured, so live email sending is unverified.
 - Backup and restore runbook covers PostgreSQL, private Storage objects, checksums, isolated rehearsal, and production recovery safeguards. Procedure is not yet exercised; it does not establish a successful recovery result.
+- RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
