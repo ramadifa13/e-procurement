@@ -64,7 +64,7 @@ Status legend:
 #### 06 — Vendor Portal [~]
 
 - [x] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records.
-- [ ] Complete portal workflow E2E and all document/status views.
+- [~] Production smoke verifies missing/expired document rejection, expiry invitation blocking, and blacklist enforcement; complete portal workflow E2E and all document/status views remain open.
 
 #### 07 — E-Sourcing and RFQ [~]
 
