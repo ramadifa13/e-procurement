@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   LogOut,
+  LoaderCircle,
   Menu,
   Shield,
   Store,
@@ -67,8 +68,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   if (!ready)
     return (
-      <div className="flex min-h-screen items-center justify-center text-slate-500">
-        Loading workspace…
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+        <div className="card flex w-full max-w-sm flex-col items-center gap-4 p-10 text-center">
+          <span className="rounded-2xl bg-teal-50 p-4 text-teal-700"><LoaderCircle className="animate-spin" size={28} /></span>
+          <div><p className="font-semibold text-slate-800">Preparing your workspace</p><p className="mt-1 text-sm text-slate-500">Loading permissions and navigation…</p></div>
+        </div>
       </div>
     );
   const manage = extra
@@ -110,6 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {...item}
               active={pathname === item.href}
               onClick={() => setOpen(false)}
+              collapsed={collapsed}
             />
           ))}
           {role === 'VENDOR' && (
@@ -119,6 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               icon={Store}
               active={pathname.startsWith('/vendor/profile')}
               onClick={() => setOpen(false)}
+              collapsed={collapsed}
             />
           )}
           {['Procurement', 'Sourcing', 'Fulfillment', 'Finance'].map((group) => {
