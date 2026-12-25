@@ -104,7 +104,7 @@ Status legend:
 #### 14 — Vendor Performance [~]
 
 - [x] Configurable quality/timeliness/price/compliance/service weights, scorecards, scores, ranking, and review persistence.
-- [ ] Recommendation/history UI and complete calculation/workflow E2E.
+- [~] Recommendation and persisted review-history UI are implemented; complete calculation/workflow E2E remains open.
 
 #### 15 — Reporting and Analytics [~]
 
