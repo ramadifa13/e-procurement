@@ -3,7 +3,11 @@ import { expect, test } from '@playwright/test';
 const password = process.env.SEED_TEST_PASSWORD;
 test.skip(!password, 'SEED_TEST_PASSWORD is required for seeded account E2E tests');
 
-for (const role of ['super-admin', 'vendor']) {
+const roles = [
+  'super-admin', 'requester', 'procurement-officer', 'procurement-manager',
+  'tender-committee', 'finance', 'warehouse', 'legal', 'management', 'auditor', 'vendor',
+];
+for (const role of roles) {
   test(`${role} signs in and opens dashboard`, async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Email').fill(`eproc-test-${role}@example.test`);

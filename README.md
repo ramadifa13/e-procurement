@@ -34,4 +34,4 @@ The connected Supabase test project has the initial migration, a private `procur
 
 `pnpm smoke:planning-docs` checks that a Requester can read documents for another user's procurement plan in the same division. The check passed against the Vercel deployment after commit `556e0ff`.
 
-`pnpm test:e2e` runs Playwright sign-in and dashboard checks on desktop and mobile. Set `PLAYWRIGHT_BASE_URL` to the Vercel URL and `SEED_TEST_PASSWORD` in your shell. The browser tests uncovered intermittent HTTP 500 responses during concurrent login with the session pooler; rerun them after switching Vercel `DATABASE_URL` to the transaction pooler.
+`pnpm test:e2e` runs Playwright sign-in and dashboard checks for all 11 seeded roles on desktop and mobile. Set `PLAYWRIGHT_BASE_URL` to the Vercel URL and `SEED_TEST_PASSWORD` in your shell. After switching Vercel `DATABASE_URL` to the transaction pooler, all 22 browser checks passed against the deployed app. This suite currently verifies login and dashboard loading, not every module workflow or responsive detail.
