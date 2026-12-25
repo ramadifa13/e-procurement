@@ -32,9 +32,11 @@ export class DashboardController {
     ]);
     const months = Array.from({ length: 12 }, (_, index) => { const date = new Date(start.getFullYear(), start.getMonth() + index, 1); const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; return { month: key, value: 0, count: 0 }; });
     for (const row of timelineRows) { const key = `${row.createdAt.getFullYear()}-${String(row.createdAt.getMonth() + 1).padStart(2, '0')}`; const bucket = months.find(item => item.month === key); if (bucket) { bucket.count++; if (row.type === 'orders') bucket.value += Number(row.amount ?? 0); } }
+    const years = Array.from({ length: 3 }, (_, index) => ({ year: now.getFullYear() - 2 + index, value: 0, count: 0 }));
+    for (const row of timelineRows) { const bucket = years.find(item => item.year === row.createdAt.getFullYear()); if (bucket) { bucket.count++; if (row.type === 'orders') bucket.value += Number(row.amount ?? 0); } }
     const groupCount = (type: string) => groups.filter(item => item.type === type).reduce((sum, item) => sum + item._count.id, 0);
     const amount = (type: string) => groups.filter(item => item.type === type).reduce((sum, item) => sum + Number(item._sum.amount ?? 0), 0);
     const statusCounts = groups.map(item => ({ type: item.type, status: item.status, count: item._count.id }));
-    return { totalProcurementValue: amount('orders'), budgetAllocation: budgets.reduce((sum, item) => sum + Number(item.allocation), 0), budgetSpent: budgets.reduce((sum, item) => sum + Number(item.spent), 0), requisitions: groupCount('requisitions'), orders: groupCount('orders'), activeTenders, expiringContracts, pendingApprovals, vendors, timeline: months, statusCounts, recent };
+    return { totalProcurementValue: amount('orders'), budgetAllocation: budgets.reduce((sum, item) => sum + Number(item.allocation), 0), budgetSpent: budgets.reduce((sum, item) => sum + Number(item.spent), 0), requisitions: groupCount('requisitions'), orders: groupCount('orders'), activeTenders, expiringContracts, pendingApprovals, vendors, timeline: months, yearlyTimeline: years, statusCounts, recent };
   }
 }
