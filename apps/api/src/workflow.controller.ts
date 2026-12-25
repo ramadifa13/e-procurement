@@ -531,7 +531,7 @@ export class WorkflowController {
     )
       throw new ForbiddenException();
     const result = z
-      .object({ amount: z.coerce.number().positive(), data: z.record(z.unknown()).default({}) })
+      .object({ amount: z.coerce.number().positive() })
       .safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);
@@ -559,14 +559,19 @@ export class WorkflowController {
         module === 'tenders' ? 'Register for the tender before bidding' : 'RFQ invitation required'
       );
     try {
-      return await prisma.bid.create({
-        data: {
-          recordId: id,
-          vendorId: vendor.id,
-          amount: result.data.amount,
-          data: result.data.data as object,
-        },
-      });
+      return await prisma.$transaction(async tx => {
+        const current = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, startsAt: true, dueAt: true, categoryId: true } });
+        const now = new Date();
+        if (!current || !['PUBLISHED', 'OPEN'].includes(current.status) || !current.dueAt || current.dueAt <= now || (module === 'tenders' && current.startsAt && current.startsAt > now))
+          throw new ConflictException('Bidding is closed');
+        if (!current.categoryId || !(await tx.vendor.findFirst({ where: { id: vendor.id, ...eligibleVendorWhere(current.categoryId, now) }, select: { id: true } })))
+          throw new ForbiddenException('Vendor approval, category, and current documents required');
+        const invitation = await tx.opportunityInvitation.findUnique({ where: { recordId_vendorId: { recordId: id, vendorId: vendor.id } } });
+        if (!invitation || (module === 'tenders' && invitation.status !== 'REGISTERED')) throw new ForbiddenException('Register or accept the invitation before bidding');
+        const bid = await tx.bid.create({ data: { recordId: id, vendorId: vendor.id, amount: result.data.amount } });
+        await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_BID', entity: module, entityId: id, after: { bidId: bid.id, vendorId: vendor.id } } });
+        return bid;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
         throw new ConflictException('Bid already submitted');

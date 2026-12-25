@@ -74,11 +74,11 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 06 — Vendor Portal [~]
 
 - [x] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records.
-- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement. Award and PO conversion now recheck current vendor eligibility inside their transactions; complete portal source audit and all document/status views remain open.
+- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement. Bid submission now rechecks status, deadline, invitation/registration and current vendor eligibility inside a serializable transaction with an audit event. Award and PO conversion recheck current vendor eligibility inside their transactions; complete portal source audit and all document/status views remain open.
 
 #### 07 — E-Sourcing and RFQ [~]
 
-- [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation.
+- [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation. Bid audits omit sealed amounts.
 - [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner. Reply targets are constrained to the same vendor thread or public messages; public messages cannot reference private threads. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references; Vercel build and remaining multi-vendor review are open.
 
 #### 08 — E-Tendering [~]
@@ -252,6 +252,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Requisition revision source batch: a dedicated edit page updates specifications, priority, schedule and line items; the API recalculates the total and checks the approved plan's remaining amount in a serializable transaction. Remote build and interaction verification remain pending.
 - Contract consistency source batch: creation and renewal recheck duplicate successors transactionally; addendum approval rechecks active contract, nonnegative value and end date after the latest milestone/obligation. Remote build and workflow verification remain pending.
 - Document response source audit found that generic record/invoice detail joins exposed raw document rows, bypassing the document endpoint's response projection. Those joins are removed; the separate authorized document endpoints supply metadata and signed downloads. Remote build and role verification remain pending.
+- Bid submission source batch: remove arbitrary client bid JSON, recheck sourcing state and vendor eligibility at transaction time, and audit submission without exposing the sealed amount. Remote build and role/workflow verification remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
