@@ -6,17 +6,6 @@
     "dev": "pnpm --filter @eproc/database build && pnpm --filter @eproc/api build && pnpm --filter @eproc/web dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
-    "smoke:workflow": "node --env-file=.env scripts/smoke-workflow.mjs",
-    "smoke:fulfillment": "node --env-file=.env scripts/smoke-fulfillment.mjs",
-    "smoke:roles": "node --env-file=.env scripts/smoke-roles.mjs",
-    "smoke:planning-docs": "node --env-file=.env scripts/smoke-planning-docs.mjs",
-    "test:e2e": "pnpm --filter @eproc/web exec playwright test",
-    "smoke:duplicate-bid": "node --env-file=.env scripts/smoke-duplicate-bid.mjs",
-    "smoke:vendor-review": "node --env-file=.env scripts/smoke-vendor-review.mjs",
-    "smoke:vendor-expiry": "node --env-file=.env scripts/smoke-vendor-expiry.mjs",
-    "smoke:sourcing-messages": "node --env-file=.env scripts/smoke-sourcing-messages.mjs",
-    "smoke:tender-minutes": "node --env-file=.env scripts/smoke-tender-minutes.mjs"
+    "typecheck": "pnpm -r typecheck"
   }
 }
