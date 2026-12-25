@@ -59,9 +59,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [router]);
   useEffect(() => {
     if (!ready) return;
-    void api<{ readAt: string | null }[]>('/operations/notifications')
-      .then(items => setUnreadNotifications(items.filter(item => !item.readAt).length))
-      .catch(() => setUnreadNotifications(0));
+    const refresh = () => void api<{ readAt: string | null }[]>('/operations/notifications').then(items => setUnreadNotifications(items.filter(item => !item.readAt).length)).catch(() => setUnreadNotifications(0));
+    refresh();
+    window.addEventListener('notifications:changed', refresh);
+    return () => window.removeEventListener('notifications:changed', refresh);
   }, [ready]);
   if (error)
     return (

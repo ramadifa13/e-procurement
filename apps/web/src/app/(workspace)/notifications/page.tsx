@@ -28,12 +28,13 @@ export default function NotificationsPage() {
           item.id === id ? { ...item, readAt: new Date().toISOString() } : item
         )
       );
+      window.dispatchEvent(new Event('notifications:changed'));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to update notification');
     }
   }
   async function markAllRead() {
-    try { await api('/operations/notifications/read-all', { method: 'PATCH' }); setItems(current => current.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() }))); toast.success('All notifications marked as read'); }
+    try { await api('/operations/notifications/read-all', { method: 'PATCH' }); setItems(current => current.map(item => ({ ...item, readAt: item.readAt ?? new Date().toISOString() }))); window.dispatchEvent(new Event('notifications:changed')); toast.success('All notifications marked as read'); }
     catch (err) { toast.error(err instanceof Error ? err.message : 'Unable to update notifications'); }
   }
   return (
