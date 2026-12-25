@@ -54,7 +54,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 02 — Procurement Planning [~]
 
 - [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents. Production smoke also verifies requester document access scoped to their division.
-- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented with division scoping; Vercel build passed for `371918f`. Remaining planning source audit is open.
+- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented with division scoping; Vercel build passed for `371918f`. Budget edits now guard against dropping below active plan totals as well as commitments/spend. Remaining planning source/deployed audit is open.
 
 #### 03 — Purchase Requisition [~]
 
@@ -231,6 +231,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Vendor performance eligibility now counts only accepted receipts that have not been returned; remote build and calculation review remain pending.
 - Receipt return now rejects orders with a verified, approved, or paid invoice so the accepted quantity used for three-way matching cannot be invalidated silently. Remote build and workflow review remain pending.
 - Root package scripts no longer advertise missing `smoke:*` files or the skipped unit/Playwright execution commands. README points to this ledger for historical evidence instead of giving broken run instructions.
+- Budget allocation edits now compare against both live financial commitments/spend and the sum of non-cancelled plans inside a serializable transaction. Remote build and workflow review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

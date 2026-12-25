@@ -169,8 +169,9 @@ export class AdminController {
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return prisma.$transaction(async (tx) => {
       const before = await tx.budget.findUniqueOrThrow({ where: { id } });
-      if (parsed.data.allocation < Number(before.committed) + Number(before.spent))
-        throw new BadRequestException('Allocation cannot be below commitments and spend');
+      const plans = await tx.procurementRecord.aggregate({ where: { type: 'planning', budgetId: id, status: { not: 'CANCELLED' } }, _sum: { amount: true } });
+      if (parsed.data.allocation < Number(before.committed) + Number(before.spent) || parsed.data.allocation < Number(plans._sum.amount ?? 0))
+        throw new BadRequestException('Allocation cannot be below commitments, spend, or existing plans');
       const item = await tx.budget.update({ where: { id }, data: parsed.data });
       await tx.auditLog.create({
         data: {
@@ -183,7 +184,7 @@ export class AdminController {
         },
       });
       return item;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get('approval-rules')
