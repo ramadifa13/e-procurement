@@ -138,8 +138,8 @@ Status legend:
 ### B. Pages to redesign and review
 
 - [x] Login page redesigned with enterprise split layout, branding, benefits, validation, loading, and error states.
-- [ ] Register page.
-- [ ] Vendor onboarding.
+- [x] Register page redesigned with supplier-focused enterprise layout, validation, loading, and confirmation states.
+- [x] Vendor onboarding redesigned with company-profile layout, validation, loading, error, and responsive states.
 - [ ] Dashboard and charts.
 - [ ] Workspace shell, top bar, notifications, and sidebar.
 - [ ] All 16 module list pages.
