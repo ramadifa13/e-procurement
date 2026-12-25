@@ -199,7 +199,7 @@ export function RecordDetail({
 
   return (
     <>
-      <ConfirmationDialog open={Boolean(decision)} title={decision === 'BID' ? 'Submit bid' : `${decision?.replaceAll('_', ' ')} record`} description="Provide the required details before continuing this workflow action." confirmLabel="Continue" busy={busy} onCancel={() => setDecision(null)} onConfirm={() => void confirmDecision()}>
+      <ConfirmationDialog open={Boolean(decision)} title={decision === 'BID' ? 'Submit bid' : `${decision?.replaceAll('_', ' ')} record`} description="Provide the required details before continuing this workflow action." confirmLabel="Continue" busy={busy || (decision === 'BID' ? Number(bidAmount) <= 0 : decisionNote.trim().length < 3)} onCancel={() => setDecision(null)} onConfirm={() => void confirmDecision()}>
         {decision === 'BID' ? <label className="mt-4 block text-sm font-medium">Bid amount (IDR)<input className="field mt-1" type="number" min="0.01" value={bidAmount} onChange={event => setBidAmount(event.target.value)} required /></label> : <label className="mt-4 block text-sm font-medium">Note<textarea className="field mt-1" value={decisionNote} onChange={event => setDecisionNote(event.target.value)} minLength={3} required /></label>}
       </ConfirmationDialog>
       <Link href={`/modules/${module}`} className="text-sm text-teal-700">
