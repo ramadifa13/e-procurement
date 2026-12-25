@@ -237,8 +237,8 @@ export class AdminController {
   activeTemplate(@Req() request: AuthRequest, @Param('kind') raw: string) {
     const kind = templateKind.safeParse(raw);
     if (!kind.success) throw new BadRequestException('Unknown document template kind');
-    const module = { PO: 'orders', CONTRACT: 'contracts', BAST: 'receipts' } as const;
-    if (!can(request.profile.role, module[kind.data], 'read') && !(kind.data === 'BAST' && request.profile.role === 'PROCUREMENT_MANAGER')) throw new ForbiddenException();
+    const module = { PO: 'orders', CONTRACT: 'contracts', BAST: 'orders' } as const;
+    if (!can(request.profile.role, module[kind.data], 'read')) throw new ForbiddenException();
     return prisma.documentTemplate.findFirst({ where: { kind: kind.data, active: true }, select: {
       id: true, kind: true, name: true, content: true, updatedAt: true,
     } });
