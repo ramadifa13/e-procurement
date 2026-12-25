@@ -13,7 +13,7 @@ The application stores relational data in Supabase PostgreSQL and uploaded files
    sha256sum eproc-db.dump > eproc-db.dump.sha256
    ```
 
-3. Export every object in the private `procurement-documents` bucket through an authorized Storage client. Preserve exact object paths and content types in a manifest. Compute a SHA-256 checksum for each file and store the object archive with the database dump. Supabase's database backups do not include Storage objects.
+3. Export every object in the private `procurement-documents` bucket from a remote operator workspace with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` set. From `apps/api`, run `node scripts/storage-archive.mjs backup /secure/eproc-storage`. The utility saves original object paths, content types, sizes, and SHA-256 hashes in `manifest.json`. Supabase's database backups do not include Storage objects.
 4. Encrypt the recovery set in the organization backup store and restrict access to recovery operators. Check retention, rotation, and restore access with the project's Supabase backup policy. Do not commit dumps, manifests containing personal data, or secrets.
 
 ## Restore rehearsal on an isolated project
@@ -26,7 +26,7 @@ The application stores relational data in Supabase PostgreSQL and uploaded files
    pg_restore --dbname="$RESTORE_DATABASE_URL" --no-owner --no-acl --exit-on-error eproc-db.dump
    ```
 
-3. Upload the archived Storage objects to the target bucket at their original paths and with their original content types. Compare object count and checksums with the manifest. Keep the bucket private.
+3. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the **isolated target** project. Set `TARGET_ISOLATED_TEST=YES` and `RESTORE_APPROVED_PROJECT_REF` to that project's reference, then run `node scripts/storage-archive.mjs restore /secure/eproc-storage` from `apps/api`. The utility checks every file hash before upload, refuses the source project, and does not overwrite existing objects. Compare object count and hashes with the manifest. Keep the bucket private.
 4. Configure the app's staging Vercel environment with the restored project's URLs and keys. Run `prisma migrate status` remotely and apply any newer migrations with `prisma migrate deploy` only after reviewing the schema difference.
 5. Check read-only health, a record with a document, signed download, role-scoped access, and a sample audit history in staging. Record the restore duration, backup age, discrepancies, and signoff. Discard the isolated target after the rehearsal according to retention policy.
 

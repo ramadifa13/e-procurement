@@ -125,7 +125,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 16 — System Administration [~]
 
 - [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
-- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery source is implemented through the notification cron and its migration is applied remotely; verified sender/API key and Vercel build remain open. Backup/restore runbook exists, but a Storage archive/recovery implementation and isolated restore rehearsal remain open.
+- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery source is implemented through the notification cron and its migration is applied remotely; verified sender/API key and Vercel build remain open. PostgreSQL and private Storage recovery source/runbook exist; an isolated restore rehearsal remains open.
 
 ### D. Phase 1 source and deployment acceptance
 
@@ -217,6 +217,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Current contract source batch: renewal form and successor registry in contract detail. Build pending after commit/push.
 - Notification source batch `253c597`: queued email delivery with claim/retry state and provider idempotency via the existing daily cron. Migration `20261226050000_notification_email` applied successfully through the remote Vercel Sandbox to isolated Supabase test. Vercel build pending due to the account build rate limit; sender/API key are not yet configured, so live email sending is unverified.
 - Backup and restore runbook covers PostgreSQL, private Storage objects, checksums, isolated rehearsal, and production recovery safeguards. Procedure is not yet exercised; it does not establish a successful recovery result.
+- Private Storage archive utility now supports backup and isolated-target restore with per-file checksums and target confirmation. It has not been run; recovery remains unverified.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
