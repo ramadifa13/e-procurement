@@ -201,6 +201,13 @@ The evidence below is inherited from the original checklist and has not been ind
 5. Run remote Checkpoint B, including desktop/tablet/mobile review and deployment verification.
 6. Audit every requirement against actual evidence; mark only proven items [x].
 
+### Gap-based roadmap from the current checklist
+
+1. Complete remaining Phase 1 business flows: planning realization controls, approval routing combinations, sourcing negotiation history, tender schedules/documents/announcements, evaluation minutes, PO cancellation history, contract renewal verification, and invoice/vendor workflow coverage. Preserve already implemented endpoints and records.
+2. Complete administration requirements still open: configurable document templates, email delivery, backup and restore with a safe recovery procedure. Add permissions, audit events, and transaction boundaries where those flows change records.
+3. Add meaningful API/integration and Playwright coverage for state changes and all 11 roles. Use an isolated Supabase test project and a deployed preview/staging URL. Record test data and cleanup behavior before a remote gate.
+4. Run Checkpoint A once Phase 1 functionality is complete. Only then begin the page-by-page Phase 2 redesign and the final Checkpoint B visual and regression review.
+
 ## Verification ledger (append at each checkpoint)
 
 Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results, coverage gaps, pending items, and blockers. Never record secrets. No new execution evidence was produced by this policy revision.
@@ -217,3 +224,4 @@ Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results
 - On `5f000eb`, [CI 51838316827](https://github.com/ramadifa13/e-procurement/actions/runs/51838316827) passed production build, lint, typecheck and unit tests. The browser job failed at its configuration guard: both `PLAYWRIGHT_BASE_URL` and `SEED_TEST_PASSWORD` were empty. No E2E tests ran, and this is not Checkpoint A.
 - [Vercel deployment for `5f000eb`](https://vercel.com/rama-9abb/e-procurement/A6BQZ32bJG6jXEN1nkcFkZXeo36S) reports success. Non-destructive production GET checks returned HTTP 200 for `/api/health` (which queries the database) and `/login`; `/` redirected with HTTP 307 as expected. Full workflow and visual verification remain open.
 - Pending: establish a deployed isolated test URL and seeded E2E credential for the browser job, then run Checkpoint A after Phase 1 implementation is complete. Checkpoint B remains pending after the redesign. Do not run mutating checks against the production database.
+- Access blocker: the repository's GitHub Actions secrets endpoint returns HTTP 403 to this connection, so the agent cannot configure `SEED_TEST_PASSWORD`. The user confirmed the supplied Supabase project is reserved for testing; an isolated preview/staging deployment URL and GitHub Actions secret/variable still need to be configured. No credential values are recorded here.
