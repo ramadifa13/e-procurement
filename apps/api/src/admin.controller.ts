@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ConflictException,
   ForbiddenException,
   Get,
   Param,
@@ -77,6 +78,23 @@ const templateUpdate = templateInput.pick({ name: true, content: true, active: t
 export class AdminController {
   private admin(request: AuthRequest) {
     if (request.profile.role !== 'SUPER_ADMIN') throw new ForbiddenException();
+  }
+
+  private async rejectOverlappingRule(tx: Prisma.TransactionClient, rule: z.infer<typeof ruleInput>, excludeId?: string) {
+    if (!rule.active) return;
+    const conflict = await tx.approvalRule.findFirst({
+      where: {
+        recordType: rule.recordType,
+        divisionId: rule.divisionId ?? null,
+        step: rule.step,
+        active: true,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+        minAmount: rule.maxAmount == null ? undefined : { lte: rule.maxAmount },
+        OR: [{ maxAmount: null }, { maxAmount: { gte: rule.minAmount } }],
+      },
+      select: { id: true },
+    });
+    if (conflict) throw new ConflictException('An active rule already covers this module, division, step and amount range');
   }
 
   @Get('divisions')
@@ -231,6 +249,7 @@ export class AdminController {
     const parsed = ruleInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return prisma.$transaction(async (tx) => {
+      await this.rejectOverlappingRule(tx, parsed.data);
       const item = await tx.approvalRule.create({ data: parsed.data });
       await tx.auditLog.create({
         data: {
@@ -242,7 +261,7 @@ export class AdminController {
         },
       });
       return item;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Patch('approval-rules/:id')
@@ -251,6 +270,7 @@ export class AdminController {
     const parsed = ruleInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return prisma.$transaction(async (tx) => {
+      await this.rejectOverlappingRule(tx, parsed.data, id);
       const item = await tx.approvalRule.update({ where: { id }, data: parsed.data });
       await tx.auditLog.create({
         data: {
@@ -262,7 +282,7 @@ export class AdminController {
         },
       });
       return item;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get('templates/active/:kind')

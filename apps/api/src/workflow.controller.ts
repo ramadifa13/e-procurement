@@ -213,7 +213,7 @@ export class WorkflowController {
         throw new BadRequestException('PO payment terms required');
     }
     const amount = Number(record.amount ?? 0);
-    const rules = await prisma.approvalRule.findMany({
+    const matchingRules = await prisma.approvalRule.findMany({
       where: {
         recordType: module,
         active: true,
@@ -223,6 +223,10 @@ export class WorkflowController {
       },
       orderBy: { step: 'asc' },
     });
+    const rules = matchingRules.filter(rule =>
+      rule.divisionId === record.divisionId ||
+      !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === record.divisionId)
+    );
     if (
       ['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(
         module
@@ -646,7 +650,7 @@ export class WorkflowController {
       })
     )
       throw new ConflictException('An evaluation already exists');
-    const rules = await prisma.approvalRule.findMany({
+    const matchingRules = await prisma.approvalRule.findMany({
       where: {
         recordType: 'evaluations',
         active: true,
@@ -656,6 +660,10 @@ export class WorkflowController {
       },
       orderBy: { step: 'asc' },
     });
+    const rules = matchingRules.filter(rule =>
+      rule.divisionId === source.divisionId ||
+      !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === source.divisionId)
+    );
     if (!rules.length) throw new ConflictException('Configure evaluation approval rules first');
     const ranking = calculateBidRanking(
       bids.map((bid) => ({ id: bid.id, vendorId: bid.vendorId, amount: Number(bid.amount) })),

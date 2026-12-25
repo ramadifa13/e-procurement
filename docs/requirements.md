@@ -63,7 +63,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 04 — Approval Management [~]
 
-- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access. Submit/step transitions notify the next approver, and delegations create a transactional audit event and notify the delegate. Remote build and routing combination review remain open.
+- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. Submit/step transitions notify the next approver, and delegations create a transactional audit event and notify the delegate. Remote build and routing combination review remain open.
 - [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
@@ -243,6 +243,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Finance and Super Administrator can now open budget management, adjust allocations with confirmation, and create budgets using the division endpoint they can read. Backend allocation guards remain authoritative. Remote build/interaction review remain pending.
 - Consolidated remote Vercel Sandbox build on revision `efc5bd1` (`sbx_m9fU39Mrb1KCdkMHtWxlCxVHs8bA`) finished exit code 0: database and API builds completed and Next web compiled successfully. This covers source compilation through the finance budget batch; production deployment and interactive workflows remain unverified because automatic Vercel builds are rate-limited.
 - Administration catalog editing source batch: Super Administrator can update division code/name and category name/kind through the admin page; API validates changes, audits them transactionally, and blocks kind changes after category use. Remote build and interaction review remain pending.
+- Approval routing source batch: reject overlapping active ranges per module/division/step and prefer a matching division-specific rule over the global default at that step for submissions and evaluations. Remote build and route combination review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
