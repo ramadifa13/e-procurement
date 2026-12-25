@@ -167,7 +167,7 @@ This policy overrides any conflicting execution or verification instruction in t
 - [~] Tables use search, filters, sorting, pagination, responsive overflow, and row action menus.
 - [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
 - [~] Loading skeleton, loading animation, empty state, error state, and toast notification.
-- [ ] Confirmation dialogs for all destructive or irreversible actions.
+- [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, and record approval/rejection/revision/bid actions (`0147ee1`, `326ead8`, plus existing dialogs); contract and remaining destructive actions still need audit.
 - [ ] Tooltip coverage for icon-only actions.
 - [ ] Clear hover, focus, disabled, active, and validation states for every interactive control.
 - [ ] Date/time display standardized to dd MMMM yyyy, HH:mm:ss.
