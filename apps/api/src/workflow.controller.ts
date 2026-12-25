@@ -649,12 +649,6 @@ export class WorkflowController {
       bids.some((bid) => !scores.some((score) => score.bidId === bid.id))
     )
       throw new BadRequestException('Score every bid exactly once');
-    if (
-      await prisma.procurementRecord.count({
-        where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } },
-      })
-    )
-      throw new ConflictException('An evaluation already exists');
     const matchingRules = await prisma.approvalRule.findMany({
       where: {
         recordType: 'evaluations',
@@ -676,6 +670,11 @@ export class WorkflowController {
       weights
     );
     return prisma.$transaction(async (tx) => {
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, dueAt: true } });
+      if (!current?.dueAt || current.dueAt > new Date() || !['PUBLISHED', 'OPEN', 'CLOSED'].includes(current.status))
+        throw new ConflictException('Evaluation starts after bidding closes');
+      if (await tx.procurementRecord.count({ where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } } }))
+        throw new ConflictException('An evaluation already exists');
       for (const item of ranking)
         await tx.bid.update({
           where: { id: item.bidId },
@@ -711,7 +710,7 @@ export class WorkflowController {
         },
       });
       return evaluation;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get(':module/:id/evaluation')
@@ -799,15 +798,14 @@ export class WorkflowController {
     if (!evaluation) throw new ConflictException('Approved evaluation required');
     const bid = await prisma.bid.findFirst({ where: { recordId: id, vendorId: source.vendorId } });
     if (!bid) throw new ConflictException('Winning bid not found');
-    if (
-      await prisma.procurementRecord.count({
-        where: { type: 'orders', parentId: id, status: { not: 'CANCELLED' } },
-      })
-    )
-      throw new ConflictException('An order already exists');
     return prisma.$transaction(
       async (tx) => {
-        if (!source.categoryId || !(await tx.vendor.findFirst({ where: { id: source.vendorId!, ...eligibleVendorWhere(source.categoryId) }, select: { id: true } })))
+        const currentSource = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, vendorId: true, categoryId: true } });
+        if (!currentSource || currentSource.status !== 'AWARDED' || currentSource.vendorId !== source.vendorId)
+          throw new ConflictException('Awarded opportunity required');
+        const existingOrder = await tx.procurementRecord.count({ where: { type: 'orders', parentId: id, status: { not: 'CANCELLED' } } });
+        if (existingOrder) throw new ConflictException('An order already exists');
+        if (!currentSource.categoryId || !(await tx.vendor.findFirst({ where: { id: source.vendorId!, ...eligibleVendorWhere(currentSource.categoryId) }, select: { id: true } })))
           throw new ConflictException('Awarded vendor is no longer eligible for purchase order conversion');
         const requisition = source.parentId
           ? await tx.procurementRecord.findUnique({ where: { id: source.parentId } })

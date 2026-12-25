@@ -89,13 +89,13 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 09 — Bid Evaluation [~]
 
 - [x] Administrative/technical/price scores, configurable weights, ranking, recommendation, approval, sealed bids, and PO conversion.
-- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Vercel build and complete evaluation source audit remain open.
+- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Evaluation creation now rechecks the sourcing state and duplicate evaluation inside a serializable transaction. Vercel build and complete evaluation source audit remain open.
 
 #### 10 — Purchase Order [~]
 
 - [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
 - [x] Purchase-order print action with print stylesheet.
-- [~] Cancellation and dispatch API/UI implemented in the current source batch; Vercel build and complete order workflow review are pending. Revision history is available through the generic audit timeline.
+- [~] Cancellation and dispatch API/UI implemented in the current source batch; conversion now rechecks the awarded status, vendor and existing order inside its serializable transaction. Vercel build and complete order workflow review are pending. Revision history is available through the generic audit timeline.
 
 #### 11 — Contract Management [~]
 
@@ -253,6 +253,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Contract consistency source batch: creation and renewal recheck duplicate successors transactionally; addendum approval rechecks active contract, nonnegative value and end date after the latest milestone/obligation. Remote build and workflow verification remain pending.
 - Document response source audit found that generic record/invoice detail joins exposed raw document rows, bypassing the document endpoint's response projection. Those joins are removed; the separate authorized document endpoints supply metadata and signed downloads. Remote build and role verification remain pending.
 - Bid submission source batch: remove arbitrary client bid JSON, recheck sourcing state and vendor eligibility at transaction time, and audit submission without exposing the sealed amount. Remote build and role/workflow verification remain pending.
+- Evaluation/PO source batch: recheck sourcing state and duplicate evaluation in the evaluation transaction, and recheck awarded status and existing order in the PO conversion transaction. Remote build and workflow verification remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
