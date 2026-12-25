@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      deployed_url:
+        description: 'Deployed application URL used by Playwright'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -52,10 +57,10 @@ jobs:
           test -n "$PLAYWRIGHT_BASE_URL" || { echo 'PLAYWRIGHT_BASE_URL is required; refusing localhost fallback.'; exit 1; }
           test -n "$SEED_TEST_PASSWORD" || { echo 'SEED_TEST_PASSWORD is required; refusing skipped seeded E2E tests.'; exit 1; }
         env:
-          PLAYWRIGHT_BASE_URL: ${{ vars.PLAYWRIGHT_BASE_URL }}
+          PLAYWRIGHT_BASE_URL: ${{ inputs.deployed_url || vars.PLAYWRIGHT_BASE_URL }}
           SEED_TEST_PASSWORD: ${{ secrets.SEED_TEST_PASSWORD }}
       - run: pnpm test:e2e
         env:
-          PLAYWRIGHT_BASE_URL: ${{ vars.PLAYWRIGHT_BASE_URL }}
+          PLAYWRIGHT_BASE_URL: ${{ inputs.deployed_url || vars.PLAYWRIGHT_BASE_URL }}
           NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
           SEED_TEST_PASSWORD: ${{ secrets.SEED_TEST_PASSWORD }}
