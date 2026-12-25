@@ -9,7 +9,7 @@ const config: NextConfig = {
   webpack(config, { isServer }) {
     if (isServer) {
       config.externals.push(({ request }: { request?: string }, callback: (error?: Error | null, result?: string) => void) => {
-        if (request && (/^@nestjs\//.test(request) || request === 'class-transformer' || request === 'class-validator')) {
+        if (request && (request === '@eproc/api' || /^@nestjs\//.test(request) || request === 'class-transformer' || request === 'class-validator')) {
           callback(null, `commonjs ${request}`);
           return;
         }
