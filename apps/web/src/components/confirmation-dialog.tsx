@@ -1,5 +1,5 @@
 'use client';
-
+import { useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 export function ConfirmationDialog({
@@ -12,6 +12,7 @@ export function ConfirmationDialog({
   busy = false,
   onConfirm,
   onCancel,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -22,13 +23,73 @@ export function ConfirmationDialog({
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  children?: React.ReactNode;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onCancel();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [busy, onCancel, open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4" role="presentation" onMouseDown={onCancel}>
-      <section className="card w-full max-w-md p-6 shadow-xl" role="alertdialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-description" onMouseDown={event => event.stopPropagation()}>
-        <div className="flex items-start gap-4"><span className={`rounded-xl p-3 ${danger ? 'bg-red-50 text-red-700' : 'bg-teal-50 text-teal-700'}`}><AlertTriangle size={20} /></span><div className="min-w-0 flex-1"><h2 id="confirmation-title" className="text-lg font-semibold text-slate-900">{title}</h2><p id="confirmation-description" className="mt-2 text-sm leading-6 text-slate-600">{description}</p></div><button type="button" className="btn-icon" aria-label="Close dialog" title="Close dialog" onClick={onCancel}><X size={18} /></button></div>
-        <div className="mt-6 flex justify-end gap-3"><button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>{cancelLabel}</button><button type="button" className={danger ? 'rounded-xl bg-red-700 px-4 py-2 font-medium text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50' : 'btn'} onClick={onConfirm} disabled={busy}>{busy ? 'Processing…' : confirmLabel}</button></div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"
+      role="presentation"
+      onMouseDown={onCancel}
+    >
+      <section
+        className="card w-full max-w-md p-6 shadow-xl"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirmation-title"
+        aria-describedby="confirmation-description"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start gap-4">
+          <span
+            className={`rounded-xl p-3 ${danger ? 'bg-red-50 text-red-700' : 'bg-teal-50 text-teal-700'}`}
+          >
+            <AlertTriangle size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="confirmation-title" className="text-lg font-semibold text-slate-900">
+              {title}
+            </h2>
+            <p id="confirmation-description" className="mt-2 text-sm leading-6 text-slate-600">
+              {description}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-icon"
+            aria-label="Close dialog"
+            title="Close dialog"
+            onClick={onCancel}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        {children}
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className={
+              danger
+                ? 'rounded-xl bg-red-700 px-4 py-2 font-medium text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50'
+                : 'btn'
+            }
+            onClick={onConfirm}
+            disabled={busy}
+          >
+            {busy ? 'Processing…' : confirmLabel}
+          </button>
+        </div>
       </section>
     </div>
   );
