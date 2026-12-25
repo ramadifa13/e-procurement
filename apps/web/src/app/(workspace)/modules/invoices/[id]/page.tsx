@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { DocumentPanel } from '@/components/document-panel';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 type Invoice = {
@@ -113,7 +114,7 @@ export default function InvoicePage() {
             </div>
             <div>
               <dt className="text-sm text-slate-500">Due date</dt>
-              <dd>{new Date(invoice.dueAt).toLocaleDateString('id-ID')}</dd>
+              <dd>{formatDate(invoice.dueAt)}</dd>
             </div>
             <div>
               <dt className="text-sm text-slate-500">Payment reference</dt>
@@ -143,7 +144,7 @@ export default function InvoicePage() {
       <section className="card mt-6 p-6">
         <h2 className="text-lg font-semibold">Payment and verification history</h2>
         <ul className="mt-4 divide-y text-sm">
-          {invoice.history.length === 0 ? <li className="py-3 text-slate-500">No history yet.</li> : invoice.history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3"><span>{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{new Date(item.createdAt).toLocaleString('id-ID')}</time></li>)}
+          {invoice.history.length === 0 ? <li className="py-3 text-slate-500">No history yet.</li> : invoice.history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3"><span>{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}
         </ul>
       </section>
       <DocumentPanel target={{ invoiceId: id }} editable={!!purpose} purpose={purpose} />
