@@ -731,6 +731,8 @@ export class WorkflowController {
     });
     if (!evaluation?.vendorId) throw new ConflictException('Approved evaluation required');
     return prisma.$transaction(async (tx) => {
+      if (!source.categoryId || !(await tx.vendor.findFirst({ where: { id: evaluation.vendorId!, ...eligibleVendorWhere(source.categoryId) }, select: { id: true } })))
+        throw new ConflictException('Winning vendor is no longer eligible for award');
       const updated = await tx.procurementRecord.update({
         where: { id, status: source.status },
         data: { status: 'AWARDED', vendorId: evaluation.vendorId, closedAt: new Date() },
@@ -788,6 +790,8 @@ export class WorkflowController {
       throw new ConflictException('An order already exists');
     return prisma.$transaction(
       async (tx) => {
+        if (!source.categoryId || !(await tx.vendor.findFirst({ where: { id: source.vendorId!, ...eligibleVendorWhere(source.categoryId) }, select: { id: true } })))
+          throw new ConflictException('Awarded vendor is no longer eligible for purchase order conversion');
         const requisition = source.parentId
           ? await tx.procurementRecord.findUnique({ where: { id: source.parentId } })
           : null;

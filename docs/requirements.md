@@ -74,7 +74,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 06 — Vendor Portal [~]
 
 - [x] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records.
-- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement; complete portal source audit and all document/status views remain open.
+- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement. Award and PO conversion now recheck current vendor eligibility inside their transactions; complete portal source audit and all document/status views remain open.
 
 #### 07 — E-Sourcing and RFQ [~]
 
@@ -235,6 +235,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Manual vendor creation now has a role-gated list action and a transactional `CREATE_VENDOR` audit event. Classification/document approval remains the existing workflow. Remote build and interaction review remain pending.
 - Approval-rule administration now exposes range/division/status and edit/activation controls; backend validates that the assigned role can read the target module. Remote build and routing behavior review remain pending.
 - Record creation/edit now rejects cross-module linkage fields instead of storing or silently ignoring them. The generic create page for modules without a valid creation workflow now returns 404; dedicated module forms remain. Remote build and workflow review remain pending.
+- Award and PO conversion now recheck winning supplier approval, category, blacklist, and current documents at decision time, so later eligibility changes cannot silently produce a new order. Remote build/workflow review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
