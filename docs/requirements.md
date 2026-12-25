@@ -41,7 +41,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [x] Audit events for implemented state-changing workflows.
 - [x] Notifications and activity records.
 - [x] Private Supabase Storage with signed upload/download URLs.
-- [~] Complete source-level security review for every role's state-changing workflow. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions.
+- [~] Complete source-level security review for every role's state-changing workflow. Direct admin/create/edit pages now enforce role visibility in source. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions.
 
 ### C. Sixteen required modules
 
@@ -256,6 +256,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Evaluation/PO source batch: recheck sourcing state and duplicate evaluation in the evaluation transaction, and recheck awarded status and existing order in the PO conversion transaction. Remote build and workflow verification remain pending.
 - Record relation scope follow-up: generic record detail no longer joins invoice and receipt rows that could expose finance/receiving data to roles with only order access. Dedicated fulfillment endpoints retain their own guards. Remote build and role verification remain pending.
 - Identity administration source batch: add invite and role/division edit controls to the user table; require a division for Requesters in UI and API. Invitation now checks duplicate profile email before calling Supabase Auth and no longer risks deleting an existing Auth user on a later database error. Remote build and live invitation review remain pending.
+- Direct-route UI authorization batch: administration and resource-create pages now hide forms from unauthorized roles; plan/requisition edit pages check the actual writer role before rendering. API guards remain authoritative. Remote build and role review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

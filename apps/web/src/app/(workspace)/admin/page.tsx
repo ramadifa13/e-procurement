@@ -53,6 +53,9 @@ export default function AdminPage() {
     finally { setSaving(false); }
   }
 
+  if (profile && !['SUPER_ADMIN', 'FINANCE', 'AUDITOR'].includes(profile.role))
+    return <p role="alert" className="card p-6 text-red-700">You do not have permission to view administration.</p>;
+
   return <>
     <div className="mb-8"><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">System</p><h1 className="mt-1 text-3xl font-bold">Administration</h1><p className="mt-2 text-slate-500">Manage identities, organization and approval routing.</p></div>
     {error && <p role="alert" className="card p-6 text-red-600">{error}</p>}

@@ -13,11 +13,14 @@ export default function EditPlanPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<Plan>(`/records/planning/${id}`).then(setPlan).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load plan'));
+    Promise.all([api<Plan>(`/records/planning/${id}`), api<{ role: string }>('/operations/me')])
+      .then(([item, profile]) => { setPlan(item); setAuthorized(['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role)); })
+      .catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load plan'));
   }, [id]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -44,7 +47,7 @@ export default function EditPlanPage() {
 
   if (error && !plan) return <p className="card p-6 text-red-700" role="alert">{error}</p>;
   if (!plan) return <div className="card h-52 animate-pulse bg-slate-100" role="status" aria-label="Loading plan" />;
-  if (!['DRAFT', 'REVISION_REQUIRED'].includes(plan.status)) return <p className="card p-6 text-slate-700">Only drafts and revision requests can be edited. <Link className="text-teal-700 underline" href={`/modules/planning/${id}`}>View plan</Link></p>;
+  if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(plan.status)) return <p className="card p-6 text-slate-700">This plan is not editable. <Link className="text-teal-700 underline" href={`/modules/planning/${id}`}>View plan</Link></p>;
 
   return <>
     <Link href={`/modules/planning/${id}`} className="text-sm text-teal-700">← Back to plan</Link>

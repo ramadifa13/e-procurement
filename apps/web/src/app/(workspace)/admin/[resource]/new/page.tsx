@@ -15,9 +15,14 @@ export default function NewAdminResource() {
   const params = useParams<{ resource: string }>()!; const router = useRouter(); const resource = params.resource;
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [selectedRole, setSelectedRole] = useState('REQUESTER');
+  const [profileRole, setProfileRole] = useState<string | null>(null);
   const [divisions, setDivisions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => { void api<{ role: string }>('/operations/me').then(profile => setProfileRole(profile.role)).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to check access')); }, []);
   useEffect(() => { if (resource === 'users' || resource === 'approval-rules' || resource === 'budgets') void api<{ id: string; name: string }[]>(resource === 'budgets' ? '/operations/divisions' : '/admin/divisions').then(setDivisions).catch(() => setDivisions([])); }, [resource]);
   if (!resources.some(item => item === resource)) return <div className="card p-8">Unknown resource.</div>;
+  if (error && profileRole === null) return <p role="alert" className="card p-6 text-red-700">{error}</p>;
+  if (profileRole === null) return <div className="card h-52 animate-pulse bg-slate-100" role="status" aria-label="Checking access" />;
+  if (profileRole !== 'SUPER_ADMIN' && !(resource === 'budgets' && profileRole === 'FINANCE')) return <p role="alert" className="card p-6 text-red-700">You do not have permission to create this resource.</p>;
   const title = resource === 'users' ? 'Invite user' : resource === 'divisions' ? 'Add division' : resource === 'categories' ? 'Add category' : resource === 'budgets' ? 'Add budget' : 'Add approval rule';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget);

@@ -25,7 +25,7 @@ export default function EditRequisitionPage() {
     Promise.all([api<Requisition>(`/records/requisitions/${id}`), api<{ id: string; role: string }>('/operations/me')])
       .then(([item, profile]) => {
         setRecord(item);
-        setAuthorized(profile.role === 'SUPER_ADMIN' || item.ownerId === profile.id);
+        setAuthorized(profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && item.ownerId === profile.id));
         reset({ title: item.title, description: item.description ?? '', priority: item.priority ?? 'NORMAL', dueAt: item.dueAt?.slice(0, 10) ?? '', lines: item.lines.map(line => ({ description: line.description, unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) })) });
       }).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load requisition'));
   }, [id, reset]);
