@@ -16,3 +16,4 @@ button, a, input, select, textarea { @apply focus-visible:outline-none focus-vis
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } .skeleton { animation: none; } }
 @media print { aside, header, button, a[href^="/modules/"] { display: none !important; } body { background: white; } .card { box-shadow: none; border-color: #cbd5e1; } }
+@media print { body:has(.print-template) * { visibility: hidden !important; } body:has(.print-template) .print-template, body:has(.print-template) .print-template * { visibility: visible !important; } .print-template { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 24px; } }

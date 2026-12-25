@@ -9,6 +9,7 @@ import type { ModuleSlug } from '@/lib/modules';
 import { formatDateTime } from '@/lib/format';
 import { DocumentPanel } from './document-panel';
 import { ConfirmationDialog } from './confirmation-dialog';
+import { TemplatePrint } from './template-print';
 
 type Approval = {
   id: string;
@@ -426,11 +427,7 @@ export function RecordDetail({
             {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Link className="btn w-full" href={`/modules/orders/${id}/edit`}>Edit purchase order</Link>}
             {module === 'orders' && record.status === 'APPROVED' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <button type="button" className="btn w-full" disabled={busy} onClick={() => setDispatchOpen(true)}>Send purchase order to vendor</button>}
             {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <button type="button" className="w-full rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel purchase order</button>}
-            {module === 'orders' && (
-              <button type="button" className="btn-secondary w-full" onClick={() => window.print()}>
-                Print purchase order
-              </button>
-            )}
+            {module === 'orders' && <TemplatePrint kind="PO" label="Print purchase order" values={{ number: record.number, title: record.title, vendor: record.vendor?.name ?? '—', amount: `${Number(record.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: record.dueAt ? formatDateTime(record.dueAt) : '—', description: record.description ?? '—' }} />}
           </div>
           {record.approvals && (
             <ol className="mt-6 space-y-3 text-sm">

@@ -11,9 +11,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { prisma, Role } from '@eproc/database';
+import { Prisma, prisma, Role } from '@eproc/database';
 import { z } from 'zod';
 import { AuthGuard, AuthRequest } from './auth.guard';
+import { can } from './permissions';
 
 const divisionInput = z.object({
   name: z.string().trim().min(2).max(100),
@@ -59,6 +60,14 @@ const ruleInput = z
     (value) => value.maxAmount == null || value.maxAmount >= value.minAmount,
     'Maximum amount must be at least minimum amount'
   );
+const templateKind = z.enum(['PO', 'CONTRACT', 'BAST']);
+const templateInput = z.object({
+  kind: templateKind,
+  name: z.string().trim().min(3).max(120),
+  content: z.string().trim().min(10).max(20000),
+  active: z.boolean().default(false),
+});
+const templateUpdate = templateInput.pick({ name: true, content: true, active: true }).partial();
 
 @ApiTags('administration')
 @ApiBearerAuth()
@@ -222,5 +231,60 @@ export class AdminController {
       });
       return item;
     });
+  }
+
+  @Get('templates/active/:kind')
+  activeTemplate(@Req() request: AuthRequest, @Param('kind') raw: string) {
+    const kind = templateKind.safeParse(raw);
+    if (!kind.success) throw new BadRequestException('Unknown document template kind');
+    const module = { PO: 'orders', CONTRACT: 'contracts', BAST: 'receipts' } as const;
+    if (!can(request.profile.role, module[kind.data], 'read') && !(kind.data === 'BAST' && request.profile.role === 'PROCUREMENT_MANAGER')) throw new ForbiddenException();
+    return prisma.documentTemplate.findFirst({ where: { kind: kind.data, active: true }, select: {
+      id: true, kind: true, name: true, content: true, updatedAt: true,
+    } });
+  }
+
+  @Get('templates')
+  templates(@Req() request: AuthRequest) {
+    this.admin(request);
+    return prisma.documentTemplate.findMany({ orderBy: [{ kind: 'asc' }, { updatedAt: 'desc' }] });
+  }
+
+  @Post('templates')
+  async createTemplate(@Req() request: AuthRequest, @Body() body: unknown) {
+    this.admin(request);
+    const parsed = templateInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      if (parsed.data.active) await tx.documentTemplate.updateMany({ where: {
+        kind: parsed.data.kind, active: true,
+      }, data: { active: false } });
+      const item = await tx.documentTemplate.create({ data: parsed.data });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: 'CREATE_DOCUMENT_TEMPLATE', entity: 'documentTemplate',
+        entityId: item.id, after: { kind: item.kind, name: item.name, active: item.active },
+      } });
+      return item;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  @Patch('templates/:id')
+  async updateTemplate(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.admin(request);
+    const parsed = templateUpdate.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const before = await tx.documentTemplate.findUniqueOrThrow({ where: { id } });
+      if (parsed.data.active) await tx.documentTemplate.updateMany({ where: {
+        kind: before.kind, active: true, id: { not: id },
+      }, data: { active: false } });
+      const item = await tx.documentTemplate.update({ where: { id }, data: parsed.data });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: 'UPDATE_DOCUMENT_TEMPLATE', entity: 'documentTemplate',
+        entityId: id, before: { name: before.name, active: before.active },
+        after: { name: item.name, active: item.active },
+      } });
+      return item;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }

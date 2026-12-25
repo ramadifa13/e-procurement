@@ -4,11 +4,12 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { ConfirmationDialog } from './confirmation-dialog';
+import { TemplatePrint } from './template-print';
 
 type Milestone = { id: string; title: string; dueAt: string; amount: string; status: string; note: string | null };
 type Obligation = { id: string; title: string; dueAt: string; status: string; note: string | null };
 type Addendum = { id: string; number: string; description: string; deltaAmount: string; newDueAt: string | null; status: string; note: string | null };
-type Contract = { id: string; status: string; startsAt: string | null; dueAt: string | null; amount: string | null; vendor: { name: string } | null; milestones: Milestone[]; obligations: Obligation[]; addenda: Addendum[] };
+type Contract = { id: string; number: string; title: string; description: string | null; status: string; startsAt: string | null; dueAt: string | null; amount: string | null; vendor: { name: string } | null; milestones: Milestone[]; obligations: Obligation[]; addenda: Addendum[] };
 type FormKind = 'milestone' | 'obligation' | 'addendum';
 type NoteAction = { title: string; description: string; path: string; method: 'POST' | 'PATCH'; body?: Record<string, string> };
 
@@ -72,6 +73,7 @@ export function ContractPanel({ id }: { id: string }) {
         <div><h2 className="text-lg font-semibold">Contract period and value</h2><p className="mt-2 text-sm text-slate-600">{contract.vendor?.name ?? 'Vendor'} · {date(contract.startsAt)} to {date(contract.dueAt)} · {Number(contract.amount ?? 0).toLocaleString('id-ID')} IDR</p></div>
         <div className="flex gap-2">{legal && contract.status === 'APPROVED' && <button className="btn text-sm" disabled={busy} onClick={() => void act('activate', 'POST')}>Activate</button>}{manager && contract.status === 'ACTIVE' && <button className="rounded-xl border border-red-200 px-4 py-2 text-sm text-red-700" disabled={busy} onClick={() => setTerminateOpen(true)}>Terminate</button>}</div>
       </div>
+      <div className="mt-4 max-w-xs"><TemplatePrint kind="CONTRACT" label="Print contract" values={{ number: contract.number, title: contract.title, vendor: contract.vendor?.name ?? '—', amount: `${Number(contract.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: contract.dueAt ? date(contract.dueAt) : '—', description: contract.description ?? '—' }} /></div>
     </section>
     <section className="card p-6"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Milestones</h2>{editable && <button className="btn-secondary text-sm" onClick={() => setForm('milestone')}>Add milestone</button>}</div>
       <ul className="mt-4 divide-y text-sm">{contract.milestones.length === 0 ? <li className="py-4 text-slate-500">No milestones.</li> : contract.milestones.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><span>{item.title} · {date(item.dueAt)} · {Number(item.amount).toLocaleString('id-ID')} IDR</span><span className="flex items-center gap-3">{item.status}{legal && item.status === 'OPEN' && <button className="text-teal-700" disabled={busy} onClick={() => void act(`milestones/${item.id}/complete`, 'PATCH', {})}>Complete</button>}</span></li>)}</ul>

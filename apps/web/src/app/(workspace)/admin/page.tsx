@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { UserManagement } from '@/components/user-management';
+import { DocumentTemplates } from '@/components/document-templates';
 
 type Profile = { id: string; name: string; email: string; role: string; active: boolean };
 type Audit = { id: string; action: string; entity: string; entityId: string; createdAt: string };
@@ -41,6 +42,7 @@ export default function AdminPage() {
     {profile && <section className="card p-6"><h2 className="text-lg font-semibold">Your account</h2><dl className="mt-4 grid gap-4 sm:grid-cols-3"><div><dt className="text-sm text-slate-500">Name</dt><dd>{profile.name}</dd></div><div><dt className="text-sm text-slate-500">Email</dt><dd>{profile.email}</dd></div><div><dt className="text-sm text-slate-500">Role</dt><dd>{profile.role.replaceAll('_', ' ')}</dd></div></dl></section>}
     {profile?.role === 'SUPER_ADMIN' && <div className="mt-6 grid gap-6 lg:grid-cols-2"><Resource title="Divisions" href="/admin/divisions/new" action="Add division" columns={['Code', 'Name']} rows={divisions.map(item => [item.code, item.name])} /><Resource title="Categories" href="/admin/categories/new" action="Add category" columns={['Name', 'Kind']} rows={categories.map(item => [item.name, item.kind])} /><Resource title="Budgets" href="/admin/budgets/new" action="Add budget" columns={['Division', 'Year', 'Allocation']} rows={budgets.map(item => [item.division.name, String(item.year), Number(item.allocation).toLocaleString('id-ID')])} /><Resource title="Approval rules" href="/admin/approval-rules/new" action="Add rule" columns={['Module', 'Step', 'Role']} rows={rules.map(item => [item.recordType, String(item.step), item.role.replaceAll('_', ' ')])} /></div>}
     {profile?.role === 'SUPER_ADMIN' && <UserManagement users={users} onChanged={refreshUsers} />}
+    {profile?.role === 'SUPER_ADMIN' && <DocumentTemplates />}
     {profile?.role === 'AUDITOR' && <Resource title="Users" columns={['Name', 'Role', 'Status']} rows={users.map(item => [item.name, item.role.replaceAll('_', ' '), item.active ? 'Active' : 'Inactive'])} />}
     {audit.length > 0 && <section className="card mt-6 p-6"><h2 className="text-lg font-semibold">Recent audit activity</h2><ul className="mt-4 divide-y text-sm">{audit.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3"><span>{item.action} · {item.entity}</span><time className="text-slate-500">{new Date(item.createdAt).toLocaleString('id-ID')}</time></li>)}</ul></section>}
   </>;
