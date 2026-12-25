@@ -7,6 +7,48 @@ import { deadlineBand } from './deadlines';
 @ApiExcludeController()
 @Controller('jobs')
 export class JobsController {
+  private async deliverEmail() {
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.EMAIL_FROM;
+    if (!apiKey || !from) return { configured: false, sent: 0, failed: 0 };
+    const stale = new Date(Date.now() - 15 * 60 * 1000);
+    const pending = await prisma.notification.findMany({
+      where: { emailSentAt: null, OR: [{ emailClaimedAt: null }, { emailClaimedAt: { lt: stale } }] },
+      orderBy: { createdAt: 'asc' }, take: 5,
+    });
+    let sent = 0;
+    let failed = 0;
+    await Promise.all(pending.map(async item => {
+      const claimedAt = new Date();
+      const claim = await prisma.notification.updateMany({ where: {
+        id: item.id, emailSentAt: null,
+        OR: [{ emailClaimedAt: null }, { emailClaimedAt: { lt: stale } }],
+      }, data: { emailClaimedAt: claimedAt } });
+      if (!claim.count) return;
+      try {
+        const user = await prisma.userProfile.findUnique({ where: { id: item.userId }, select: { email: true, active: true } });
+        if (!user?.active) {
+          await prisma.notification.update({ where: { id: item.id }, data: { emailSentAt: new Date(), emailError: 'Recipient inactive or missing' } });
+          return;
+        }
+        const response = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': item.id },
+          body: JSON.stringify({ from, to: [user.email], subject: item.title, text: item.message }),
+          signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) throw new Error(`Email provider returned HTTP ${response.status}`);
+        await prisma.notification.update({ where: { id: item.id }, data: { emailSentAt: new Date(), emailError: null } });
+        sent++;
+      } catch (cause) {
+        failed++;
+        const message = cause instanceof Error ? cause.message.slice(0, 500) : 'Email delivery failed';
+        await prisma.notification.update({ where: { id: item.id }, data: { emailClaimedAt: null, emailError: message } });
+      }
+    }));
+    return { configured: true, sent, failed };
+  }
+
   @Get('deadlines')
   async deadlines(@Headers('authorization') authorization?: string) {
     const secret = process.env.CRON_SECRET;
@@ -32,6 +74,7 @@ export class JobsController {
     for (const item of invoices) append('invoice', item.id, `Invoice ${item.number}`, item.dueAt, item.record.vendorId, ['FINANCE']);
     for (const item of documents) append('document', item.id, `Document ${item.name}`, item.expiresAt, item.vendorId, ['PROCUREMENT_OFFICER']);
     if (notices.length) await prisma.notification.createMany({ data: notices, skipDuplicates: true });
-    return { evaluated: contracts.length + invoices.length + documents.length, noticesConsidered: notices.length };
+    const email = await this.deliverEmail();
+    return { evaluated: contracts.length + invoices.length + documents.length, noticesConsidered: notices.length, email };
   }
 }

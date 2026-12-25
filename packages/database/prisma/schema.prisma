@@ -380,8 +380,12 @@ model Notification {
   message String
   dedupeKey String? @unique
   readAt DateTime?
+  emailClaimedAt DateTime?
+  emailSentAt DateTime?
+  emailError String?
   createdAt DateTime @default(now())
   @@index([userId, readAt])
+  @@index([emailSentAt, emailClaimedAt])
 }
 
 model PerformanceWeights {

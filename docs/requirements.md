@@ -125,7 +125,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 16 — System Administration [~]
 
 - [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
-- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery, backup/restore and administration source audit remain open.
+- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery source is implemented through the notification cron and awaits migration, verified sender/API key, and Vercel build. Backup/restore and administration source audit remain open.
 
 ### D. Phase 1 source and deployment acceptance
 
@@ -215,6 +215,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Sourcing detail batch `c336383`: officer recipient selector, private/public message labels, and award result banner with role-scoped vendor disclosure. [Vercel build](https://vercel.com/rama-9abb/e-procurement/HUxJV7cnaHhLfrPLfe6Am6giscGc) succeeded; interactive behavior remains unverified.
 - Administration source batch `5370271`: configurable document templates for PO, contract and BAST with one active template per kind, admin editor, print preview, audit events and migration `20261226040000_document_templates`. Remote Vercel Sandbox `prisma migrate deploy` applied the migration successfully to the user-confirmed isolated Supabase test project. GitHub Vercel status for this commit is `failure` with `upgradeToPro=build-rate-limit`; there is no build result for this revision. Do not count it as deployed verification.
 - Current contract source batch: renewal form and successor registry in contract detail. Build pending after commit/push.
+- Current notification source batch: queued email delivery with claim/retry state and provider idempotency via the existing daily cron. Migration `20261226050000_notification_email` and Vercel build pending; sender/API key are not yet configured, so live email sending is unverified.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
