@@ -74,7 +74,7 @@ This policy overrides any conflicting execution or verification instruction in t
 #### 05 — Vendor Management [~]
 
 - [x] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions.
-- [ ] Complete vendor history/reporting and responsive workflow coverage.
+- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`); responsive runtime review remains open.
 
 #### 06 — Vendor Portal [~]
 
@@ -110,7 +110,7 @@ This policy overrides any conflicting execution or verification instruction in t
 #### 12 — Goods and Service Receipt [~]
 
 - [x] PO verification, partial/full receipt, line quantities, quality/discrepancy notes, evidence, and invoice matching.
-- [ ] Returns, BAST, delivery tracking, and dedicated E2E tests.
+- [~] Receipt returns and BAST persistence/API/UI are implemented (`bed3ad5`, `c695a87`, `be6467e`, `4677819`); delivery tracking and dedicated E2E tests remain open.
 
 #### 13 — Invoice Management [~]
 
