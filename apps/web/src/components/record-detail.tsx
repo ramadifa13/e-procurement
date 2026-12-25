@@ -260,7 +260,7 @@ export function RecordDetail({
               </ul>
             </div>
           )}
-          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span>{entry.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>)}</ol>}</section>}
+          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => { const before = entry.before as { version?: number } | null; const after = entry.after as { version?: number } | null; return <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span><span className="font-medium">{entry.action.replaceAll('_', ' ')}</span>{before?.version !== undefined && after?.version !== undefined && <span className="ml-2 text-xs text-slate-500">v{before.version} → v{after.version}</span>}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>; })}</ol>}</section>}
           {sourcing && bids.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Bids</h3>
