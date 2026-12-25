@@ -3,6 +3,7 @@
 @tailwind utilities;
 body { @apply bg-slate-50 text-ink antialiased; }
 button, input, select, textarea { font: inherit; }
-.field { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100; }
-.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-50; }
+button, a, input, select, textarea { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2; }
+.field { @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2 font-medium text-white transition hover:bg-teal-800 active:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50; }
 .card { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
