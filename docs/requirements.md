@@ -39,7 +39,7 @@ Status legend:
 
 - [x] Procurement value, budget allocation/spent, approvals, requisitions, orders, tenders, contracts, vendors, recent records.
 - [x] Twelve-month procurement value chart.
-- [ ] Yearly chart, complete status monitoring, and final responsive review.
+- [ ] Yearly chart and final responsive review. Status monitoring is now backed by an API aggregation and rendered as a dashboard summary.
 
 #### 02 — Procurement Planning [~]
 
