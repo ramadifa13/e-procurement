@@ -293,6 +293,13 @@ export class WorkflowController {
         });
         const remaining = await tx.approval.count({ where: { recordId: id, status: 'IN_REVIEW' } });
         const status = decision === 'APPROVED' ? (remaining ? 'IN_REVIEW' : 'APPROVED') : decision;
+        if (status === 'APPROVED' && module === 'contracts') {
+          const [totalDocuments, unverifiedDocuments] = await Promise.all([
+            tx.document.count({ where: { recordId: id } }),
+            tx.document.count({ where: { recordId: id, verifiedAt: null } }),
+          ]);
+          if (!totalDocuments || unverifiedDocuments) throw new ConflictException('All contract documents must be verified before final approval');
+        }
         if (status === 'APPROVED' && module === 'requisitions') {
           if (!record.budgetId || !record.parentId || !record.amount)
             throw new ConflictException('Requisition is missing plan or budget');

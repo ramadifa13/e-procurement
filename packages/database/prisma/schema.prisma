@@ -359,6 +359,10 @@ model Document {
   invoiceId String? @db.Uuid
   invoice Invoice? @relation(fields: [invoiceId], references: [id])
   expiresAt DateTime?
+  verifiedAt DateTime?
+  rejectedAt DateTime?
+  verifiedById String? @db.Uuid
+  verificationNote String?
   createdAt DateTime @default(now())
 }
 

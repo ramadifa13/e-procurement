@@ -100,7 +100,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 11 — Contract Management [~]
 
 - [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
-- [~] Renewal API exists and the contract detail now exposes a renewal form and links to successor contracts; Vercel build and complete renewal/file verification source audit plus responsive review remain open.
+- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration, Vercel build, and responsive review remain open.
 
 #### 12 — Goods and Service Receipt [~]
 
@@ -223,6 +223,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Approval delegation now records the previous/new assignee and alerts the delegate in the same database transaction. A delegated step can be acted on only by its assignee or Super Administrator; frontend action visibility matches. Remote build and complete routing review remain pending.
 - Approval submission and each approved step now notify the current/next role (or assigned delegate), with deterministic step ordering shared by API and UI. Remote build and actual delivery remain unverified.
 - BAST detail/print now uses its linked PO's real vendor, value, title, and due date; read and issue capabilities are separated. Remote build and interactive review remain pending.
+- Contract files now have verified/rejected status and a Legal review action with reason and audit. Final contract approval requires at least one document and no unverified documents. Vendor document responses hide internal review notes. Migration `20261226060000_document_verification` and remote build pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

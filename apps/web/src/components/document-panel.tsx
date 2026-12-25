@@ -4,16 +4,19 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api, supabase } from '@/lib/api';
 import { formatDate } from '@/lib/format';
+import { ConfirmationDialog } from './confirmation-dialog';
 
-type Document = { id: string; name: string; size: number; purpose: string | null; createdAt: string; expiresAt: string | null };
+type Document = { id: string; name: string; size: number; purpose: string | null; createdAt: string; expiresAt: string | null; verifiedAt: string | null; rejectedAt: string | null; verificationNote: string | null };
 type Target = { recordId: string; vendorId?: never; invoiceId?: never } | { vendorId: string; recordId?: never; invoiceId?: never } | { invoiceId: string; recordId?: never; vendorId?: never };
 
-export function DocumentPanel({ target, editable, purpose, onUploaded }: { target: Target; editable: boolean; purpose?: 'INVOICE' | 'PAYMENT_PROOF'; onUploaded?: () => void | Promise<void> }) {
+export function DocumentPanel({ target, editable, purpose, onUploaded, contractDocument = false, contractReview = false }: { target: Target; editable: boolean; purpose?: 'INVOICE' | 'PAYMENT_PROOF'; onUploaded?: () => void | Promise<void>; contractDocument?: boolean; contractReview?: boolean }) {
   const [items, setItems] = useState<Document[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [expiresOn, setExpiresOn] = useState('');
   const [vendorPurpose, setVendorPurpose] = useState<'LEGAL' | 'TAX' | 'LICENSE'>('LEGAL');
+  const [review, setReview] = useState<{ id: string; decision: 'VERIFIED' | 'REJECTED' } | null>(null);
+  const [reviewNote, setReviewNote] = useState('');
   const path = target.recordId ? `/documents/record/${target.recordId}` : target.vendorId ? `/documents/vendor/${target.vendorId}` : `/documents/invoice/${target.invoiceId}`;
   const reload = () => api<Document[]>(path).then(data => { setItems(data); setError(''); }).catch(error => setError(error.message));
   useEffect(() => { void reload(); }, [path]);
@@ -41,7 +44,19 @@ export function DocumentPanel({ target, editable, purpose, onUploaded }: { targe
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Download failed'); }
   }
 
+  async function submitReview() {
+    if (!review || reviewNote.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await api(`/documents/${review.id}/verify-contract`, { method: 'POST', body: JSON.stringify({ decision: review.decision, note: reviewNote.trim() }) });
+      toast.success(`Document ${review.decision.toLowerCase()}`);
+      setReview(null); setReviewNote(''); await reload();
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Unable to review document'); }
+    finally { setBusy(false); }
+  }
+
   return <section className="card mt-6 p-6">
+    <ConfirmationDialog open={Boolean(review)} title={review?.decision === 'VERIFIED' ? 'Verify contract document?' : 'Reject contract document?'} description="Record the review reason for the audit trail." confirmLabel={review?.decision === 'VERIFIED' ? 'Verify' : 'Reject'} danger={review?.decision === 'REJECTED'} busy={busy} confirmDisabled={reviewNote.trim().length < 3} onCancel={() => { setReview(null); setReviewNote(''); }} onConfirm={() => void submitReview()}><label className="mt-4 block text-sm font-medium">Review note<textarea className="field mt-1" value={reviewNote} onChange={event => setReviewNote(event.target.value)} minLength={3} maxLength={2000} required /></label></ConfirmationDialog>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <h2 className="text-lg font-semibold">Documents</h2>
       {editable && <div className="flex flex-wrap items-end gap-3">
@@ -51,8 +66,8 @@ export function DocumentPanel({ target, editable, purpose, onUploaded }: { targe
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
     <ul className="mt-4 divide-y">{items.length === 0 ? <li className="py-5 text-sm text-slate-500">No documents uploaded.</li> : items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-      <div><p className="font-medium">{item.name}</p><p className="text-slate-500">{item.purpose ? `${item.purpose} · ` : ''}{Math.round(item.size / 1024)} KB · {formatDate(item.createdAt)}{item.expiresAt ? ` · Expires ${formatDate(item.expiresAt)}` : ''}{item.expiresAt && new Date(item.expiresAt) <= new Date() ? ' · Expired' : ''}</p></div>
-      <button className="text-teal-700 hover:underline" onClick={() => download(item.id)}>Download</button>
+      <div><p className="font-medium">{item.name}</p><p className="text-slate-500">{item.purpose ? `${item.purpose} · ` : ''}{Math.round(item.size / 1024)} KB · {formatDate(item.createdAt)}{item.expiresAt ? ` · Expires ${formatDate(item.expiresAt)}` : ''}{item.expiresAt && new Date(item.expiresAt) <= new Date() ? ' · Expired' : ''}</p>{contractDocument && <p className="mt-1 text-xs text-slate-600">{item.verifiedAt ? 'Verified' : item.rejectedAt ? 'Rejected' : 'Pending review'}{item.verificationNote ? ` · ${item.verificationNote}` : ''}</p>}</div>
+      <div className="flex flex-wrap gap-3"><button type="button" className="text-teal-700 hover:underline" onClick={() => void download(item.id)}>Download</button>{contractReview && <><button type="button" className="text-teal-700 hover:underline" onClick={() => setReview({ id: item.id, decision: 'VERIFIED' })}>Verify</button><button type="button" className="text-red-700 hover:underline" onClick={() => setReview({ id: item.id, decision: 'REJECTED' })}>Reject</button></>}</div>
     </li>)}</ul>
   </section>;
 }

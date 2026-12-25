@@ -12,6 +12,7 @@ const oneTarget = (value: { recordId?: string; vendorId?: string; invoiceId?: st
 const validPurpose = (value: { vendorId?: string; invoiceId?: string; purpose?: string }) => value.vendorId ? ['LEGAL', 'TAX', 'LICENSE'].includes(value.purpose ?? '') : value.invoiceId ? ['INVOICE', 'PAYMENT_PROOF'].includes(value.purpose ?? '') : !value.purpose;
 const fileInput = fileFields.refine(oneTarget, 'Provide exactly one document target').refine(validPurpose, 'Document purpose must match its target');
 const completeInput = fileFields.extend({ path: z.string().min(1) }).refine(oneTarget, 'Provide exactly one document target').refine(validPurpose, 'Document purpose must match its target');
+const documentView = { id: true, name: true, mimeType: true, size: true, purpose: true, expiresAt: true, createdAt: true, verifiedAt: true, rejectedAt: true, verificationNote: true } as const;
 
 @ApiTags('documents')
 @ApiBearerAuth()
@@ -85,13 +86,13 @@ export class DocumentsController {
   }
 
   @Get('record/:recordId')
-  async recordDocuments(@Req() request: AuthRequest, @Param('recordId') recordId: string) { await this.authorize(request, { recordId }, false); return prisma.document.findMany({ where: { recordId }, orderBy: { createdAt: 'desc' } }); }
+  async recordDocuments(@Req() request: AuthRequest, @Param('recordId') recordId: string) { await this.authorize(request, { recordId }, false); const items = await prisma.document.findMany({ where: { recordId }, select: documentView, orderBy: { createdAt: 'desc' } }); return request.profile.role === 'VENDOR' ? items.map(item => ({ ...item, verificationNote: null })) : items; }
 
   @Get('vendor/:vendorId')
-  async vendorDocuments(@Req() request: AuthRequest, @Param('vendorId') vendorId: string) { await this.authorize(request, { vendorId }, false); return prisma.document.findMany({ where: { vendorId }, orderBy: { createdAt: 'desc' } }); }
+  async vendorDocuments(@Req() request: AuthRequest, @Param('vendorId') vendorId: string) { await this.authorize(request, { vendorId }, false); return prisma.document.findMany({ where: { vendorId }, select: documentView, orderBy: { createdAt: 'desc' } }); }
 
   @Get('invoice/:invoiceId')
-  async invoiceDocuments(@Req() request: AuthRequest, @Param('invoiceId') invoiceId: string) { await this.authorize(request, { invoiceId }, false); return prisma.document.findMany({ where: { invoiceId }, orderBy: { createdAt: 'desc' } }); }
+  async invoiceDocuments(@Req() request: AuthRequest, @Param('invoiceId') invoiceId: string) { await this.authorize(request, { invoiceId }, false); return prisma.document.findMany({ where: { invoiceId }, select: documentView, orderBy: { createdAt: 'desc' } }); }
 
   @Get(':id/download')
   async download(@Req() request: AuthRequest, @Param('id') id: string) {
@@ -102,5 +103,29 @@ export class DocumentsController {
     if (error || !data) throw new BadRequestException(error?.message ?? 'Unable to download file');
     await prisma.auditLog.create({ data: { actorId: request.profile.id, action: 'DOWNLOAD_DOCUMENT', entity: 'document', entityId: id, after: { name: document.name, purpose: document.purpose ?? null } } });
     return { url: data.signedUrl };
+  }
+
+  @Post(':id/verify-contract')
+  async verifyContract(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['LEGAL', 'SUPER_ADMIN'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().min(3).max(2000) }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const document = await tx.document.findUnique({ where: { id }, include: { record: true } });
+      if (!document?.record || document.record.type !== 'contracts') throw new NotFoundException('Contract document not found');
+      if (!['DRAFT', 'IN_REVIEW', 'REVISION_REQUIRED'].includes(document.record.status)) throw new BadRequestException('Contract document review is closed');
+      const updated = await tx.document.update({ where: { id }, data: {
+        verifiedAt: parsed.data.decision === 'VERIFIED' ? new Date() : null,
+        rejectedAt: parsed.data.decision === 'REJECTED' ? new Date() : null,
+        verifiedById: request.profile.id,
+        verificationNote: parsed.data.note,
+      } });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: `CONTRACT_DOCUMENT_${parsed.data.decision}`,
+        entity: 'contracts', entityId: document.record.id,
+        after: { documentId: id, name: document.name, note: parsed.data.note },
+      } });
+      return updated;
+    });
   }
 }

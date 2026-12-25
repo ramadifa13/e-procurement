@@ -447,6 +447,8 @@ export function RecordDetail({
       <ConfirmationDialog open={dispatchOpen} title="Send purchase order?" description="The approved order will become active and the vendor will be notified in the portal." confirmLabel="Send order" busy={busy} onCancel={() => setDispatchOpen(false)} onConfirm={() => void dispatchOrder()} />
       <DocumentPanel
         target={{ recordId: id }}
+        contractDocument={module === 'contracts'}
+        contractReview={module === 'contracts' && ['LEGAL', 'SUPER_ADMIN'].includes(profile.role) && ['DRAFT', 'IN_REVIEW', 'REVISION_REQUIRED'].includes(record.status)}
         editable={
           record.ownerId === profile.id && (['DRAFT', 'REVISION_REQUIRED'].includes(record.status) || (module === 'tenders' && record.status === 'APPROVED') || (module === 'evaluations' && record.status === 'IN_REVIEW'))
         }
