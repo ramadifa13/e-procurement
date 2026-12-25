@@ -1,1 +1,6 @@
-{"version":2,"builds":[{"src":"api/index.ts","use":"@vercel/node"}],"routes":[{"src":"/(.*)","dest":"api/index.ts"}],"crons":[{"path":"/api/jobs/deadlines","schedule":"0 0 * * *"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm --filter @eproc/database build && pnpm --filter @eproc/api build",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }],
+  "crons": [{ "path": "/api/jobs/deadlines", "schedule": "0 0 * * *" }]
+}
