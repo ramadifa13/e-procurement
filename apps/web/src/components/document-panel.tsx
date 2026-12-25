@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api, supabase } from '@/lib/api';
+import { formatDate } from '@/lib/format';
 
 type Document = { id: string; name: string; size: number; purpose: string | null; createdAt: string; expiresAt: string | null };
 type Target = { recordId: string; vendorId?: never; invoiceId?: never } | { vendorId: string; recordId?: never; invoiceId?: never } | { invoiceId: string; recordId?: never; vendorId?: never };
@@ -50,7 +51,7 @@ export function DocumentPanel({ target, editable, purpose, onUploaded }: { targe
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
     <ul className="mt-4 divide-y">{items.length === 0 ? <li className="py-5 text-sm text-slate-500">No documents uploaded.</li> : items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-      <div><p className="font-medium">{item.name}</p><p className="text-slate-500">{item.purpose ? `${item.purpose} · ` : ''}{Math.round(item.size / 1024)} KB · {new Date(item.createdAt).toLocaleDateString('id-ID')}{item.expiresAt ? ` · Expires ${new Date(item.expiresAt).toLocaleDateString('id-ID')}` : ''}{item.expiresAt && new Date(item.expiresAt) <= new Date() ? ' · Expired' : ''}</p></div>
+      <div><p className="font-medium">{item.name}</p><p className="text-slate-500">{item.purpose ? `${item.purpose} · ` : ''}{Math.round(item.size / 1024)} KB · {formatDate(item.createdAt)}{item.expiresAt ? ` · Expires ${formatDate(item.expiresAt)}` : ''}{item.expiresAt && new Date(item.expiresAt) <= new Date() ? ' · Expired' : ''}</p></div>
       <button className="text-teal-700 hover:underline" onClick={() => download(item.id)}>Download</button>
     </li>)}</ul>
   </section>;

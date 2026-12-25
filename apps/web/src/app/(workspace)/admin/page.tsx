@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import { UserManagement } from '@/components/user-management';
 import { DocumentTemplates } from '@/components/document-templates';
 
@@ -44,7 +45,7 @@ export default function AdminPage() {
     {profile?.role === 'SUPER_ADMIN' && <UserManagement users={users} onChanged={refreshUsers} />}
     {profile?.role === 'SUPER_ADMIN' && <DocumentTemplates />}
     {profile?.role === 'AUDITOR' && <Resource title="Users" columns={['Name', 'Role', 'Status']} rows={users.map(item => [item.name, item.role.replaceAll('_', ' '), item.active ? 'Active' : 'Inactive'])} />}
-    {audit.length > 0 && <section className="card mt-6 p-6"><h2 className="text-lg font-semibold">Recent audit activity</h2><ul className="mt-4 divide-y text-sm">{audit.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3"><span>{item.action} · {item.entity}</span><time className="text-slate-500">{new Date(item.createdAt).toLocaleString('id-ID')}</time></li>)}</ul></section>}
+    {audit.length > 0 && <section className="card mt-6 p-6"><h2 className="text-lg font-semibold">Recent audit activity</h2><ul className="mt-4 divide-y text-sm">{audit.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3"><span>{item.action} · {item.entity}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ul></section>}
   </>;
 }
 

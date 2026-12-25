@@ -162,7 +162,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
 - [ ] Tooltip coverage for icon-only actions.
 - [ ] Clear hover, focus, disabled, active, and validation states for every interactive control.
-- [ ] Date/time display standardized to dd MMMM yyyy, HH:mm:ss.
+- [~] Shared date formatter uses dd MMMM yyyy, HH:mm:ss; record, document, invoice, receipt, vendor, and admin views now use it. Remaining date displays and deployed visual review are open.
 - [ ] Accessibility review for labels, keyboard navigation, focus order, contrast, and ARIA names.
 
 ### D. Responsive and visual verification
@@ -219,6 +219,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Backup and restore runbook covers PostgreSQL, private Storage objects, checksums, isolated rehearsal, and production recovery safeguards. Procedure is not yet exercised; it does not establish a successful recovery result.
 - Private Storage archive utility now supports backup and isolated-target restore with per-file checksums and target confirmation. It has not been run; recovery remains unverified.
 - Shared module list sort is now applied by Prisma before pagination, with a stable ID tie-break and validation for sort/status/search parameters. Remote build and interactive verification are pending.
+- Confirmation dialogs now retain keyboard focus inside the dialog and restore focus to the trigger on close. Several detail/list views now share the requested date formatter. Keyboard and visual review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

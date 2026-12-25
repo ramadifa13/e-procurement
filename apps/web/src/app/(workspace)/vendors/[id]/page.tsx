@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import { DocumentPanel } from '@/components/document-panel';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 
@@ -254,7 +255,7 @@ export default function VendorDetailPage() {
       </section>
       <section className="card mt-6 p-6">
         <h2 className="text-lg font-semibold">Vendor history</h2>
-        {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{new Date(item.createdAt).toLocaleString('id-ID')}</time></li>)}</ol>}
+        {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ol>}
       </section>
     </>
   );

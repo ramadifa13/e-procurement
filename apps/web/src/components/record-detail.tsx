@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type { ModuleSlug } from '@/lib/modules';
-import { formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { DocumentPanel } from './document-panel';
 import { ConfirmationDialog } from './confirmation-dialog';
 import { TemplatePrint } from './template-print';
@@ -249,7 +249,7 @@ export function RecordDetail({
           <p className="text-sm font-semibold text-teal-700">{record.number}</p>
           <h1 className="mt-1 text-3xl font-bold">{record.title}</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Created {new Date(record.createdAt).toLocaleDateString('id-ID')}
+            Created {formatDate(record.createdAt)}
           </p>
         </div>
         <span className="rounded-full bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700">
