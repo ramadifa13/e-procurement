@@ -1,4 +1,9 @@
 import { PrismaClient, Role } from '@prisma/client';
+import { createRequire } from 'node:module';
+
+const requireFromApi = createRequire(new URL('../../../apps/api/package.json', import.meta.url));
+const { createClient } = requireFromApi('@supabase/supabase-js');
+const { PDFDocument } = requireFromApi('pdf-lib');
 
 if (process.env.SEED_TEST_DATA !== 'YES' || process.env.NODE_ENV === 'production') {
   throw new Error('Test seed requires SEED_TEST_DATA=YES and a nonproduction environment');
@@ -88,6 +93,20 @@ async function main() {
       create: { vendorId: vendor.id, categoryId: category.id },
     });
   }
+
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([400, 240]);
+  page.drawText('TEST DOCUMENT - NOT A LEGAL CERTIFICATE', { x: 36, y: 180, size: 12 });
+  const bytes = await pdf.save();
+  const path = `seed-test/${vendor.id}/legal.pdf`;
+  const storage = createClient(url, key, { auth: { persistSession: false } });
+  const uploaded = await storage.storage.from('procurement-documents').upload(path, new Blob([bytes], { type: 'application/pdf' }), { upsert: true, contentType: 'application/pdf' });
+  if (uploaded.error) throw uploaded.error;
+  await prisma.document.upsert({
+    where: { storagePath: path },
+    update: { vendorId: vendor.id, name: 'TEST legal document.pdf', mimeType: 'application/pdf', size: bytes.length, purpose: 'LEGAL', expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
+    create: { vendorId: vendor.id, name: 'TEST legal document.pdf', mimeType: 'application/pdf', size: bytes.length, purpose: 'LEGAL', storagePath: path, expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
+  });
 
   const rules = [
     ['planning', Role.PROCUREMENT_MANAGER],

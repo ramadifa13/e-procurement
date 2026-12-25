@@ -6,6 +6,7 @@ import { AuthGuard, AuthRequest } from './auth.guard';
 import { can, ModuleName, modules } from './permissions';
 import { RecordsService } from './records.service';
 import { calculateBidRanking, calculateOrderTotal } from './workflow.math';
+import { eligibleVendorWhere } from './vendor-eligibility';
 
 @ApiTags('workflow')
 @ApiBearerAuth()
@@ -114,8 +115,8 @@ export class WorkflowController {
     if (request.profile.role !== 'VENDOR' || !request.profile.vendorId) throw new ForbiddenException();
     const tender = await this.records.get(request.profile, 'tenders', id);
     if (!['PUBLISHED', 'OPEN'].includes(tender.status) || !tender.dueAt || tender.dueAt <= new Date()) throw new ConflictException('Tender registration is closed');
-    const vendor = await prisma.vendor.findUnique({ where: { id: request.profile.vendorId }, include: { categories: true } });
-    if (!vendor || vendor.status !== 'APPROVED' || vendor.blacklisted || !vendor.categories.some(item => item.categoryId === tender.categoryId)) throw new ForbiddenException('Approved vendor in tender category required');
+    const vendor = tender.categoryId ? await prisma.vendor.findFirst({ where: { id: request.profile.vendorId, ...eligibleVendorWhere(tender.categoryId) } }) : null;
+    if (!vendor) throw new ForbiddenException('Approved vendor with current documents in tender category required');
     return prisma.$transaction(async tx => {
       const invitation = await tx.opportunityInvitation.upsert({ where: { recordId_vendorId: { recordId: id, vendorId: vendor.id } }, create: { recordId: id, vendorId: vendor.id, status: 'REGISTERED', registeredAt: new Date() }, update: { status: 'REGISTERED', registeredAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'REGISTER_TENDER', entity: 'tenders', entityId: id, after: { vendorId: vendor.id } } });
@@ -130,8 +131,8 @@ export class WorkflowController {
     const result = z.object({ amount: z.coerce.number().positive(), data: z.record(z.unknown()).default({}) }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);
-    const vendor = await prisma.vendor.findUnique({ where: { id: request.profile.vendorId } });
-    if (vendor?.status !== 'APPROVED' || vendor.blacklisted) throw new ForbiddenException('Vendor is not approved');
+    const vendor = record.categoryId ? await prisma.vendor.findFirst({ where: { id: request.profile.vendorId, ...eligibleVendorWhere(record.categoryId) } }) : null;
+    if (!vendor) throw new ForbiddenException('Vendor approval, category, and current documents required');
     if (!['PUBLISHED', 'OPEN'].includes(record.status) || !record.dueAt || record.dueAt <= new Date()) throw new ConflictException('Bidding is closed');
     if (!record.invitations.some(item => item.vendorId === vendor.id && (module === 'rfqs' || item.status === 'REGISTERED'))) throw new ForbiddenException(module === 'tenders' ? 'Register for the tender before bidding' : 'RFQ invitation required');
     try {

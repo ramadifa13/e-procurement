@@ -3,6 +3,7 @@ import { Prisma, prisma, RecordStatus, UserProfile } from '@eproc/database';
 import { recordInput } from './records.dto';
 import { ModuleName } from './permissions';
 import { calculateOrderTotal } from './workflow.math';
+import { eligibleVendorWhere } from './vendor-eligibility';
 
 const prefixes: Record<ModuleName, string> = { planning: 'PLAN', requisitions: 'PR', rfqs: 'RFQ', tenders: 'TND', evaluations: 'EVAL', orders: 'PO', contracts: 'CTR', receipts: 'RCV', invoices: 'INV', performance: 'PERF' };
 
@@ -78,8 +79,9 @@ export class RecordsService {
         mode = module === 'rfqs' ? 'RESTRICTED' : input.data.mode === 'OPEN' ? 'OPEN' : input.data.mode === 'RESTRICTED' ? 'RESTRICTED' : undefined;
         if (!mode || (mode === 'RESTRICTED' && !vendorIds.length)) throw new BadRequestException('Restricted sourcing requires invited vendors');
         if (vendorIds.length) {
-          const eligible = await tx.vendor.count({ where: { id: { in: vendorIds }, status: 'APPROVED', blacklisted: false, categories: { some: { categoryId } } } });
-          if (eligible !== vendorIds.length) throw new BadRequestException('Invited vendors must be approved and match the category');
+          if (!categoryId) throw new BadRequestException('Sourcing category is required');
+          const eligible = await tx.vendor.count({ where: { id: { in: vendorIds }, ...eligibleVendorWhere(categoryId) } });
+          if (eligible !== vendorIds.length) throw new BadRequestException('Invited vendors must be approved, match the category, and have current documents');
         }
       }
       const number = `${prefixes[module]}-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
@@ -110,8 +112,9 @@ export class RecordsService {
     return prisma.$transaction(async tx => {
       if (vendorIds && (module === 'rfqs' || module === 'tenders')) {
         const unique = [...new Set(vendorIds)];
-        const eligible = await tx.vendor.count({ where: { id: { in: unique }, status: 'APPROVED', blacklisted: false, categories: { some: { categoryId: current.categoryId ?? undefined } } } });
-        if (eligible !== unique.length) throw new BadRequestException('Invited vendors must be approved and match the category');
+        if (!current.categoryId) throw new BadRequestException('Sourcing category is required');
+        const eligible = await tx.vendor.count({ where: { id: { in: unique }, ...eligibleVendorWhere(current.categoryId) } });
+        if (eligible !== unique.length) throw new BadRequestException('Invited vendors must be approved, match the category, and have current documents');
         await tx.opportunityInvitation.deleteMany({ where: { recordId: id } });
         if (unique.length) await tx.opportunityInvitation.createMany({ data: unique.map(vendorId => ({ recordId: id, vendorId })) });
       }

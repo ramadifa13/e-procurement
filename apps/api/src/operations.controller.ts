@@ -4,6 +4,12 @@ import { prisma } from '@eproc/database';
 import { z } from 'zod';
 import { AuthGuard, AuthRequest } from './auth.guard';
 import { can, modules } from './permissions';
+import { currentVendorDocumentWhere } from './vendor-eligibility';
+
+const withEligibility = <T extends { status: string; blacklisted: boolean; categories: unknown[]; documents: unknown[] }>(vendor: T) => ({
+  ...vendor,
+  eligible: vendor.status === 'APPROVED' && !vendor.blacklisted && vendor.categories.length > 0 && vendor.documents.length > 0,
+});
 
 @ApiTags('operations')
 @ApiBearerAuth()
@@ -21,15 +27,17 @@ export class OperationsController {
   }
 
   @Get('vendors')
-  vendors(@Req() request: AuthRequest, @Query('search') search?: string) {
+  async vendors(@Req() request: AuthRequest, @Query('search') search?: string) {
     this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR']);
-    return prisma.vendor.findMany({ where: search ? { name: { contains: search, mode: 'insensitive' } } : {}, take: 100, orderBy: { name: 'asc' }, include: { categories: { include: { category: true } } } });
+    const vendors = await prisma.vendor.findMany({ where: search ? { name: { contains: search, mode: 'insensitive' } } : {}, take: 100, orderBy: { name: 'asc' }, include: { categories: { include: { category: true } }, documents: { where: currentVendorDocumentWhere(), select: { id: true } } } });
+    return vendors.map(withEligibility);
   }
 
   @Get('vendors/me')
-  vendorMe(@Req() request: AuthRequest) {
+  async vendorMe(@Req() request: AuthRequest) {
     if (request.profile.role !== 'VENDOR' || !request.profile.vendorId) throw new ForbiddenException();
-    return prisma.vendor.findUniqueOrThrow({ where: { id: request.profile.vendorId }, include: { categories: { include: { category: true } } } });
+    const vendor = await prisma.vendor.findUniqueOrThrow({ where: { id: request.profile.vendorId }, include: { categories: { include: { category: true } }, documents: { where: currentVendorDocumentWhere(), select: { id: true } } } });
+    return withEligibility(vendor);
   }
 
   @Patch('vendors/me')
@@ -53,12 +61,14 @@ export class OperationsController {
   }
 
   @Get('vendors/:id')
-  vendor(@Req() request: AuthRequest, @Param('id') id: string) {
+  async vendor(@Req() request: AuthRequest, @Param('id') id: string) {
     this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR']);
-    return prisma.vendor.findUniqueOrThrow({ where: { id }, include: {
+    const vendor = await prisma.vendor.findUniqueOrThrow({ where: { id }, include: {
       categories: { include: { category: true } },
+      documents: { where: currentVendorDocumentWhere(), select: { id: true } },
       records: { select: { id: true, number: true, type: true, status: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 20 },
     } });
+    return withEligibility(vendor);
   }
 
   @Patch('vendors/:id')
@@ -80,7 +90,7 @@ export class OperationsController {
         if (fields.blacklisted ?? before.blacklisted) throw new BadRequestException('Blacklisted vendor cannot be approved');
         const categoryCount = uniqueCategories ? uniqueCategories.length : await tx.vendorCategory.count({ where: { vendorId: id } });
         if (!categoryCount) throw new BadRequestException('Assign at least one vendor category before approval');
-        const documentCount = await tx.document.count({ where: { vendorId: id, purpose: { in: ['LEGAL', 'TAX', 'LICENSE'] }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } });
+        const documentCount = await tx.document.count({ where: { vendorId: id, ...currentVendorDocumentWhere() } });
         if (!documentCount) throw new BadRequestException('A current legal document is required before approval');
       }
       if (uniqueCategories) {

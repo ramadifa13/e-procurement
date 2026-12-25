@@ -7,7 +7,7 @@ import { api, supabase } from '@/lib/api';
 type Document = { id: string; name: string; size: number; purpose: string | null; createdAt: string; expiresAt: string | null };
 type Target = { recordId: string; vendorId?: never; invoiceId?: never } | { vendorId: string; recordId?: never; invoiceId?: never } | { invoiceId: string; recordId?: never; vendorId?: never };
 
-export function DocumentPanel({ target, editable, purpose }: { target: Target; editable: boolean; purpose?: 'INVOICE' | 'PAYMENT_PROOF' }) {
+export function DocumentPanel({ target, editable, purpose, onUploaded }: { target: Target; editable: boolean; purpose?: 'INVOICE' | 'PAYMENT_PROOF'; onUploaded?: () => void | Promise<void> }) {
   const [items, setItems] = useState<Document[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,6 +28,7 @@ export function DocumentPanel({ target, editable, purpose }: { target: Target; e
       toast.success('Document uploaded');
       setExpiresOn('');
       await reload();
+      await onUploaded?.();
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Upload failed'); }
     finally { setBusy(false); }
   }

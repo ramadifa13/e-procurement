@@ -10,7 +10,7 @@ import { DocumentPanel } from '@/components/document-panel';
 type Category = { id: string; name: string };
 type Vendor = {
   id: string; name: string; email: string; taxId: string | null; address: string | null; phone: string | null;
-  status: string; blacklisted: boolean; categories: { categoryId: string; category: Category }[];
+  status: string; blacklisted: boolean; eligible: boolean; categories: { categoryId: string; category: Category }[];
   records: { id: string; number: string; type: string; status: string; amount: string | null }[];
 };
 
@@ -65,7 +65,7 @@ export default function VendorDetailPage() {
     <Link className="text-sm text-teal-700" href="/vendors">← Vendors</Link>
     <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
       <div><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Vendor review</p><h1 className="mt-1 text-3xl font-bold">{vendor.name}</h1><p className="mt-2 text-slate-500">{vendor.email}</p></div>
-      <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">{vendor.blacklisted ? 'Blacklisted' : vendor.status.replaceAll('_', ' ')}</span>
+      <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">{vendor.blacklisted ? 'Blacklisted' : vendor.status === 'APPROVED' && !vendor.eligible ? 'Not eligible: renew documents' : vendor.status.replaceAll('_', ' ')}</span>
     </div>
     <div className="mt-6 grid gap-6 lg:grid-cols-2">
       <section className="card p-6"><h2 className="text-lg font-semibold">Company details</h2><dl className="mt-4 grid gap-3 text-sm"><div><dt className="text-slate-500">Tax ID</dt><dd>{vendor.taxId || 'Not provided'}</dd></div><div><dt className="text-slate-500">Phone</dt><dd>{vendor.phone || 'Not provided'}</dd></div><div><dt className="text-slate-500">Address</dt><dd>{vendor.address || 'Not provided'}</dd></div></dl></section>
@@ -74,7 +74,7 @@ export default function VendorDetailPage() {
         {canReview && <><label className="mt-5 block text-sm font-medium">Review note<textarea className="field mt-1" value={reviewNote} onChange={event => setReviewNote(event.target.value)} placeholder="Required for approval, rejection or blacklisting" /></label><div className="mt-4 flex flex-wrap gap-2"><button className="btn" disabled={busy} onClick={() => void update({}, 'Categories saved')}>Save categories</button><button className="btn" disabled={busy || vendor.blacklisted || reviewNote.trim().length < 3} onClick={() => void update({ status: 'APPROVED' }, 'Vendor approved')}>Approve</button><button className="rounded-xl border px-4 py-2 disabled:opacity-50" disabled={busy || reviewNote.trim().length < 3} onClick={() => void update({ status: 'REJECTED' }, 'Vendor rejected')}>Reject</button><button className="rounded-xl border border-red-200 px-4 py-2 text-red-700 disabled:opacity-50" disabled={busy || (!vendor.blacklisted && reviewNote.trim().length < 3)} onClick={() => void update({ blacklisted: !vendor.blacklisted }, vendor.blacklisted ? 'Blacklist removed' : 'Vendor blacklisted')}>{vendor.blacklisted ? 'Remove blacklist' : 'Blacklist'}</button></div><p className="mt-3 text-xs text-slate-500">Approval requires a category and at least one current legal, tax or license document. Review the file below before approving.</p></>}
       </section>
     </div>
-    <DocumentPanel target={{ vendorId: vendor.id }} editable={canUpload} />
+    <DocumentPanel target={{ vendorId: vendor.id }} editable={canUpload} onUploaded={reload} />
     <section className="card mt-6 overflow-hidden"><h2 className="border-b p-5 text-lg font-semibold">Recent transactions</h2><ul className="divide-y">{vendor.records.length ? vendor.records.map(record => <li key={record.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"><Link className="font-medium text-teal-700" href={`/modules/${record.type}/${record.id}`}>{record.number}</Link><span>{record.status.replaceAll('_', ' ')}</span></li>) : <li className="p-5 text-sm text-slate-500">No transactions yet.</li>}</ul></section>
   </>;
 }

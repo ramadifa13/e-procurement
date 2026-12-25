@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
 
 const requireFromApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
+const requireFromDatabase = createRequire(new URL('../packages/database/package.json', import.meta.url));
 const { createClient } = requireFromApi('@supabase/supabase-js');
 const { PDFDocument } = requireFromApi('pdf-lib');
+const { PrismaClient } = requireFromDatabase('@prisma/client');
 const base = process.env.SMOKE_API_URL ?? 'http://localhost:3001/api';
 const supabaseUrl = process.env.SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -40,21 +42,42 @@ const pdf = await PDFDocument.create();
 const page = pdf.addPage([400, 240]);
 page.drawText('TEST DOCUMENT - NOT A LEGAL CERTIFICATE', { x: 36, y: 180, size: 12 });
 const file = await pdf.save();
-const meta = {
-  vendorId: vendor.id, name: `TEST-legal-${run}.pdf`, mimeType: 'application/pdf', size: file.length, purpose: 'LEGAL',
-  expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
-};
-const intent = await api('/documents/upload-intent', 'POST', meta, 201);
 const storage = createClient(supabaseUrl, anonKey, { auth: { persistSession: false } });
-const upload = await storage.storage.from(intent.bucket).uploadToSignedUrl(intent.path, intent.token, new Blob([file], { type: 'application/pdf' }), { contentType: 'application/pdf' });
-if (upload.error) throw upload.error;
-await api('/documents/complete', 'POST', { ...meta, path: intent.path }, 201);
+async function uploadDocument(label, expiresAt) {
+  const meta = { vendorId: vendor.id, name: `TEST-legal-${label}-${run}.pdf`, mimeType: 'application/pdf', size: file.length, purpose: 'LEGAL', expiresAt };
+  const intent = await api('/documents/upload-intent', 'POST', meta, 201);
+  const upload = await storage.storage.from(intent.bucket).uploadToSignedUrl(intent.path, intent.token, new Blob([file], { type: 'application/pdf' }), { contentType: 'application/pdf' });
+  if (upload.error) throw upload.error;
+  await api('/documents/complete', 'POST', { ...meta, path: intent.path }, 201);
+}
+
+await uploadDocument('expired', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+await api(`/operations/vendors/${vendor.id}`, 'PATCH', { categoryIds: [category.id], status: 'APPROVED', reviewNote: 'Expired document must be rejected' }, 400);
+await uploadDocument('current', new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString());
 
 const approved = await api(`/operations/vendors/${vendor.id}`, 'PATCH', { categoryIds: [category.id], status: 'APPROVED', reviewNote: 'Test legal document checked' });
 if (approved.status !== 'APPROVED' || approved.categories.length !== 1) throw new Error('Vendor approval or category assignment failed');
 const detail = await api(`/operations/vendors/${vendor.id}`);
-if (detail.id !== vendor.id || detail.categories.length !== 1) throw new Error('Vendor detail is incomplete');
+if (detail.id !== vendor.id || detail.categories.length !== 1 || !detail.eligible) throw new Error('Vendor detail or eligibility is incomplete');
+
+const databaseUrl = new URL(process.env.DATABASE_URL ?? '');
+databaseUrl.searchParams.set('connection_limit', '1');
+const prisma = new PrismaClient({ datasources: { db: { url: databaseUrl.toString() } } });
+try {
+  await prisma.document.updateMany({ where: { vendorId: vendor.id, purpose: 'LEGAL' }, data: { expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000) } });
+} finally { await prisma.$disconnect(); }
+
+const expiredDetail = await api(`/operations/vendors/${vendor.id}`);
+if (expiredDetail.eligible) throw new Error('Vendor remained eligible after all legal documents expired');
+const requisitions = await api('/records/requisitions?pageSize=100');
+const requisition = requisitions.items.find(item => item.status === 'APPROVED' && item.categoryId === category.id);
+if (!requisition) throw new Error('No approved test requisition in vendor category; run smoke:workflow first');
+await api('/records/rfqs', 'POST', {
+  title: `TEST RFQ Expired Vendor ${run}`, parentId: requisition.id,
+  dueAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(), data: { mode: 'RESTRICTED' }, vendorIds: [vendor.id],
+}, 400);
+
 const blacklisted = await api(`/operations/vendors/${vendor.id}`, 'PATCH', { blacklisted: true, reviewNote: 'Automated blacklist test' });
 if (!blacklisted.blacklisted) throw new Error('Vendor blacklist failed');
 await api(`/operations/vendors/${vendor.id}`, 'PATCH', { status: 'APPROVED' }, 400);
-console.log(`Verified vendor review: missing category/document rejected, current document approved, blacklist enforced (${vendor.name}).`);
+console.log(`Verified vendor review: missing/expired document rejected, expiry blocks invitations, blacklist enforced (${vendor.name}).`);
