@@ -99,6 +99,7 @@ export class DocumentsController {
     await this.authorize(request, { recordId: document.recordId ?? undefined, vendorId: document.vendorId ?? undefined, invoiceId: document.invoiceId ?? undefined }, false);
     const { data, error } = await supabaseAdmin().storage.from(bucket).createSignedUrl(document.storagePath, 60, { download: document.name });
     if (error || !data) throw new BadRequestException(error?.message ?? 'Unable to download file');
+    await prisma.auditLog.create({ data: { actorId: request.profile.id, action: 'DOWNLOAD_DOCUMENT', entity: 'document', entityId: id, after: { name: document.name, purpose: document.purpose ?? null } } });
     return { url: data.signedUrl };
   }
 }
