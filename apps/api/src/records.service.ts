@@ -128,16 +128,27 @@ export class RecordsService {
     if (['rfqs', 'tenders'].includes(module) && dueAt && dueAt <= new Date()) throw new BadRequestException('Bid deadline must be in the future');
     if (profile.role === 'REQUESTER' && current.ownerId !== profile.id) throw new ConflictException('Only your own records can be edited');
     if (module === 'orders' && current.parentId && parsed.data.amount !== undefined && Math.abs(parsed.data.amount - Number(current.amount ?? 0)) > 0.01) throw new ConflictException('Awarded order amount cannot be changed');
-    if (['planning', 'requisitions', 'rfqs', 'tenders'].includes(module) && parsed.data.amount !== undefined) throw new BadRequestException('Amount is managed by the procurement workflow');
+    if (['requisitions', 'rfqs', 'tenders'].includes(module) && parsed.data.amount !== undefined) throw new BadRequestException('Amount is managed by the procurement workflow');
+    if (module === 'planning' && parsed.data.amount !== undefined && parsed.data.amount <= 0) throw new BadRequestException('Plan estimate must be positive');
     if (module === 'rfqs' || module === 'tenders') {
       if (parsed.data.vendorIds && current.data && typeof current.data === 'object' && !Array.isArray(current.data) && current.data.mode === 'RESTRICTED' && !parsed.data.vendorIds.length) throw new BadRequestException('Restricted sourcing requires invited vendors');
     }
     const { lines, data, vendorIds, ...fields } = parsed.data;
+    const revisedAmount = parsed.data.amount;
     if (lines && ['orders', 'requisitions'].includes(module)) {
       const total = calculateOrderTotal(lines);
       if (!lines.length || total <= 0 || Math.abs(total - Number(current.amount ?? 0)) > 0.01) throw new BadRequestException('Line total must match the approved amount');
     }
     return prisma.$transaction(async tx => {
+      if (module === 'planning' && revisedAmount !== undefined) {
+        if (!current.budgetId) throw new ConflictException('Plan budget is missing');
+        const [budget, otherPlans] = await Promise.all([
+          tx.budget.findUnique({ where: { id: current.budgetId } }),
+          tx.procurementRecord.aggregate({ where: { type: 'planning', budgetId: current.budgetId, id: { not: id }, status: { not: 'CANCELLED' } }, _sum: { amount: true } }),
+        ]);
+        if (!budget || Number(otherPlans._sum.amount ?? 0) + revisedAmount > Number(budget.allocation) + 0.01)
+          throw new ConflictException('Revised plan exceeds budget allocation');
+      }
       if (vendorIds && (module === 'rfqs' || module === 'tenders')) {
         const unique = [...new Set(vendorIds)];
         if (!current.categoryId) throw new BadRequestException('Sourcing category is required');
@@ -151,6 +162,6 @@ export class RecordsService {
       const updated = await tx.procurementRecord.update({ where: { id }, data: { ...fields, ...(data ? { data: { ...existingData, ...data } as Prisma.InputJsonValue } : {}), version: { increment: 1 } } });
       await tx.auditLog.create({ data: { actorId: profile.id, action: 'UPDATE', entity: module, entityId: id, before: { version: current.version }, after: { version: updated.version } } });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }
