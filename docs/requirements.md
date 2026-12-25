@@ -8,6 +8,21 @@ Status legend:
 - [~] Core implementation exists, but the full scope or required verification is still open.
 - [ ] Not implemented or no sufficient evidence.
 
+## Mandatory execution policy — Remote-first / Low-RAM
+
+This policy overrides any conflicting execution or verification instruction in the goal or checklist, but does not reduce functional scope or final acceptance criteria.
+
+- Local machine is for source editing, reading, lightweight static inspection (git diff, git status, targeted search), commit and push only. Do not start localhost, dev servers, local databases, Docker, browser automation, watchers, or background services. Do not execute local tests, smoke scripts, lint, typecheck, builds, Prisma generation/migrations/seed, or dependency installation. Edit scripts, lockfiles only through reliable tooling, and CI configuration as needed; delegate dependency resolution and execution to remote CI. Never fabricate lockfile contents.
+- Use Vercel for remote builds/deployments and remote CI (e.g. GitHub Actions if the repository uses GitHub) for lint, typecheck, unit, integration, API and Playwright tests. Use deployed preview/staging URLs and an isolated Supabase test environment for mutating tests. Do not run destructive tests or seed against production. Production smoke must be non-destructive. Do not expose secrets.
+- Inspect existing evidence once; group related implementation changes into coherent batches. Do not run tests, smoke, build, or trigger a dedicated verification pipeline after each file, edit, or small fix. Write/update tests alongside implementation but defer execution. Use lightweight source review before committing.
+- Commit and push every completed logical batch (not every file). Use a working branch and consolidate remote verification triggers at milestones where repository permissions/configuration allow. Respect branch protection and required checks; never disable them to save resources. Existing automatic Vercel deployments or mandatory checks may run on push; reuse their results rather than triggering duplicates. Do not repeatedly poll deployment status.
+- Checkpoint A: after Phase 1 implementation is complete, run one consolidated remote functional gate (lint, typecheck, unit, integration/API, relevant E2E, build and deployed workflow smoke). Phase 2 starts only after Phase 1 is verified.
+- Checkpoint B: after the entire Phase 2 redesign is implemented, run one consolidated remote final gate (lint, typecheck, unit, integration/API, full Playwright E2E, production build, deployment smoke and desktop/tablet/mobile visual regression review). Reuse successful evidence for the same revision/environment. Verify production deployment after promotion with non-destructive smoke.
+- If a gate fails, collect all failures, fix related causes together, and rerun only affected remote checks plus required dependent gates. Full rerun only when needed for final acceptance or mandated by CI. Security-critical, migration or deployment-risk changes may require an earlier targeted remote gate; document why. Never loop on unchanged failures or retry blindly.
+- If remote CI, preview deployment, isolated test database, credentials or permissions are missing, configure what is safely possible and continue independent work. Record blockers and request only necessary access. Never fall back to local execution without explicit user approval. Do not claim remote checks passed without actual results.
+- Keep [x] for complete and verified, [~] for partial or implemented awaiting verification, [ ] for unimplemented or insufficient evidence. Update checklist after each batch with implementation status, commit reference (if available), pending gate and evidence links/results. Preserve historical evidence and distinguish it from current-revision verification. Do not mark all items [x] merely to satisfy the goal. Do not count skipped tests or --passWithNoTests as coverage.
+- Goal completion requires all original requirements and both checkpoints to pass with evidence. No local execution is required for completion. If blocked, report remaining items and continue other independent work; never falsely declare completion.
+
 ## Phase 1 — Functional implementation
 
 ### A. Foundation and architecture
@@ -84,7 +99,8 @@ Status legend:
 #### 10 — Purchase Order [~]
 
 - [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
-- [x] Purchase-order print action with print stylesheet; cancellation/revision history and complete workflow E2E remain open.
+- [x] Purchase-order print action with print stylesheet.
+- [ ] Cancellation/revision history and complete workflow E2E.
 
 #### 11 — Contract Management [~]
 
@@ -166,7 +182,9 @@ Status legend:
 - [ ] No overlapping icons/placeholders, clipped tables, broken dialogs, or excessive whitespace.
 - [ ] No functional regression after redesign.
 
-## Evidence and definition of done
+## Historical evidence and definition of done
+
+The evidence below is inherited from the original checklist and has not been independently revalidated by this edit. It is not proof of later revisions.
 
 - Vercel deployments through commit d27434e completed successfully.
 - Monorepo test gate passes: API 4 files/10 tests; database and web have no test files and explicitly pass with `--passWithNoTests`. Lint/typecheck and production build also pass; generated build-info files are not tracked as source changes.
@@ -176,8 +194,13 @@ Status legend:
 
 ## Execution order
 
-1. Close Phase 1 workflow and integration gaps.
-2. Finish shared UI primitives and redesign every page.
-3. Run desktop/tablet/mobile visual review.
-4. Run lint, typecheck, unit, integration, Playwright, production build, and deployment smoke tests.
-5. Perform the final requirement-by-requirement audit and mark only proven items [x].
+1. Review source document and existing repository evidence; plan logical batches and remote gates.
+2. Close Phase 1 implementation gaps and author missing tests without local execution.
+3. Run remote Checkpoint A and resolve failures in batches before starting Phase 2.
+4. Finish shared UI primitives and redesign every page; commit and push logical batches.
+5. Run remote Checkpoint B, including desktop/tablet/mobile review and deployment verification.
+6. Audit every requirement against actual evidence; mark only proven items [x].
+
+## Verification ledger (append at each checkpoint)
+
+Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results, coverage gaps, pending items, and blockers. Never record secrets. No new execution evidence was produced by this policy revision.
