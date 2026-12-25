@@ -808,4 +808,87 @@ export class WorkflowController {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
   }
+
+  @Post('orders/:id/cancel')
+  async cancelOrder(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(request.profile.role))
+      throw new ForbiddenException();
+    const parsed = z.object({ reason: z.string().trim().min(3).max(2000) }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.procurementRecord.findUnique({ where: { id } });
+      if (!order || order.type !== 'orders') throw new ConflictException('Purchase order not found');
+      if (!['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(order.status))
+        throw new ConflictException('This purchase order can no longer be cancelled');
+      const [receipts, invoices, contracts] = await Promise.all([
+        tx.receipt.count({ where: { recordId: id } }),
+        tx.invoice.count({ where: { recordId: id } }),
+        tx.procurementRecord.count({ where: { parentId: id, type: 'contracts', status: { not: 'CANCELLED' } } }),
+      ]);
+      if (receipts || invoices || contracts)
+        throw new ConflictException('Purchase order has receipts, invoices or an active contract');
+      if (!order.budgetId || !order.parentId || Number(order.reservedAmount) <= 0)
+        throw new ConflictException('Purchase order has no releasable budget commitment');
+      const source = await tx.procurementRecord.findUnique({ where: { id: order.parentId } });
+      const requisition = source?.parentId
+        ? await tx.procurementRecord.findUnique({ where: { id: source.parentId } })
+        : null;
+      if (!source || !['rfqs', 'tenders'].includes(source.type) || !requisition ||
+          requisition.type !== 'requisitions' || requisition.budgetId !== order.budgetId ||
+          Number(requisition.reservedAmount) !== 0 || !requisition.amount)
+        throw new ConflictException('Source requisition cannot be restored safely');
+      const budget = await tx.budget.findUnique({ where: { id: order.budgetId } });
+      if (!budget || Number(budget.committed) + 0.01 < Number(order.reservedAmount))
+        throw new ConflictException('Budget commitment is inconsistent');
+      const restoredCommitted = Number(budget.committed) - Number(order.reservedAmount) + Number(requisition.amount);
+      if (restoredCommitted + Number(budget.spent) > Number(budget.allocation) + 0.01)
+        throw new ConflictException('Insufficient allocation to restore the original requisition commitment');
+      await tx.budget.update({ where: { id: budget.id }, data: {
+        committed: { increment: Number(requisition.amount) - Number(order.reservedAmount) },
+      } });
+      await tx.procurementRecord.update({ where: { id: requisition.id, reservedAmount: 0 }, data: {
+        reservedAmount: requisition.amount,
+      } });
+      const cancelled = await tx.procurementRecord.update({ where: { id, status: order.status }, data: {
+        status: 'CANCELLED', reservedAmount: 0, closedAt: new Date(),
+      } });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: 'CANCEL_ORDER', entity: 'orders', entityId: id,
+        before: { status: order.status, reservedAmount: String(order.reservedAmount) },
+        after: { status: cancelled.status, reason: parsed.data.reason, restoredRequisitionId: requisition.id },
+      } });
+      await tx.notification.create({ data: {
+        userId: order.ownerId, title: 'Purchase order cancelled',
+        message: `${order.number}: ${parsed.data.reason}`,
+      } });
+      return cancelled;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
+  @Post('orders/:id/dispatch')
+  async dispatchOrder(@Req() request: AuthRequest, @Param('id') id: string) {
+    if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(request.profile.role))
+      throw new ForbiddenException();
+    return prisma.$transaction(async (tx) => {
+      const order = await tx.procurementRecord.findUnique({ where: { id } });
+      if (!order || order.type !== 'orders' || order.status !== 'APPROVED' || !order.vendorId)
+        throw new ConflictException('Approved purchase order with vendor required');
+      const vendorUsers = await tx.userProfile.findMany({ where: {
+        vendorId: order.vendorId, role: 'VENDOR', active: true,
+      }, select: { id: true } });
+      if (!vendorUsers.length) throw new ConflictException('Vendor has no active portal account');
+      const dispatched = await tx.procurementRecord.update({ where: { id, status: 'APPROVED' }, data: {
+        status: 'ACTIVE',
+      } });
+      await tx.notification.createMany({ data: vendorUsers.map(user => ({
+        userId: user.id, title: 'Purchase order issued',
+        message: `${order.number}: ${order.title}`,
+      })) });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: 'DISPATCH_ORDER', entity: 'orders', entityId: id,
+        after: { vendorId: order.vendorId, recipientCount: vendorUsers.length },
+      } });
+      return dispatched;
+    });
+  }
 }

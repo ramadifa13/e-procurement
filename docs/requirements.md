@@ -1,6 +1,6 @@
 # E-Procurement Requirements Checklist
 
-Source of truth: E-ProcurementRevisi.docx and the active goal objective. This checklist covers both implementation phases and is updated only from verifiable repository, test, or deployment evidence.
+Source of truth: E-ProcurementRevisi.docx and the active goal objective, as revised by the latest user instruction. Functional scope remains unchanged. Unit and Playwright E2E execution are excluded from the active work; source implementation, migrations, and Vercel deployment remain in scope.
 
 Status legend:
 
@@ -8,20 +8,15 @@ Status legend:
 - [~] Core implementation exists, but the full scope or required verification is still open.
 - [ ] Not implemented or no sufficient evidence.
 
-## Mandatory execution policy — Remote-first / Low-RAM
+## Active execution policy — Remote-first / Low-RAM
 
-This policy overrides any conflicting execution or verification instruction in the goal or checklist, but does not reduce functional scope or final acceptance criteria.
+The user subsequently removed GitHub Actions, unit test execution, and Playwright E2E execution from the process. This changes verification scope, not the 16 functional modules or 11 roles.
 
-- Local machine is for source editing, reading, lightweight static inspection (git diff, git status, targeted search), commit and push only. Do not start localhost, dev servers, local databases, Docker, browser automation, watchers, or background services. Do not execute local tests, smoke scripts, lint, typecheck, builds, Prisma generation/migrations/seed, or dependency installation. Edit scripts, lockfiles only through reliable tooling, and CI configuration as needed; delegate dependency resolution and execution to remote CI. Never fabricate lockfile contents.
-- Use Vercel for remote builds/deployments and remote CI (e.g. GitHub Actions if the repository uses GitHub) for lint, typecheck, unit, integration, API and Playwright tests. Use deployed preview/staging URLs and an isolated Supabase test environment for mutating tests. Do not run destructive tests or seed against production. Production smoke must be non-destructive. Do not expose secrets.
-- Inspect existing evidence once; group related implementation changes into coherent batches. Do not run tests, smoke, build, or trigger a dedicated verification pipeline after each file, edit, or small fix. Write/update tests alongside implementation but defer execution. Use lightweight source review before committing.
-- Commit and push every completed logical batch (not every file). Use a working branch and consolidate remote verification triggers at milestones where repository permissions/configuration allow. Respect branch protection and required checks; never disable them to save resources. Existing automatic Vercel deployments or mandatory checks may run on push; reuse their results rather than triggering duplicates. Do not repeatedly poll deployment status.
-- Checkpoint A: after Phase 1 implementation is complete, run one consolidated remote functional gate (lint, typecheck, unit, integration/API, relevant E2E, build and deployed workflow smoke). Phase 2 starts only after Phase 1 is verified.
-- Checkpoint B: after the entire Phase 2 redesign is implemented, run one consolidated remote final gate (lint, typecheck, unit, integration/API, full Playwright E2E, production build, deployment smoke and desktop/tablet/mobile visual regression review). Reuse successful evidence for the same revision/environment. Verify production deployment after promotion with non-destructive smoke.
-- If a gate fails, collect all failures, fix related causes together, and rerun only affected remote checks plus required dependent gates. Full rerun only when needed for final acceptance or mandated by CI. Security-critical, migration or deployment-risk changes may require an earlier targeted remote gate; document why. Never loop on unchanged failures or retry blindly.
-- If remote CI, preview deployment, isolated test database, credentials or permissions are missing, configure what is safely possible and continue independent work. Record blockers and request only necessary access. Never fall back to local execution without explicit user approval. Do not claim remote checks passed without actual results.
-- Keep [x] for complete and verified, [~] for partial or implemented awaiting verification, [ ] for unimplemented or insufficient evidence. Update checklist after each batch with implementation status, commit reference (if available), pending gate and evidence links/results. Preserve historical evidence and distinguish it from current-revision verification. Do not mark all items [x] merely to satisfy the goal. Do not count skipped tests or --passWithNoTests as coverage.
-- Goal completion requires all original requirements and both checkpoints to pass with evidence. No local execution is required for completion. If blocked, report remaining items and continue other independent work; never falsely declare completion.
+- Local machine is for source editing, reading, lightweight static inspection, commit and push only. Do not start local services or execute local tests, lint, typecheck, builds, Prisma generation/migrations/seed, or dependency installation. Never fabricate lockfile contents.
+- Use Vercel automatic builds and deployments. Apply necessary database migrations through a safe remote process against the confirmed isolated Supabase test project. Production checks must be non-destructive. Do not expose secrets.
+- Group implementation into logical batches. Use lightweight source review before committing, then commit and push each batch to the current branch. Reuse automatic deployment evidence and do not repeatedly poll deployment status.
+- Keep [x] for source implementation backed by current code and relevant remote deployment evidence, [~] for partial work or implementation awaiting required migration/build, and [ ] for unimplemented work. Preserve historical test results separately; skipped tests are not evidence of coverage.
+- The goal is complete only when all active functional and UI requirements are implemented, required migrations are applied, Vercel builds/deployments succeed, and the checklist records the remaining limitations honestly.
 
 ## Phase 1 — Functional implementation
 
@@ -46,7 +41,7 @@ This policy overrides any conflicting execution or verification instruction in t
 - [x] Audit events for implemented state-changing workflows.
 - [x] Notifications and activity records.
 - [x] Private Supabase Storage with signed upload/download URLs.
-- [~] Complete security review and every role's state-changing workflow test.
+- [~] Complete source-level security review for every role's state-changing workflow.
 
 ### C. Sixteen required modules
 
@@ -59,87 +54,84 @@ This policy overrides any conflicting execution or verification instruction in t
 #### 02 — Procurement Planning [~]
 
 - [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents. Production smoke also verifies requester document access scoped to their division.
-- [~] Production smoke workflow now verifies planning → requisition → RFQ/tender → vendor bid acceptance; full annual realization/allocation controls and complete workflow E2E remain open.
+- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance; full annual realization/allocation controls remain open in source.
 
 #### 03 — Purchase Requisition [~]
 
 - [x] Request form, specifications, quantity, price, priority, documents, numbering, persistence, submission, and approval history.
-- [~] Revision/edit audit history is exposed in record detail (`28e07db`); full revision workflow E2E remains open.
+- [~] Revision/edit audit history is exposed in record detail (`28e07db`); complete revision workflow source audit remains open.
 
 #### 04 — Approval Management [~]
 
 - [x] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit.
-- [ ] Every threshold/routing combination and complete UI workflow test.
+- [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
 
 - [x] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions.
-- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`); responsive runtime review remains open.
+- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`); responsive UI review remains open.
 
 #### 06 — Vendor Portal [~]
 
 - [x] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records.
-- [~] Production smoke verifies missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement; complete portal workflow E2E and all document/status views remain open.
+- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement; complete portal source audit and all document/status views remain open.
 
 #### 07 — E-Sourcing and RFQ [~]
 
 - [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation.
-- [ ] Full negotiation/award history UI and multi-vendor isolation test.
+- [ ] Full negotiation/award history UI and source-level multi-vendor isolation audit.
 
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [ ] Open/restricted schedule, announcement, attachment workflow, and complete tender E2E.
+- [ ] Open/restricted schedule, announcement, attachment workflow, and complete tender source audit.
 
 #### 09 — Bid Evaluation [~]
 
 - [x] Administrative/technical/price scores, configurable weights, ranking, recommendation, approval, sealed bids, and PO conversion.
-- [ ] Evaluation minutes/attachments and full UI E2E.
+- [ ] Evaluation minutes/attachments and complete evaluation UI flow.
 
 #### 10 — Purchase Order [~]
 
 - [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
 - [x] Purchase-order print action with print stylesheet.
-- [ ] Cancellation/revision history and complete workflow E2E.
+- [~] Cancellation and dispatch API/UI implemented in the current source batch; Vercel build and complete order workflow review are pending. Revision history is available through the generic audit timeline.
 
 #### 11 — Contract Management [~]
 
 - [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
-- [ ] Renewal workflow, file verification, and responsive E2E.
+- [ ] Renewal workflow, file verification, and responsive UI review.
 
 #### 12 — Goods and Service Receipt [~]
 
 - [x] PO verification, partial/full receipt, line quantities, quality/discrepancy notes, evidence, and invoice matching.
-- [~] Receipt returns and BAST persistence/API/UI are implemented (`bed3ad5`, `c695a87`, `be6467e`, `4677819`); delivery tracking and dedicated E2E tests remain open.
+- [~] Receipt returns, BAST, and delivery tracking persistence/API/UI are implemented (`bed3ad5`, `c695a87`, `be6467e`, `4677819`); current source-level workflow review remains open.
 
 #### 13 — Invoice Management [~]
 
 - [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
-- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`); complete vendor-to-finance E2E remains open.
+- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`); complete vendor-to-finance source audit remains open.
 
 #### 14 — Vendor Performance [~]
 
 - [x] Configurable quality/timeliness/price/compliance/service weights, scorecards, scores, ranking, and review persistence.
-- [~] Recommendation and persisted review-history UI are implemented; complete calculation/workflow E2E remains open.
+- [~] Recommendation and persisted review-history UI are implemented; complete calculation/workflow source audit remains open.
 
 #### 15 — Reporting and Analytics [~]
 
 - [x] Date/division/category overview, budgets, vendors, savings, timeline, XLSX export, PDF export, and reports page.
-- [ ] Browser export verification, complete chart coverage, and responsive audit.
+- [ ] Complete chart coverage, export flow review, and responsive audit.
 
 #### 16 — System Administration [~]
 
 - [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
-- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`); configurable templates, email delivery, backup/restore and administration E2E remain open.
+- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`); configurable templates, email delivery, backup/restore and administration source audit remain open.
 
-### D. Phase 1 testing and acceptance
+### D. Phase 1 source and deployment acceptance
 
-- [x] Unit tests for permissions, deadlines, bid evaluation, performance calculations, and order totals.
-- [~] Integration/API tests for all state-changing endpoints.
-- [~] Playwright tests for every module, role, workflow, and permission.
-- [x] Deployed role/login smoke tests for all 11 roles.
-- [x] Deployed workflow smoke tests through bidding, paid invoice, vendor review, document access, sourcing messages, and tender minutes.
-- [~] Complete lint, typecheck, production build, and final runtime audit after all changes.
+- [~] Source-level review of all state-changing API endpoints and role restrictions.
+- [~] Historical deployed role/login and workflow smoke evidence exists; current source revision needs a read-only deployment review after implementation.
+- [~] Vercel production build, required migrations, and runtime error review after all changes. Unit and Playwright E2E execution are excluded by the latest user instruction.
 
 ## Phase 2 — Comprehensive UI/UX redesign
 
@@ -190,30 +182,32 @@ The evidence below is inherited from the original checklist and has not been ind
 - Monorepo test gate passes: API 4 files/10 tests; database and web have no test files and explicitly pass with `--passWithNoTests`. Lint/typecheck and production build also pass; generated build-info files are not tracked as source changes.
 - Live production role smoke checks verified all 11 roles and 110 module read/write permission checks. Playwright currently discovers 26 browser tests across desktop/mobile auth and vendor review/profile; full workflow coverage remains open. Write checks use nonexistent IDs and are not sufficient proof of every workflow.
 - Remaining [~] and [ ] items are intentionally open until implementation and matching evidence exist.
-- The goal is complete only when every Phase 1 and Phase 2 item is [x], all automated gates pass, and a final visual/regression audit is recorded.
+- Historical automated-test targets above are retained for context but are excluded from active acceptance by the latest user instruction. Completion still requires every active source requirement to be [x] with truthful build, migration, and deployment evidence.
 
 ## Execution order
 
-1. Review source document and existing repository evidence; plan logical batches and remote gates.
-2. Close Phase 1 implementation gaps and author missing tests without local execution.
-3. Run remote Checkpoint A and resolve failures in batches before starting Phase 2.
+1. Review source document, current repository, and deployment errors; plan logical source batches.
+2. Close Phase 1 implementation gaps, including required database migrations, permissions, and workflows.
+3. Review Vercel build and deployed read-only behavior after coherent source batches; resolve failures together.
 4. Finish shared UI primitives and redesign every page; commit and push logical batches.
-5. Run remote Checkpoint B, including desktop/tablet/mobile review and deployment verification.
-6. Audit every requirement against actual evidence; mark only proven items [x].
+5. Audit every active requirement against source and deployment evidence; mark only proven items [x].
 
 ### Gap-based roadmap from the current checklist
 
 1. Complete remaining Phase 1 business flows: planning realization controls, approval routing combinations, sourcing negotiation history, tender schedules/documents/announcements, evaluation minutes, PO cancellation history, contract renewal verification, and invoice/vendor workflow coverage. Preserve already implemented endpoints and records.
 2. Complete administration requirements still open: configurable document templates, email delivery, backup and restore with a safe recovery procedure. Add permissions, audit events, and transaction boundaries where those flows change records.
-3. Add meaningful API/integration and Playwright coverage for state changes and all 11 roles. Use an isolated Supabase test project and a deployed preview/staging URL. Record test data and cleanup behavior before a remote gate.
-4. Run Checkpoint A once Phase 1 functionality is complete. Only then begin the page-by-page Phase 2 redesign and the final Checkpoint B visual and regression review.
+3. Review state-changing API and UI paths for all 11 roles in source. Unit and Playwright E2E execution are skipped under the current instruction.
+4. Complete the page-by-page Phase 2 redesign after Phase 1 source work, then review Vercel deployment and responsive UI without claiming unrun tests.
 
 ## Verification ledger (append at each checkpoint)
 
-Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results, coverage gaps, pending items, and blockers. Never record secrets. No new execution evidence was produced by this policy revision.
+Record: source batch, commit SHA, environment/URL, Vercel build and migration results, pending items, and blockers. Never record secrets. Historical CI evidence remains below and does not imply current test coverage.
 
 ### Current execution ledger
 
+- Latest user scope change: stop GitHub Actions, unit test execution, and Playwright E2E execution; focus on completing source functionality. `.github/workflows/ci.yml` is removed in the current source batch. Historical test results below remain historical only.
+- RFQ detail incident: Vercel runtime logs for `/api/records/rfqs/525e4a72-6cf0-4722-98ed-a4e570a46e51` showed Prisma `P2022` because `Receipt.returned` was missing. On the user-confirmed isolated Supabase test project, remote `prisma migrate status` found three pending migrations; remote `prisma migrate deploy` applied `20261226010000_receipt_returns`, `20261226020000_receipt_certificate`, and `20261226030000_receipt_delivery_tracking`. A subsequent authenticated, read-only GET to that exact deployed RFQ API returned HTTP 200. Migration credentials were not recorded in the repository.
+- Current source batch: purchase-order cancellation with transactional budget restoration, dependency guards, reason and audit trail; approved-order dispatch with vendor notification; UI actions and history display. Vercel build and deployed behavior are pending after commit/push.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.

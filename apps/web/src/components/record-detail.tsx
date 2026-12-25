@@ -65,6 +65,9 @@ export function RecordDetail({
   const [decision, setDecision] = useState<'APPROVED' | 'REJECTED' | 'REVISION_REQUIRED' | 'BID' | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
   const [bidAmount, setBidAmount] = useState('');
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [dispatchOpen, setDispatchOpen] = useState(false);
   const sourcing = module === 'rfqs' || module === 'tenders';
   const reload = () =>
     api<RecordData>(`/records/${module}/${id}`)
@@ -137,6 +140,32 @@ export function RecordDetail({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function cancelOrder() {
+    if (cancelReason.trim().length < 3) return;
+    setBusy(true);
+    try {
+      await api(`/workflow/orders/${id}/cancel`, { method: 'POST', body: JSON.stringify({ reason: cancelReason.trim() }) });
+      setCancelOpen(false);
+      setCancelReason('');
+      toast.success('Purchase order cancelled');
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to cancel purchase order');
+    } finally { setBusy(false); }
+  }
+
+  async function dispatchOrder() {
+    setBusy(true);
+    try {
+      await api(`/workflow/orders/${id}/dispatch`, { method: 'POST' });
+      setDispatchOpen(false);
+      toast.success('Purchase order sent to vendor portal');
+      await reload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to send purchase order');
+    } finally { setBusy(false); }
   }
 
   if (error)
@@ -260,7 +289,7 @@ export function RecordDetail({
               </ul>
             </div>
           )}
-          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => { const before = entry.before as { version?: number } | null; const after = entry.after as { version?: number } | null; return <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span><span className="font-medium">{entry.action.replaceAll('_', ' ')}</span>{before?.version !== undefined && after?.version !== undefined && <span className="ml-2 text-xs text-slate-500">v{before.version} → v{after.version}</span>}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>; })}</ol>}</section>}
+          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => { const before = entry.before as { version?: number } | null; const after = entry.after as { version?: number; reason?: string } | null; return <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span><span className="font-medium">{entry.action.replaceAll('_', ' ')}</span>{before?.version !== undefined && after?.version !== undefined && <span className="ml-2 text-xs text-slate-500">v{before.version} → v{after.version}</span>}{after?.reason && <span className="ml-2 text-slate-600">{after.reason}</span>}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>; })}</ol>}</section>}
           {sourcing && bids.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Bids</h3>
@@ -364,6 +393,8 @@ export function RecordDetail({
             {mayConvert && <button className="btn w-full" disabled={busy} onClick={convert}>Create purchase order</button>}
             {sourcing && record.children?.map(child => <Link key={child.id} className="block text-center text-sm text-teal-700" href={`/modules/orders/${child.id}`}>Purchase order: {child.number}</Link>)}
             {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Link className="btn w-full" href={`/modules/orders/${id}/edit`}>Edit purchase order</Link>}
+            {module === 'orders' && record.status === 'APPROVED' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <button type="button" className="btn w-full" disabled={busy} onClick={() => setDispatchOpen(true)}>Send purchase order to vendor</button>}
+            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <button type="button" className="w-full rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel purchase order</button>}
             {module === 'orders' && (
               <button type="button" className="btn-secondary w-full" onClick={() => window.print()}>
                 Print purchase order
@@ -385,6 +416,8 @@ export function RecordDetail({
           )}
         </section>
       </div>
+      <ConfirmationDialog open={cancelOpen} title="Cancel purchase order?" description="The order commitment will be returned to its source requisition. Orders with receipts, invoices or an active contract cannot be cancelled." confirmLabel="Cancel order" danger busy={busy} confirmDisabled={cancelReason.trim().length < 3} onCancel={() => { setCancelOpen(false); setCancelReason(''); }} onConfirm={() => void cancelOrder()}><label className="mt-4 block text-sm font-medium">Reason<textarea className="field mt-1" value={cancelReason} onChange={event => setCancelReason(event.target.value)} minLength={3} maxLength={2000} required /></label></ConfirmationDialog>
+      <ConfirmationDialog open={dispatchOpen} title="Send purchase order?" description="The approved order will become active and the vendor will be notified in the portal." confirmLabel="Send order" busy={busy} onCancel={() => setDispatchOpen(false)} onConfirm={() => void dispatchOrder()} />
       <DocumentPanel
         target={{ recordId: id }}
         editable={
