@@ -30,14 +30,15 @@ export class ContractsController {
     this.require(request, ['LEGAL']);
     const parsed = fromOrderInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    const order = await prisma.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
-    if (!order || order.type !== 'orders' || !['APPROVED', 'ACTIVE'].includes(order.status) || !order.vendorId || !order.amount) throw new ConflictException('Approved purchase order with a vendor required');
-    if (await prisma.procurementRecord.count({ where: { type: 'contracts', parentId: order.id, status: { not: 'CANCELLED' } } })) throw new ConflictException('A contract already exists for this order');
     return prisma.$transaction(async tx => {
+      const order = await tx.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
+      if (!order || order.type !== 'orders' || !['APPROVED', 'ACTIVE'].includes(order.status) || !order.vendorId || !order.amount) throw new ConflictException('Approved purchase order with a vendor required');
+      const existing = await tx.procurementRecord.count({ where: { type: 'contracts', parentId: order.id, status: { not: 'CANCELLED' } } });
+      if (existing) throw new ConflictException('A contract already exists for this order');
       const contract = await tx.procurementRecord.create({ data: { number: `CTR-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, type: 'contracts', title: parsed.data.title, description: parsed.data.description, ownerId: request.profile.id, parentId: order.id, vendorId: order.vendorId, divisionId: order.divisionId, categoryId: order.categoryId, budgetId: order.budgetId, amount: order.amount, startsAt: parsed.data.startsAt, dueAt: parsed.data.dueAt, data: { paymentTerms: parsed.data.paymentTerms } } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_CONTRACT', entity: 'contracts', entityId: contract.id, after: { orderId: order.id, amount: String(contract.amount) } } });
       return contract;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get(':id')
@@ -106,6 +107,19 @@ export class ContractsController {
     return prisma.$transaction(async tx => {
       const item = await tx.contractAddendum.findFirst({ where: { id: addendumId, contractId: id, status: 'SUBMITTED' } });
       if (!item) throw new ConflictException('Submitted addendum not found');
+      const contract = await tx.procurementRecord.findUnique({ where: { id } });
+      if (!contract || contract.type !== 'contracts' || contract.status !== 'ACTIVE') throw new ConflictException('Active contract required');
+      if (parsed.data.decision === 'APPROVED') {
+        if (Number(contract.amount ?? 0) + Number(item.deltaAmount) < 0) throw new ConflictException('Addendum would make contract value negative');
+        if (item.newDueAt) {
+          const latest = await Promise.all([
+            tx.contractMilestone.findFirst({ where: { contractId: id }, orderBy: { dueAt: 'desc' }, select: { dueAt: true } }),
+            tx.contractObligation.findFirst({ where: { contractId: id }, orderBy: { dueAt: 'desc' }, select: { dueAt: true } }),
+          ]);
+          if ((contract.startsAt && item.newDueAt <= contract.startsAt) || latest.some(entry => entry && item.newDueAt! < entry.dueAt))
+            throw new ConflictException('New end date must follow the start and all milestones or obligations');
+        }
+      }
       const updated = await tx.contractAddendum.update({ where: { id: item.id }, data: { status: parsed.data.decision, note: parsed.data.note, approvedById: parsed.data.decision === 'APPROVED' ? request.profile.id : null, approvedAt: parsed.data.decision === 'APPROVED' ? new Date() : null } });
       if (parsed.data.decision === 'APPROVED') await tx.procurementRecord.update({ where: { id }, data: { amount: { increment: item.deltaAmount }, ...(item.newDueAt ? { dueAt: item.newDueAt } : {}) } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: `ADDENDUM_${parsed.data.decision}`, entity: 'contractAddendum', entityId: item.id, after: { note: parsed.data.note } } });
@@ -129,12 +143,15 @@ export class ContractsController {
     const parsed = dateRange.and(z.object({ title: z.string().trim().min(3).max(200), description: z.string().trim().max(10000).optional() })).safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     if (parsed.data.startsAt <= (contract.dueAt ?? new Date(0))) throw new BadRequestException('Renewal must start after the current contract end date');
-    const existing = await prisma.procurementRecord.findFirst({ where: { parentId: id, type: 'contracts', status: { in: ['DRAFT', 'APPROVED', 'ACTIVE'] } } });
-    if (existing) throw new ConflictException('An active renewal already exists for this contract');
     return prisma.$transaction(async tx => {
-      const renewed = await tx.procurementRecord.create({ data: { number: `CTR-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, type: 'contracts', title: parsed.data.title, description: parsed.data.description, ownerId: request.profile.id, parentId: contract.id, vendorId: contract.vendorId, divisionId: contract.divisionId, categoryId: contract.categoryId, budgetId: contract.budgetId, amount: contract.amount, startsAt: parsed.data.startsAt, dueAt: parsed.data.dueAt, data: { renewalOf: contract.id } } });
+      const current = await tx.procurementRecord.findUnique({ where: { id } });
+      if (!current || !['ACTIVE', 'EXPIRED'].includes(current.status) || !current.dueAt || parsed.data.startsAt <= current.dueAt)
+        throw new ConflictException('Renewal requires an active or expired contract and a later start date');
+      const existing = await tx.procurementRecord.findFirst({ where: { parentId: id, type: 'contracts', status: { in: ['DRAFT', 'APPROVED', 'ACTIVE'] } }, select: { id: true } });
+      if (existing) throw new ConflictException('An active renewal already exists for this contract');
+      const renewed = await tx.procurementRecord.create({ data: { number: `CTR-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, type: 'contracts', title: parsed.data.title, description: parsed.data.description, ownerId: request.profile.id, parentId: current.id, vendorId: current.vendorId, divisionId: current.divisionId, categoryId: current.categoryId, budgetId: current.budgetId, amount: current.amount, startsAt: parsed.data.startsAt, dueAt: parsed.data.dueAt, data: { renewalOf: current.id } } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'RENEW_CONTRACT', entity: 'contracts', entityId: renewed.id, after: { renewedFrom: contract.id, startsAt: parsed.data.startsAt.toISOString(), dueAt: parsed.data.dueAt.toISOString() } } });
       return renewed;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }

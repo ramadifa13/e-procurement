@@ -54,7 +54,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 02 — Procurement Planning [~]
 
 - [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents. Production smoke also verifies requester document access scoped to their division.
-- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented with division scoping; Vercel build passed for `371918f`. Budget edits guard against dropping below active plan totals as well as commitments/spend. Draft/revision plans now have a dedicated edit form; estimate revisions validate the total planned value against the allocation in a serializable transaction. Remaining planning source/deployed audit is open.
+- [~] Historical production smoke covered planning → requisition → RFQ/tender → vendor bid acceptance. Annual allocation, commitment, paid realization, and category summaries are implemented with division scoping; Vercel build passed for `371918f`. Budget edits guard against dropping below active plan totals as well as commitments/spend. Draft/revision plans now have a dedicated edit form; estimate revisions validate both the allocation and approved requisition total in a serializable transaction. Remaining planning source/deployed audit is open.
 
 #### 03 — Purchase Requisition [~]
 
@@ -100,7 +100,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 11 — Contract Management [~]
 
 - [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
-- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration applied remotely. Vercel build and responsive review remain open.
+- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract creation/renewal duplicate checks now run inside serializable transactions, and addendum approval revalidates active status, final value and dates against milestones/obligations. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration applied remotely. Vercel build and responsive review remain open.
 
 #### 12 — Goods and Service Receipt [~]
 
@@ -250,6 +250,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Fulfillment source review: BAST issuance now requires an approved order with line items, and accepted receipts cannot be returned after BAST issuance. The checks and mutations use serializable transactions; a certificate correction flow would be required to reverse an issued BAST. Remote build and workflow verification remain pending.
 - Planning revision source batch: a dedicated plan edit page updates title, description, estimate and dates. The API permits estimate edits only for editable plans and checks all other active plans against the same budget allocation transactionally. Remote build and interaction verification remain pending.
 - Requisition revision source batch: a dedicated edit page updates specifications, priority, schedule and line items; the API recalculates the total and checks the approved plan's remaining amount in a serializable transaction. Remote build and interaction verification remain pending.
+- Contract consistency source batch: creation and renewal recheck duplicate successors transactionally; addendum approval rechecks active contract, nonnegative value and end date after the latest milestone/obligation. Remote build and workflow verification remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

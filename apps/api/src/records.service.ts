@@ -145,12 +145,15 @@ export class RecordsService {
     return prisma.$transaction(async tx => {
       if (module === 'planning' && revisedAmount !== undefined) {
         if (!current.budgetId) throw new ConflictException('Plan budget is missing');
-        const [budget, otherPlans] = await Promise.all([
+        const [budget, otherPlans, approvedRequisitions] = await Promise.all([
           tx.budget.findUnique({ where: { id: current.budgetId } }),
           tx.procurementRecord.aggregate({ where: { type: 'planning', budgetId: current.budgetId, id: { not: id }, status: { not: 'CANCELLED' } }, _sum: { amount: true } }),
+          tx.procurementRecord.aggregate({ where: { type: 'requisitions', parentId: id, status: 'APPROVED' }, _sum: { amount: true } }),
         ]);
         if (!budget || Number(otherPlans._sum.amount ?? 0) + revisedAmount > Number(budget.allocation) + 0.01)
           throw new ConflictException('Revised plan exceeds budget allocation');
+        if (revisedAmount + 0.01 < Number(approvedRequisitions._sum.amount ?? 0))
+          throw new ConflictException('Revised plan cannot be below approved requisitions');
       }
       if (module === 'requisitions' && requisitionAmount !== undefined) {
         if (!current.parentId) throw new ConflictException('Source plan is missing');
