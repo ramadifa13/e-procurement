@@ -169,7 +169,7 @@ Status legend:
 ## Evidence and definition of done
 
 - Vercel deployments through commit d27434e completed successfully.
-- API unit suite passes (4 files, 10 tests), web/API typechecks pass, and the production monorepo build passes; generated build-info files are not tracked as source changes.
+- API unit suite passes (4 files, 10 tests), the monorepo lint/typecheck gate passes, and the production monorepo build passes; generated build-info files are not tracked as source changes.
 - Live role smoke checks covered all 11 roles, including 110 read and 110 write guard checks. Write checks use nonexistent IDs and are not sufficient proof of every workflow.
 - Remaining [~] and [ ] items are intentionally open until implementation and matching evidence exist.
 - The goal is complete only when every Phase 1 and Phase 2 item is [x], all automated gates pass, and a final visual/regression audit is recorded.
