@@ -179,11 +179,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
         <span className="hidden font-semibold lg:block">Integrated Procurement Management</span>
         <div className="flex items-center gap-4">
-          <Link href="/notifications" aria-label="Notifications">
+          <Link href="/notifications" aria-label="Notifications" title="Notifications" className="btn-icon">
             <Bell size={20} />
           </Link>
           <button
-            className="flex items-center gap-2 text-sm"
+            className="btn-secondary px-3 py-2 text-sm"
             onClick={async () => {
               await supabase().auth.signOut();
               router.replace('/login');
