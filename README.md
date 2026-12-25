@@ -38,4 +38,6 @@ The connected Supabase test project has the initial migration, a private `procur
 
 `pnpm smoke:vendor-expiry` requires `SEED_TEST_DATA=YES` and temporarily expires only the seed vendor's `seed-test/` documents. It verifies RFQ bidding and tender registration return 403, then restores the original expiry dates in `finally`. The seeded vendor has a TEST legal PDF in the private bucket, and `verify:seed` checks its database row and Storage object. Invitation creation also rejects vendors whose documents have expired.
 
+`pnpm smoke:sourcing-messages` posts a labeled clarification on a live TEST RFQ as the seeded vendor and verifies that the vendor and Procurement Officer can read the correct thread. Vendor messages are scoped to that vendor plus public messages; sourcing staff can read the full event thread.
+
 `pnpm test:e2e` runs Playwright sign-in and dashboard checks for all 11 seeded roles on desktop and mobile, plus vendor review and vendor profile checks on both viewports. Set `PLAYWRIGHT_BASE_URL` to the Vercel URL and `SEED_TEST_PASSWORD` in your shell. After switching Vercel `DATABASE_URL` to the transaction pooler, all 22 login checks and the vendor review/profile checks passed against the deployed app. This suite does not yet cover every module workflow or responsive detail.

@@ -15,6 +15,7 @@
     "test:e2e": "pnpm --filter @eproc/web exec playwright test",
     "smoke:duplicate-bid": "node --env-file=.env scripts/smoke-duplicate-bid.mjs",
     "smoke:vendor-review": "node --env-file=.env scripts/smoke-vendor-review.mjs",
-    "smoke:vendor-expiry": "node --env-file=.env scripts/smoke-vendor-expiry.mjs"
+    "smoke:vendor-expiry": "node --env-file=.env scripts/smoke-vendor-expiry.mjs",
+    "smoke:sourcing-messages": "node --env-file=.env scripts/smoke-sourcing-messages.mjs"
   }
 }
