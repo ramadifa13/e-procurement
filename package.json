@@ -12,6 +12,7 @@
     "smoke:fulfillment": "node --env-file=.env scripts/smoke-fulfillment.mjs",
     "smoke:roles": "node --env-file=.env scripts/smoke-roles.mjs",
     "smoke:planning-docs": "node --env-file=.env scripts/smoke-planning-docs.mjs",
-    "test:e2e": "pnpm --filter @eproc/web exec playwright test"
+    "test:e2e": "pnpm --filter @eproc/web exec playwright test",
+    "smoke:duplicate-bid": "node --env-file=.env scripts/smoke-duplicate-bid.mjs"
   }
 }

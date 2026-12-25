@@ -134,7 +134,12 @@ export class WorkflowController {
     if (vendor?.status !== 'APPROVED' || vendor.blacklisted) throw new ForbiddenException('Vendor is not approved');
     if (!['PUBLISHED', 'OPEN'].includes(record.status) || !record.dueAt || record.dueAt <= new Date()) throw new ConflictException('Bidding is closed');
     if (!record.invitations.some(item => item.vendorId === vendor.id && (module === 'rfqs' || item.status === 'REGISTERED'))) throw new ForbiddenException(module === 'tenders' ? 'Register for the tender before bidding' : 'RFQ invitation required');
-    return prisma.bid.create({ data: { recordId: id, vendorId: vendor.id, amount: result.data.amount, data: result.data.data as object } });
+    try {
+      return await prisma.bid.create({ data: { recordId: id, vendorId: vendor.id, amount: result.data.amount, data: result.data.data as object } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Bid already submitted');
+      throw error;
+    }
   }
 
   @Get(':module/:id/bids')
