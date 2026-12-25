@@ -53,6 +53,9 @@ export class RecordsService {
     const input = parsed.data;
     const createDataKeys = Object.keys(input.data);
     if (createDataKeys.some(key => key !== 'mode') || (createDataKeys.length && !['rfqs', 'tenders'].includes(module))) throw new BadRequestException('Unsupported record metadata');
+    if (input.vendorId || (module !== 'requisitions' && input.lines.length) || (!['rfqs', 'tenders'].includes(module) && input.vendorIds !== undefined)) throw new BadRequestException('Vendor and line fields do not belong to this record type');
+    if (module === 'planning' && input.parentId) throw new BadRequestException('Plan cannot have a parent record');
+    if (module !== 'planning' && (input.budgetId || input.divisionId || input.categoryId)) throw new BadRequestException('Organization and budget are inherited from the parent record');
     if (input.startsAt && input.dueAt && input.startsAt > input.dueAt) throw new BadRequestException('Completion must follow start date');
     if (profile.role === 'REQUESTER' && input.divisionId && input.divisionId !== profile.divisionId) throw new BadRequestException('Use your own division');
     if (profile.role === 'VENDOR' && input.vendorId !== profile.vendorId) throw new BadRequestException('Use your own vendor');
@@ -109,6 +112,8 @@ export class RecordsService {
       const keys = Object.keys(parsed.data.data);
       if (module !== 'orders' || keys.length !== 1 || keys[0] !== 'paymentTerms' || typeof parsed.data.data.paymentTerms !== 'string' || parsed.data.data.paymentTerms.trim().length < 3 || parsed.data.data.paymentTerms.length > 2000) throw new BadRequestException('Only purchase-order payment terms can be edited as metadata');
     }
+    if (parsed.data.vendorIds !== undefined && !['rfqs', 'tenders'].includes(module)) throw new BadRequestException('Invitations are only available for sourcing');
+    if (parsed.data.lines !== undefined && !['requisitions', 'orders'].includes(module)) throw new BadRequestException('Line items are not editable for this module');
     if (parsed.data.parentId !== undefined || parsed.data.budgetId !== undefined || parsed.data.divisionId !== undefined || parsed.data.categoryId !== undefined || parsed.data.vendorId !== undefined) throw new BadRequestException('Linked records, budget, division, category and vendor cannot be changed');
     const current = await this.get(profile, module, id);
     if (!['DRAFT', 'REVISION_REQUIRED'].includes(current.status)) throw new ConflictException('Only drafts or revision requests can be edited');

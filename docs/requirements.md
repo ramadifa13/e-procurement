@@ -129,7 +129,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 ### D. Phase 1 source and deployment acceptance
 
-- [~] Source-level review of all state-changing API endpoints and role restrictions.
+- [~] Source-level review of state-changing API endpoints and role restrictions continues; record creation/edit now rejects cross-module vendor, invitation, line, and parent/budget fields. Remaining endpoint review is open.
 - [~] Historical deployed role/login and workflow smoke evidence exists; current source revision needs a read-only deployment review after implementation.
 - [~] Required migrations through `20261226060000_document_verification` are applied to isolated Supabase test. A targeted remote Vercel Sandbox monorepo build for `554e139` passed, but the Vercel production deployment remains on an older revision because automatic builds hit the account rate limit. Runtime review after deployment remains open. Unit and Playwright E2E execution are excluded by the latest user instruction.
 
@@ -234,6 +234,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Budget allocation edits now compare against both live financial commitments/spend and the sum of non-cancelled plans inside a serializable transaction. Remote build and workflow review remain pending.
 - Manual vendor creation now has a role-gated list action and a transactional `CREATE_VENDOR` audit event. Classification/document approval remains the existing workflow. Remote build and interaction review remain pending.
 - Approval-rule administration now exposes range/division/status and edit/activation controls; backend validates that the assigned role can read the target module. Remote build and routing behavior review remain pending.
+- Record creation/edit now rejects cross-module linkage fields instead of storing or silently ignoring them. The generic create page for modules without a valid creation workflow now returns 404; dedicated module forms remain. Remote build and workflow review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
