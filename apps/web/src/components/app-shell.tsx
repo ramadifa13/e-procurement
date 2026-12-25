@@ -112,8 +112,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/dashboard" className={`flex items-center gap-3 text-lg font-bold text-white ${collapsed ? 'lg:justify-center' : ''}`} title="E-Procurement">
             <span className="rounded-lg bg-teal-600 p-2 text-sm">EP</span><span className={collapsed ? 'lg:hidden' : ''}>E-Procurement</span>
           </Link>
-          <button className="hidden rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:block" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? '»' : '«'}</button>
-          <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
+          <button type="button" className="hidden rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white lg:block" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? '»' : '«'}</button>
+          <button type="button" className="lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu" title="Close menu">
             <X />
           </button>
         </div>
@@ -184,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
       <div className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-white px-5 lg:px-10">
-        <button className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
+        <button type="button" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu" title="Open menu">
           <Menu />
         </button>
         <span className="hidden font-semibold lg:block">Integrated Procurement Management</span>

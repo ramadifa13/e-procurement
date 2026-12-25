@@ -160,7 +160,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
 - [~] Loading skeleton, loading animation, empty state, error state, and toast notification exist. Shared API now renders Zod field/form errors as readable messages, and document download avoids asynchronous pop-up blocking; remaining page-level interaction review remains open.
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
-- [ ] Tooltip coverage for icon-only actions.
+- [~] Icon-only navigation, notifications, search-clear and record action controls have accessible labels and native title tooltips; remaining icon controls and visual review are open.
 - [ ] Clear hover, focus, disabled, active, and validation states for every interactive control.
 - [~] Shared date formatter uses dd MMMM yyyy, HH:mm:ss; record, document, invoice, receipt, vendor, and admin views now use it. Remaining date displays and deployed visual review are open.
 - [ ] Accessibility review for labels, keyboard navigation, focus order, contrast, and ARIA names.
