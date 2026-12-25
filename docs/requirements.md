@@ -156,7 +156,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 ### C. Shared interaction requirements
 
-- [~] Tables use search, filters, sorting, pagination, responsive overflow, and row action menus.
+- [~] Shared record tables use database-backed search, status filters, sorting across all pages, pagination, responsive overflow, and row action menus. Other tables and final interaction review remain open.
 - [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
 - [~] Loading skeleton, loading animation, empty state, error state, and toast notification.
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
@@ -218,6 +218,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Notification source batch `253c597`: queued email delivery with claim/retry state and provider idempotency via the existing daily cron. Migration `20261226050000_notification_email` applied successfully through the remote Vercel Sandbox to isolated Supabase test. Vercel build pending due to the account build rate limit; sender/API key are not yet configured, so live email sending is unverified.
 - Backup and restore runbook covers PostgreSQL, private Storage objects, checksums, isolated rehearsal, and production recovery safeguards. Procedure is not yet exercised; it does not establish a successful recovery result.
 - Private Storage archive utility now supports backup and isolated-target restore with per-file checksums and target confirmation. It has not been run; recovery remains unverified.
+- Shared module list sort is now applied by Prisma before pagination, with a stable ID tie-break and validation for sort/status/search parameters. Remote build and interactive verification are pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

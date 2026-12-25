@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MoreHorizontal, Plus, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -59,7 +59,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
     let active = true;
     setLoading(true);
     api<{ items: RecordItem[]; total: number }>(
-      `/records/${module}?page=${page}&pageSize=20&search=${encodeURIComponent(search)}&status=${status}`
+      `/records/${module}?page=${page}&pageSize=20&search=${encodeURIComponent(search)}&status=${status}&sort=${sort}`
     )
       .then((data) => {
         if (active) {
@@ -77,20 +77,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
     return () => {
       active = false;
     };
-  }, [module, page, search, status]);
-  const sortedItems = useMemo(
-    () =>
-      [...items].sort((a, b) => {
-        const direction = sort.endsWith('asc') ? 1 : -1;
-        const value = sort.startsWith('title')
-          ? a.title.localeCompare(b.title)
-          : sort.startsWith('number')
-            ? a.number.localeCompare(b.number)
-            : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-        return value * direction;
-      }),
-    [items, sort]
-  );
+  }, [module, page, search, status, sort]);
   return (
     <>
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -153,7 +140,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
             aria-label="Sort records"
             className="field h-11 md:w-48"
             value={sort}
-            onChange={(event) => setSort(event.target.value)}
+            onChange={(event) => { setSort(event.target.value); setPage(1); }}
           >
             <option value="created-desc">Newest first</option>
             <option value="created-asc">Oldest first</option>
@@ -172,7 +159,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
           <div role="alert" className="p-8 text-center text-red-700">
             {error}
           </div>
-        ) : sortedItems.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="p-14 text-center">
             <p className="font-medium text-slate-700">No records found</p>
             <p className="mt-1 text-sm text-slate-500">Try changing the search or status filter.</p>
@@ -190,7 +177,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {sortedItems.map((item) => (
+                {items.map((item) => (
                   <tr key={item.id} className="transition-colors hover:bg-teal-50/30">
                     <td className="px-5 py-4 font-semibold text-teal-700">{item.number}</td>
                     <td className="max-w-xs px-5 py-4 font-medium text-slate-800">{item.title}</td>

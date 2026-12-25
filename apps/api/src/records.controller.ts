@@ -20,7 +20,7 @@ export class RecordsController {
   }
 
   @Get(':module')
-  list(@Req() request: AuthRequest, @Param('module') module: string, @Query() query: { search?: string; status?: RecordStatus; page?: string; pageSize?: string }) {
+  list(@Req() request: AuthRequest, @Param('module') module: string, @Query() query: { search?: string; status?: RecordStatus; page?: string; pageSize?: string; sort?: string }) {
     return this.records.list(request.profile, this.check(request, module, 'read'), query);
   }
 

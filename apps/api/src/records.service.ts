@@ -23,11 +23,18 @@ export class RecordsService {
     return where;
   }
 
-  async list(profile: UserProfile, module: ModuleName, query: { search?: string; status?: RecordStatus; page?: string; pageSize?: string }) {
+  async list(profile: UserProfile, module: ModuleName, query: { search?: string; status?: RecordStatus; page?: string; pageSize?: string; sort?: string }) {
+    if (query.search && query.search.length > 200) throw new BadRequestException('Search is too long');
+    if (query.status && !Object.values(RecordStatus).includes(query.status)) throw new BadRequestException('Unknown record status');
+    const allowedSorts = ['created-desc', 'created-asc', 'title-asc', 'title-desc', 'number-asc', 'number-desc'] as const;
+    if (query.sort && !allowedSorts.includes(query.sort as typeof allowedSorts[number])) throw new BadRequestException('Unknown sort order');
+    const sort = query.sort ?? 'created-desc';
+    const direction = sort.endsWith('asc') ? 'asc' : 'desc';
+    const orderBy: Prisma.ProcurementRecordOrderByWithRelationInput[] = [sort.startsWith('title') ? { title: direction } : sort.startsWith('number') ? { number: direction } : { createdAt: direction }, { id: 'asc' }];
     const page = Math.max(1, Number(query.page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(query.pageSize) || 20));
     const where: Prisma.ProcurementRecordWhereInput = { AND: [this.scope(profile, module), query.search ? { OR: [{ title: { contains: query.search, mode: 'insensitive' } }, { number: { contains: query.search, mode: 'insensitive' } }] } : {}, query.status ? { status: query.status } : {}] };
-    const [items, total] = await prisma.$transaction([prisma.procurementRecord.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, include: { vendor: profile.role === 'VENDOR' && ['rfqs', 'tenders'].includes(module) ? false : { select: { name: true } }, division: { select: { name: true, code: true } }, category: { select: { name: true, kind: true } } } }), prisma.procurementRecord.count({ where })]);
+    const [items, total] = await prisma.$transaction([prisma.procurementRecord.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize, include: { vendor: profile.role === 'VENDOR' && ['rfqs', 'tenders'].includes(module) ? false : { select: { name: true } }, division: { select: { name: true, code: true } }, category: { select: { name: true, kind: true } } } }), prisma.procurementRecord.count({ where })]);
     return { items: profile.role === 'VENDOR' && ['rfqs', 'tenders'].includes(module) ? items.map(item => ({ ...item, vendorId: item.vendorId === profile.vendorId ? item.vendorId : null })) : items, total, page, pageSize };
   }
 
