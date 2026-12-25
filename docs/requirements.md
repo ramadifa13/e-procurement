@@ -209,5 +209,7 @@ Record: checkpoint, commit SHA, environment/URL, CI run link, checks and results
 
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
-- Current result: the Actions UI still exposes only the original `bdc7fab` run as queued/in progress; no result is recorded as passed.
-- Pending: resolve GitHub Actions execution/visibility, provide deployed `PLAYWRIGHT_BASE_URL` and seeded E2E credential, then run Checkpoint A before Phase 2 and Checkpoint B after the redesign.
+- Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
+- Latest Vercel commit status for `2fbfc1d`: [deployment failed](https://vercel.com/rama-9abb/e-procurement/J2Ac2C7jDsin96Xko2cUrzga4ECG). GitHub exposes only the failure status and an inspect command; the Vercel build log has not been obtained, so the cause is unconfirmed.
+- CI source fix (pending remote verification): run the production build, which generates the Prisma client and compiles workspace packages, before lint/typecheck/test. A successful run on the new revision is required to close this item.
+- Pending: obtain Vercel deployment logs or dashboard access, provide a deployed isolated test URL and seeded E2E credential for the browser job, then run Checkpoint A after Phase 1 implementation is complete. Checkpoint B remains pending after the redesign.
