@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 
 export function ConfirmationDialog({
@@ -25,8 +25,10 @@ export function ConfirmationDialog({
   onCancel: () => void;
   children?: React.ReactNode;
 }) {
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
+    cancelButtonRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !busy) onCancel();
     };
@@ -74,7 +76,7 @@ export function ConfirmationDialog({
         </div>
         {children}
         <div className="mt-6 flex justify-end gap-3">
-          <button type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
+          <button ref={cancelButtonRef} type="button" className="btn-secondary" onClick={onCancel} disabled={busy}>
             {cancelLabel}
           </button>
           <button
