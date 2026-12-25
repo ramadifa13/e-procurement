@@ -18,7 +18,7 @@ export class ContractsController {
   private require(request: AuthRequest, roles: string[]) { if (request.profile.role !== 'SUPER_ADMIN' && !roles.includes(request.profile.role)) throw new ForbiddenException(); }
 
   private async contract(request: AuthRequest, id: string) {
-    const contract = await prisma.procurementRecord.findUnique({ where: { id }, include: { milestones: { orderBy: { dueAt: 'asc' } }, obligations: { orderBy: { dueAt: 'asc' } }, addenda: { orderBy: { createdAt: 'desc' } }, vendor: true } });
+    const contract = await prisma.procurementRecord.findUnique({ where: { id }, include: { milestones: { orderBy: { dueAt: 'asc' } }, obligations: { orderBy: { dueAt: 'asc' } }, addenda: { orderBy: { createdAt: 'desc' } }, children: { where: { type: 'contracts' }, select: { id: true, number: true, status: true, startsAt: true, dueAt: true }, orderBy: { createdAt: 'desc' } }, vendor: true } });
     if (!contract || contract.type !== 'contracts') throw new NotFoundException('Contract not found');
     if (request.profile.role === 'VENDOR' && contract.vendorId !== request.profile.vendorId) throw new ForbiddenException();
     this.require(request, ['LEGAL', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'VENDOR', 'MANAGEMENT', 'AUDITOR']);

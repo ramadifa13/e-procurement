@@ -100,7 +100,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 11 — Contract Management [~]
 
 - [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
-- [ ] Renewal workflow, file verification, and responsive UI review.
+- [~] Renewal API exists and the contract detail now exposes a renewal form and links to successor contracts; Vercel build and complete renewal/file verification source audit plus responsive review remain open.
 
 #### 12 — Goods and Service Receipt [~]
 
@@ -125,7 +125,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 16 — System Administration [~]
 
 - [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
-- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in source, awaiting remote migration/build. Email delivery, backup/restore and administration source audit remain open.
+- [~] User invite, RBAC, activate/deactivate controls, approval rules, audit and private storage upload/download audit are implemented (`b651d21`, `8e64d13`, `371e73a`). Configurable PO, contract, and BAST templates are implemented in `5370271`; migration applied remotely, but Vercel build was rate-limited. Email delivery, backup/restore and administration source audit remain open.
 
 ### D. Phase 1 source and deployment acceptance
 
@@ -213,7 +213,8 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Tender source batch `8c4b560`: scheduled registration/bidding start, publication timestamp, document requirement at publication, and tender detail schedule display. [Vercel build](https://vercel.com/rama-9abb/e-procurement/EphETftcmQHECX8C3DHFN1oRbE4r) succeeded. Interactive behavior remains unverified.
 - Evaluation source batch `e2aff7a`: required evaluation minutes plus document upload before approval and minutes on detail. [Vercel build](https://vercel.com/rama-9abb/e-procurement/9oX3fMKUM2o4dUjjtTz9gpZdx875) succeeded; interactive behavior remains unverified.
 - Sourcing detail batch `c336383`: officer recipient selector, private/public message labels, and award result banner with role-scoped vendor disclosure. [Vercel build](https://vercel.com/rama-9abb/e-procurement/HUxJV7cnaHhLfrPLfe6Am6giscGc) succeeded; interactive behavior remains unverified.
-- Current administration source batch: configurable document templates for PO, contract and BAST with one active template per kind, admin editor, print preview, audit events and a new migration. Remote migration and Vercel build pending.
+- Administration source batch `5370271`: configurable document templates for PO, contract and BAST with one active template per kind, admin editor, print preview, audit events and migration `20261226040000_document_templates`. Remote Vercel Sandbox `prisma migrate deploy` applied the migration successfully to the user-confirmed isolated Supabase test project. GitHub Vercel status for this commit is `failure` with `upgradeToPro=build-rate-limit`; there is no build result for this revision. Do not count it as deployed verification.
+- Current contract source batch: renewal form and successor registry in contract detail. Build pending after commit/push.
 - Remote gate infrastructure: CI workflow added in `bdc7fab`; browser configuration hardening added in `e241aa7`.
 - Environment: GitHub Actions for `main`; no successful run is currently available for either checkpoint.
 - Latest inspected run: [CI 51835567146](https://github.com/ramadifa13/e-procurement/actions/runs/51835567146) for `2fbfc1d` failed in `pnpm lint`: the database package imported `PrismaClient` before `prisma generate`. Typecheck, tests, build, and browser job were skipped. This run is failure evidence, not a passed gate.
