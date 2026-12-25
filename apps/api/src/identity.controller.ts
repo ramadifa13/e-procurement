@@ -6,7 +6,7 @@ import type { Request } from 'express';
 import { AuthGuard, AuthRequest, supabaseAdmin, verifiedUser } from './auth.guard';
 
 const staffRoles = z.enum(['REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'FINANCE', 'WAREHOUSE', 'LEGAL', 'MANAGEMENT', 'AUDITOR']);
-const userInput = z.object({ email: z.string().email(), name: z.string().trim().min(2), role: staffRoles, divisionId: z.string().uuid().optional() });
+const userInput = z.object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(2), role: staffRoles, divisionId: z.string().uuid().optional() }).refine(value => value.role !== 'REQUESTER' || !!value.divisionId, 'Requester requires a division');
 const vendorInput = z.object({ name: z.string().trim().min(2), taxId: z.string().trim().min(3).optional(), address: z.string().trim().min(5).optional(), phone: z.string().trim().min(5).optional() });
 
 @ApiTags('identity')
@@ -42,18 +42,14 @@ export class IdentityController {
     if (request.profile.role !== 'SUPER_ADMIN') throw new ForbiddenException();
     const parsed = userInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    if (await prisma.userProfile.findUnique({ where: { email: parsed.data.email }, select: { id: true } })) throw new ConflictException('User email already exists');
     const { data, error } = await supabaseAdmin().auth.admin.inviteUserByEmail(parsed.data.email, { data: { display_name: parsed.data.name } });
     if (error || !data.user) throw new BadRequestException(error?.message ?? 'Unable to invite user');
-    try {
-      return await prisma.$transaction(async tx => {
-        const profile = await tx.userProfile.create({ data: { id: data.user!.id, ...parsed.data } });
-        await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_USER', entity: 'user', entityId: profile.id, after: { role: profile.role, email: profile.email } } });
-        return profile;
-      });
-    } catch (error) {
-      await supabaseAdmin().auth.admin.deleteUser(data.user.id);
-      throw error;
-    }
+    return prisma.$transaction(async tx => {
+      const profile = await tx.userProfile.create({ data: { id: data.user!.id, ...parsed.data } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_USER', entity: 'user', entityId: profile.id, after: { role: profile.role, email: profile.email } } });
+      return profile;
+    });
   }
 
   @Patch('users/:id')
@@ -66,6 +62,7 @@ export class IdentityController {
     if (!current) throw new NotFoundException('User not found');
     if (current.role === 'SUPER_ADMIN' || id === request.profile.id) throw new ForbiddenException('Cannot modify a super administrator account');
     if (current.role === 'VENDOR' && parsed.data.role) throw new BadRequestException('Vendor roles are linked to vendor profiles');
+    if ((parsed.data.role ?? current.role) === 'REQUESTER' && !(parsed.data.divisionId ?? current.divisionId)) throw new BadRequestException('Requester requires a division');
     return prisma.$transaction(async tx => {
       const updated = await tx.userProfile.update({ where: { id }, data: parsed.data });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_USER', entity: 'user', entityId: id, before: { role: current.role, active: current.active }, after: { role: updated.role, active: updated.active } } });
