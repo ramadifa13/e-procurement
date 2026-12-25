@@ -242,6 +242,9 @@ model SourcingMessage {
   author UserProfile @relation("SourcingAuthor", fields: [authorId], references: [id])
   kind String
   body String @db.Text
+  meetingAt DateTime?
+  location String?
+  attendees Json?
   replyToId String? @db.Uuid
   replyTo SourcingMessage? @relation("SourcingReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies SourcingMessage[] @relation("SourcingReplies")

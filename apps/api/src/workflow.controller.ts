@@ -156,13 +156,13 @@ export class WorkflowController {
   @Post('tenders/:id/minutes')
   async createTenderMinutes(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(request.profile.role)) throw new ForbiddenException();
-    const parsed = z.object({ body: z.string().trim().min(10).max(20000), replyToId: z.string().uuid().nullable().optional() }).safeParse(body);
+    const parsed = z.object({ body: z.string().trim().min(10).max(20000), meetingAt: z.coerce.date().optional(), location: z.string().trim().max(300).optional(), attendees: z.array(z.string().trim().min(2).max(200)).max(200).default([]), replyToId: z.string().uuid().nullable().optional() }).safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const tender = await this.records.get(request.profile, 'tenders', id);
     if (!['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(tender.status)) throw new ConflictException('Minutes require a published tender');
     const item = await prisma.$transaction(async tx => {
-      const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: 'MINUTES', body: parsed.data.body, replyToId: parsed.data.replyToId ?? null } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id } } });
+      const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: 'MINUTES', body: parsed.data.body, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendees: parsed.data.attendees, replyToId: parsed.data.replyToId ?? null } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendeeCount: parsed.data.attendees.length } } });
       return minutes;
     });
     return item;
