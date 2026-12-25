@@ -35,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   >({});
   const [error, setError] = useState('');
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
   useEffect(() => {
     void supabase()
       .auth.getSession()
@@ -56,6 +57,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       });
   }, [router]);
+  useEffect(() => {
+    if (!ready) return;
+    void api<{ readAt: string | null }[]>('/operations/notifications')
+      .then(items => setUnreadNotifications(items.filter(item => !item.readAt).length))
+      .catch(() => setUnreadNotifications(0));
+  }, [ready]);
   if (error)
     return (
       <div className="mx-auto mt-24 max-w-lg rounded-xl border bg-white p-8">
@@ -181,8 +188,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
         <span className="hidden font-semibold lg:block">Integrated Procurement Management</span>
         <div className="flex items-center gap-4">
-          <Link href="/notifications" aria-label="Notifications" title="Notifications" className="btn-icon">
+          <Link href="/notifications" aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`} title="Notifications" className="btn-icon relative">
             <Bell size={20} />
+            {unreadNotifications > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-5 text-white">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
           </Link>
           <button
             className="btn-secondary px-3 py-2 text-sm"
