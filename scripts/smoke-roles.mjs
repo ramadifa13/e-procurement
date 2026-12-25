@@ -20,6 +20,21 @@ const access = {
   VENDOR: 'rfqs tenders orders contracts invoices',
 };
 const modules = access.SUPER_ADMIN.split(' ');
+const writeAccess = {
+  SUPER_ADMIN: access.SUPER_ADMIN,
+  REQUESTER: 'requisitions',
+  PROCUREMENT_OFFICER: 'planning rfqs tenders orders performance',
+  PROCUREMENT_MANAGER: 'planning',
+  TENDER_COMMITTEE: 'tenders evaluations',
+  FINANCE: 'invoices',
+  WAREHOUSE: 'receipts',
+  LEGAL: 'contracts',
+  MANAGEMENT: '',
+  AUDITOR: '',
+  VENDOR: 'invoices',
+};
+const mode = process.env.SMOKE_PERMISSION_MODE ?? 'both';
+if (!['read', 'write', 'both'].includes(mode)) throw new Error('SMOKE_PERMISSION_MODE must be read, write, or both');
 
 async function signIn(role) {
   const email = `eproc-test-${role.toLowerCase().replaceAll('_', '-')}@${domain}`;
@@ -51,16 +66,33 @@ for (const [role, allowedList] of Object.entries(access)) {
   if (capabilitiesResponse.status !== 200) throw new Error(`${role}: capabilities returned ${capabilitiesResponse.status}`);
   const capabilities = await capabilitiesResponse.json();
   const allowed = new Set(allowedList.split(' '));
+  const writable = new Set(writeAccess[role].split(' ').filter(Boolean));
   for (const module of modules) {
     const expected = allowed.has(module);
     if (capabilities[module]?.read !== expected) throw new Error(`${role}: ${module} capability mismatch`);
-    const response = await get(`/records/${module}?pageSize=1`, token);
-    const expectedStatus = expected ? 200 : 403;
-    if (response.status !== expectedStatus) {
-      const body = await response.text();
-      throw new Error(`${role}: GET ${module} expected ${expectedStatus}, got ${response.status}: ${body.slice(0, 300)}`);
+    if (capabilities[module]?.write !== writable.has(module)) throw new Error(`${role}: ${module} write capability mismatch`);
+    if (mode !== 'write') {
+      const response = await get(`/records/${module}?pageSize=1`, token);
+      const expectedStatus = expected ? 200 : 403;
+      if (response.status !== expectedStatus) {
+        const body = await response.text();
+        throw new Error(`${role}: GET ${module} expected ${expectedStatus}, got ${response.status}: ${body.slice(0, 300)}`);
+      }
+    }
+    if (mode !== 'read') {
+      // A valid but nonexistent UUID exercises the write guard without changing data.
+      const response = await fetch(`${base}/records/${module}/00000000-0000-0000-0000-000000000000`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const expectedStatus = writable.has(module) ? 404 : 403;
+      if (response.status !== expectedStatus) {
+        const body = await response.text();
+        throw new Error(`${role}: PATCH ${module} expected ${expectedStatus}, got ${response.status}: ${body.slice(0, 300)}`);
+      }
     }
   }
-  console.log(`${role}: profile, capabilities, and ${modules.length} module permissions verified`);
+  console.log(`${role}: profile, capabilities, and ${modules.length} module ${mode} permissions verified`);
 }
-console.log(`Verified ${Object.keys(access).length} roles and ${Object.keys(access).length * modules.length} module read permissions.`);
+console.log(`Verified ${Object.keys(access).length} roles and ${Object.keys(access).length * modules.length} module ${mode} permissions.`);
