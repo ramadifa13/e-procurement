@@ -151,6 +151,7 @@ model ProcurementRecord {
   documents Document[]
   bids Bid[]
   receipts Receipt[]
+  receiptCertificate ReceiptCertificate?
   invoices Invoice[]
   milestones ContractMilestone[]
   obligations ContractObligation[]
@@ -268,6 +269,17 @@ model Receipt {
   returnedById String? @db.Uuid
   receivedAt DateTime @default(now())
   @@index([recordId, lineId])
+}
+
+model ReceiptCertificate {
+  id String @id @default(uuid()) @db.Uuid
+  recordId String @unique @db.Uuid
+  record ProcurementRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  number String @unique
+  note String?
+  issuedAt DateTime @default(now())
+  issuedById String @db.Uuid
+  @@index([issuedAt])
 }
 
 model Invoice {

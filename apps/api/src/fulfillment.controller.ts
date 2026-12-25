@@ -28,6 +28,31 @@ export class FulfillmentController {
     return prisma.receipt.findMany({ where: { recordId: id }, include: { line: true }, orderBy: { receivedAt: 'desc' } });
   }
 
+  @Get('orders/:id/bast')
+  async bast(@Req() request: AuthRequest, @Param('id') id: string) {
+    await this.order(request, id);
+    return prisma.receiptCertificate.findUnique({ where: { recordId: id } });
+  }
+
+  @Post('orders/:id/bast')
+  async issueBast(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['SUPER_ADMIN', 'WAREHOUSE', 'PROCUREMENT_MANAGER'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = z.object({ note: z.string().trim().max(2000).optional() }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const order = await tx.procurementRecord.findUnique({ where: { id }, include: { lines: true } });
+      if (!order || order.type !== 'orders') throw new NotFoundException('Purchase order not found');
+      const receipts = await tx.receipt.findMany({ where: { recordId: id, accepted: true, returned: false } });
+      const complete = order.lines.every(line => receipts.filter(item => item.lineId === line.id).reduce((sum, item) => sum + Number(item.quantity), 0) >= Number(line.quantity) - 0.0001);
+      if (!complete) throw new ConflictException('All ordered quantities must be accepted before issuing BAST');
+      const existing = await tx.receiptCertificate.findUnique({ where: { recordId: id } });
+      if (existing) throw new ConflictException('BAST already issued for this order');
+      const certificate = await tx.receiptCertificate.create({ data: { recordId: id, number: `BAST-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, note: parsed.data.note, issuedById: request.profile.id } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'ISSUE_BAST', entity: 'receiptCertificate', entityId: certificate.id, after: { orderId: id } } });
+      return certificate;
+    });
+  }
+
   @Post('orders/:id/receipts')
   async receive(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     if (!['SUPER_ADMIN', 'WAREHOUSE'].includes(request.profile.role)) throw new ForbiddenException();
