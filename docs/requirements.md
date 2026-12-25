@@ -79,12 +79,12 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 07 — E-Sourcing and RFQ [~]
 
 - [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation.
-- [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references; Vercel build and remaining multi-vendor source review are open.
+- [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner. Reply targets are constrained to the same vendor thread or public messages; public messages cannot reference private threads. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references; Vercel build and remaining multi-vendor review are open.
 
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Complete tender source audit remains open.
+- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Minutes replies now require public minutes in the same tender. Complete tender source and deployed audit remain open.
 
 #### 09 — Bid Evaluation [~]
 

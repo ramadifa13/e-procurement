@@ -110,7 +110,7 @@ export class WorkflowController {
         where: {
           id: parsed.data.replyToId,
           recordId: id,
-          ...(vendorId ? { OR: [{ vendorId }, { vendorId: null }] } : {}),
+          ...(vendorId ? { OR: [{ vendorId }, { vendorId: null }] } : { vendorId: null }),
         },
       });
       if (!parent) throw new BadRequestException('Reply target is not part of this thread');
@@ -160,6 +160,10 @@ export class WorkflowController {
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const tender = await this.records.get(request.profile, 'tenders', id);
     if (!['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(tender.status)) throw new ConflictException('Minutes require a published tender');
+    if (parsed.data.replyToId) {
+      const parent = await prisma.sourcingMessage.findFirst({ where: { id: parsed.data.replyToId, recordId: id, vendorId: null, kind: 'MINUTES' }, select: { id: true } });
+      if (!parent) throw new BadRequestException('Reply target must be public minutes from this tender');
+    }
     const item = await prisma.$transaction(async tx => {
       const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: 'MINUTES', body: parsed.data.body, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendees: parsed.data.attendees, replyToId: parsed.data.replyToId ?? null } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendeeCount: parsed.data.attendees.length } } });
