@@ -38,10 +38,13 @@ export function DocumentPanel({ target, editable, purpose, onUploaded, contractD
   }
 
   async function download(id: string) {
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
     try {
       const result = await api<{ url: string }>(`/documents/${id}/download`);
-      window.open(result.url, '_blank', 'noopener,noreferrer');
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Download failed'); }
+      if (tab) tab.location.href = result.url;
+      else window.location.assign(result.url);
+    } catch (error) { tab?.close(); toast.error(error instanceof Error ? error.message : 'Download failed'); }
   }
 
   async function submitReview() {

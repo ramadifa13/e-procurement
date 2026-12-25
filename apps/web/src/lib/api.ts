@@ -5,6 +5,21 @@ export const supabase = () =>
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
+function responseError(payload: unknown, status: number): string {
+  if (!payload || typeof payload !== 'object') return `Request failed (${status})`;
+  const message = (payload as { message?: unknown }).message;
+  if (typeof message === 'string') return message;
+  if (Array.isArray(message)) return message.map(String).join('; ');
+  if (message && typeof message === 'object') {
+    const details = message as { formErrors?: unknown; fieldErrors?: Record<string, unknown> };
+    const form = Array.isArray(details.formErrors) ? details.formErrors.map(String) : [];
+    const fields = details.fieldErrors && typeof details.fieldErrors === 'object'
+      ? Object.entries(details.fieldErrors).flatMap(([name, errors]) => Array.isArray(errors) ? errors.map(error => `${name}: ${String(error)}`) : [])
+      : [];
+    if (form.length || fields.length) return [...form, ...fields].join('; ');
+  }
+  return `Request failed (${status})`;
+}
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
@@ -18,7 +33,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || `Request failed (${response.status})`);
+    throw new Error(responseError(error, response.status));
   }
   return response.json() as Promise<T>;
 }
@@ -27,7 +42,7 @@ export async function downloadApi(path: string, filename: string) {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
   const response = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${data.session.access_token}` } });
-  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  if (!response.ok) throw new Error(responseError(await response.json().catch(() => ({})), response.status));
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a'); link.href = url; link.download = filename; link.click();

@@ -158,7 +158,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 - [~] Shared record tables use database-backed search, status filters, sorting across all pages, pagination, responsive overflow, and row action menus. Other tables and final interaction review remain open.
 - [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
-- [~] Loading skeleton, loading animation, empty state, error state, and toast notification.
+- [~] Loading skeleton, loading animation, empty state, error state, and toast notification exist. Shared API now renders Zod field/form errors as readable messages, and document download avoids asynchronous pop-up blocking; remaining page-level interaction review remains open.
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
 - [ ] Tooltip coverage for icon-only actions.
 - [ ] Clear hover, focus, disabled, active, and validation states for every interactive control.
@@ -238,6 +238,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Award and PO conversion now recheck winning supplier approval, category, blacklist, and current documents at decision time, so later eligibility changes cannot silently produce a new order. Remote build/workflow review remain pending.
 - Dashboard aggregation now filters by readable module and vendor opportunity visibility; budget totals are hidden for roles without planning/budget access, and pending approval counts exclude future steps. Current remote build and role review remain pending.
 - Annual PO chart now reads the full current/prior-two-year window instead of reusing only the last 12 months. Current remote build and visual review remain pending.
+- Shared API error handling now extracts form and field messages from validation responses, and signed document downloads reserve their browser tab synchronously. Remote build and interactive review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
