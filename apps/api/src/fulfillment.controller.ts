@@ -4,6 +4,7 @@ import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
 import { AuthGuard, AuthRequest } from './auth.guard';
 import { calculateOrderTotal } from './workflow.math';
+import { can } from './permissions';
 
 const receiptInput = z.object({ lineId: z.string().uuid(), quantity: z.number().positive(), accepted: z.boolean(), discrepancy: z.string().trim().min(3).optional(), trackingNumber: z.string().trim().max(120).optional(), deliveredAt: z.coerce.date().optional() }).refine(value => value.accepted || !!value.discrepancy, 'Discrepancy required for rejected goods');
 const invoiceInput = z.object({ orderId: z.string().uuid(), number: z.string().trim().min(3).max(80), amount: z.number().positive(), dueAt: z.coerce.date() });
@@ -17,7 +18,7 @@ export class FulfillmentController {
   private async order(request: AuthRequest, id: string) {
     const order = await prisma.procurementRecord.findUnique({ where: { id }, include: { lines: true } });
     if (!order || order.type !== 'orders') throw new NotFoundException('Purchase order not found');
-    if (request.profile.role === 'VENDOR' && order.vendorId !== request.profile.vendorId) throw new ForbiddenException();
+    if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || order.vendorId !== request.profile.vendorId)) throw new ForbiddenException();
     if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'WAREHOUSE', 'VENDOR', 'MANAGEMENT', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
     return order;
   }
@@ -89,7 +90,7 @@ export class FulfillmentController {
 
   @Get('invoices')
   invoices(@Req() request: AuthRequest) {
-    if (!['SUPER_ADMIN', 'VENDOR', 'FINANCE', 'PROCUREMENT_MANAGER', 'MANAGEMENT', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+    if (!can(request.profile.role, 'invoices', 'read')) throw new ForbiddenException();
     return prisma.invoice.findMany({ where: request.profile.role === 'VENDOR' ? { record: { vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : {}, include: { record: { select: { number: true, title: true, vendorId: true } } }, orderBy: { createdAt: 'desc' }, take: 100 });
   }
 
@@ -110,6 +111,7 @@ export class FulfillmentController {
 
   @Get('invoices/:id')
   async invoice(@Req() request: AuthRequest, @Param('id') id: string) {
+    if (!can(request.profile.role, 'invoices', 'read')) throw new ForbiddenException();
     const invoice = await prisma.invoice.findUnique({ where: { id }, include: { record: { include: { lines: true } }, documents: true } });
     if (!invoice) throw new NotFoundException();
     await this.order(request, invoice.recordId);

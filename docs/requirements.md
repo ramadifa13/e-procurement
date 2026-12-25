@@ -110,7 +110,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 13 — Invoice Management [~]
 
 - [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
-- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`); complete vendor-to-finance source audit remains open.
+- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads now use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Remaining vendor-to-finance source/deployed audit remains open.
 
 #### 14 — Vendor Performance [~]
 
@@ -227,6 +227,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Targeted remote build on Vercel Sandbox `sbx_jsMJlOcmYKATRA1II0KWhT2x95Ok` for revision `554e139` ran `pnpm build` and finished exit code 0. It generated Prisma Client and built the database, Nest API and Next web packages. Only public Supabase build variables were supplied. This is compilation evidence for that revision, not a successful Vercel deployment or workflow verification. The targeted build was justified by three applied migrations and the continuing deployment rate limit.
 - Reporting chart source batch: division/category value and module count charts use the existing filtered overview data, with empty states and tables retained. Remote build and visual review remain pending.
 - Workspace shell source review fixed the collapsed-desktop to mobile transition so menu labels and width remain available; active links now expose `aria-current`. Responsive visual review remains pending.
+- Invoice RBAC source review aligned list, detail, document, and menu permissions and rejected vendor access where both profile and record vendor IDs are null. Remote build and role-scoped deployed checks remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

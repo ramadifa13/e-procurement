@@ -23,9 +23,9 @@ export class DocumentsController {
     if (data.invoiceId) {
       const invoice = await prisma.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: true } });
       if (!invoice) throw new NotFoundException();
-      const vendorOwns = request.profile.role === 'VENDOR' && invoice.record.vendorId === request.profile.vendorId;
+      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && invoice.record.vendorId === request.profile.vendorId;
       const finance = ['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role);
-      if (!vendorOwns && !finance && !['PROCUREMENT_MANAGER', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+      if (!can(request.profile.role, 'invoices', 'read') || (request.profile.role === 'VENDOR' && !vendorOwns)) throw new ForbiddenException();
       if (write && !((data.purpose === 'INVOICE' && invoice.status === 'SUBMITTED' && (vendorOwns || finance)) || (data.purpose === 'PAYMENT_PROOF' && invoice.status === 'APPROVED' && finance))) throw new ForbiddenException();
       return;
     }
@@ -35,7 +35,7 @@ export class DocumentsController {
       const module = record.type as ModuleName;
       const evaluationAuthor = write && record.type === 'evaluations' && record.status === 'IN_REVIEW' && record.ownerId === request.profile.id && ['PROCUREMENT_OFFICER', 'TENDER_COMMITTEE', 'SUPER_ADMIN'].includes(request.profile.role);
       if (!evaluationAuthor && !can(request.profile.role, module, write ? 'write' : 'read')) throw new ForbiddenException();
-      if (request.profile.role === 'VENDOR' && record.vendorId !== request.profile.vendorId) {
+      if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || record.vendorId !== request.profile.vendorId)) {
         const visibleStatus = ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(record.status);
         const mode = record.data && typeof record.data === 'object' && !Array.isArray(record.data) ? record.data.mode : undefined;
         const openTender = record.type === 'tenders' && mode === 'OPEN' && visibleStatus;

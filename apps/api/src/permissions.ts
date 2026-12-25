@@ -9,7 +9,7 @@ export const modules = {
   orders: { read: ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'WAREHOUSE', 'LEGAL', 'VENDOR', 'MANAGEMENT', 'AUDITOR'], write: ['PROCUREMENT_OFFICER'] },
   contracts: { read: ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'LEGAL', 'VENDOR', 'MANAGEMENT', 'AUDITOR'], write: ['LEGAL'] },
   receipts: { read: ['WAREHOUSE', 'PROCUREMENT_OFFICER', 'FINANCE', 'AUDITOR'], write: ['WAREHOUSE'] },
-  invoices: { read: ['FINANCE', 'PROCUREMENT_OFFICER', 'VENDOR', 'MANAGEMENT', 'AUDITOR'], write: ['VENDOR', 'FINANCE'] },
+  invoices: { read: ['FINANCE', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'VENDOR', 'MANAGEMENT', 'AUDITOR'], write: ['VENDOR', 'FINANCE'] },
   performance: { read: ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'MANAGEMENT', 'AUDITOR'], write: ['PROCUREMENT_OFFICER'] },
 } as const;
 
