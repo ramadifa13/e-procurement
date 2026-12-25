@@ -1,95 +1,183 @@
-# E-Procurement requirements checklist
+# E-Procurement Requirements Checklist
 
-Source of truth: E-ProcurementRevisi.docx (16 modules, 11 roles). This checklist separates implementation status from the original requirements so a checked item always has evidence.
+Source of truth: E-ProcurementRevisi.docx and the active goal objective. This checklist covers both implementation phases and is updated only from verifiable repository, test, or deployment evidence.
 
-Legend: **[x]** implemented and verified, **[~]** core flow exists but the full document scope is not yet verified, **[ ]** not implemented or evidence is missing.
+Status legend:
 
-## Module audit
+- [x] Complete and verified with evidence.
+- [~] Core implementation exists, but the full scope or required verification is still open.
+- [ ] Not implemented or no sufficient evidence.
 
-### [~] 01 — Dashboard Management
-- [x] Procurement value, requisitions, purchase orders, active tenders, expiring contracts, vendors, budget, pending approvals, 12-month chart and recent activity.
-- [ ] Separate yearly chart, complete status monitoring and responsive visual audit.
+## Phase 1 — Functional implementation
 
-### [~] 02 — Procurement Planning
-- [x] Dedicated form, division/category, estimate, funding, schedule, budget check, persistence, statuses and documents.
-- [ ] Full annual realization/allocation controls and module E2E coverage.
+### A. Foundation and architecture
 
-### [~] 03 — Purchase Requisition (PR)
-- [x] Form with specifications, quantity, price, priority, documents, numbering, persistence, submission and approval history.
-- [ ] Complete edit/revision history UI and workflow E2E coverage.
+- [x] pnpm monorepo with modular web, API, and database packages.
+- [x] Next.js + TypeScript + Tailwind frontend.
+- [x] NestJS REST API with Swagger.
+- [x] PostgreSQL/Supabase persistence through Prisma.
+- [x] Vercel serverless catch-all API deployment.
+- [x] Environment-based secrets and .env.example.
+- [x] Prisma schema, migrations, test seed, README, and deployment guide.
+- [~] Full production build and lint evidence must be rerun after the final UI changes.
 
-### [~] 04 — Approval Management
-- [x] Configurable rules, amount/division routing, approve/reject/revision notes, delegation, notifications and audit events.
-- [ ] Evidence for every threshold/routing combination and complete UI workflow coverage.
+### B. Authentication, roles, security, and audit
 
-### [~] 05 — Vendor Management
-- [x] Profiles, categories, legal documents, expiry checks, approval/rejection, blacklist, AVL eligibility and transaction summary.
-- [ ] Complete vendor-history/reporting coverage and responsive workflow audit.
+- [x] Supabase Auth login, registration, vendor onboarding, and session handling.
+- [x] Eleven roles: Super Administrator, Requester, Procurement Officer, Procurement Manager, Tender Committee, Finance, Warehouse/Receiving, Legal, Management, Auditor, Vendor.
+- [x] Backend authorization guards and frontend capability-based navigation.
+- [x] Role-specific data scope and unauthorized request rejection.
+- [x] Zod/class validation and consistent API error handling in implemented endpoints.
+- [x] Audit events for implemented state-changing workflows.
+- [x] Notifications and activity records.
+- [x] Private Supabase Storage with signed upload/download URLs.
+- [~] Complete security review and every role's state-changing workflow test.
 
-### [~] 06 — Vendor Portal
-- [x] Registration, onboarding, profile, private uploads, opportunities, bids, notifications and vendor-scoped record access.
-- [ ] Complete portal workflow E2E coverage and all document/status views.
+### C. Sixteen required modules
 
-### [~] 07 — E-Sourcing & RFQ
-- [x] RFQ creation, eligible invitations, deadlines, bids, comparison/evaluation, award, duplicate protection and clarification/negotiation messages.
-- [ ] Full negotiation/award history UI and multi-vendor isolation E2E test.
+#### 01 — Dashboard Management [~]
 
-### [~] 08 — E-Tendering
-- [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility and audited minutes with meeting metadata.
-- [ ] Complete open/restricted schedule, announcement, attachments and end-to-end tender coverage.
+- [x] Procurement value, budget allocation/spent, approvals, requisitions, orders, tenders, contracts, vendors, recent records.
+- [x] Twelve-month procurement value chart.
+- [ ] Yearly chart, complete status monitoring, and final responsive review.
 
-### [~] 09 — Bid Evaluation
-- [x] Administrative/technical/price scoring, configurable weights, ranking, recommendation, approval, sealed bids and PO conversion.
-- [ ] Evaluation minutes/attachments and full UI E2E coverage.
+#### 02 — Procurement Planning [~]
 
-### [~] 10 — Purchase Order (PO)
-- [x] Conversion, numbering, lines, tax, discount, terms, delivery, editing, approval, dispatch and receipt/invoice integration.
-- [ ] Print/export, cancellation/revision history and complete workflow E2E coverage.
+- [x] Planning form, division/category, estimate, funding, schedule, budget validation, persistence, status, and documents.
+- [ ] Full annual realization/allocation controls and complete workflow E2E test.
 
-### [~] 11 — Contract Management
-- [x] Registry, value/period, milestones, obligations, addenda, verification, termination, expiry monitoring and detail UI.
-- [ ] Renewal workflow, file verification and responsive E2E coverage.
+#### 03 — Purchase Requisition [~]
 
-### [~] 12 — Goods & Service Receipt
-- [x] PO verification, partial/full receipts, line quantities, quality/discrepancy notes and evidence; feeds invoice matching.
-- [ ] Returns, BAST and delivery tracking workflows with dedicated E2E tests.
+- [x] Request form, specifications, quantity, price, priority, documents, numbering, persistence, submission, and approval history.
+- [ ] Complete revision/edit history UI and workflow E2E test.
 
-### [~] 13 — Invoice Management
-- [x] Registration, documents, three-way verification, approval, payment state and paid transition.
-- [ ] Payment proof/history UI and complete vendor-to-finance E2E coverage.
+#### 04 — Approval Management [~]
 
-### [~] 14 — Vendor Performance
-- [x] Configurable weights, scorecards, scores, ranking and review persistence.
-- [ ] Recommendation/history UI and complete calculation/workflow E2E coverage.
+- [x] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit.
+- [ ] Every threshold/routing combination and complete UI workflow test.
 
-### [~] 15 — Reporting & Analytics
-- [x] Date/division/category overview, budgets, vendors, savings, timeline and XLSX/PDF exports.
-- [ ] Browser export verification, complete charts and responsive audit.
+#### 05 — Vendor Management [~]
 
-### [~] 16 — System Administration
-- [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit, REST/Swagger, Auth seed and private Storage.
-- [ ] Templates, email delivery, backup/restore and full administration E2E coverage.
+- [x] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions.
+- [ ] Complete vendor history/reporting and responsive workflow coverage.
 
-## Cross-cutting acceptance
+#### 06 — Vendor Portal [~]
 
-- [x] Supabase Auth, PostgreSQL/Prisma, migrations, private Storage, NestJS serverless API and Swagger.
-- [x] Eleven seeded roles and deployed login/permission smoke checks.
-- [x] Validation, authorization guards, audit events and transactions in implemented workflows.
-- [~] Responsive UI with loading, empty, error, search, filters, pagination, menus and notifications; full page review remains open.
-- [~] Unit, smoke and Playwright role/login tests exist; complete module/workflow integration and E2E coverage remains open.
-- [x] .env.example, migrations, test seed, README and Vercel/Supabase deployment instructions.
+- [x] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records.
+- [ ] Complete portal workflow E2E and all document/status views.
 
-## Verification evidence
+#### 07 — E-Sourcing and RFQ [~]
 
-- API and web typechecks pass.
-- Vercel deployments for commits 72bb4e1, 988e314 and c0a12a4 completed successfully.
-- Live smoke checks passed for planning → PR → RFQ/tender → bids and evaluation → PO → receipt → invoice → paid.
-- Live role smoke checks passed for all 11 roles, including 110 read and 110 write guards. Write checks use nonexistent IDs and do not prove every state-changing workflow.
-- Remaining [~] and [ ] items are intentionally not marked complete until their evidence exists.
+- [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection, clarification, and negotiation messages.
+- [ ] Full negotiation/award history UI and multi-vendor isolation test.
 
-## Next implementation order
+#### 08 — E-Tendering [~]
 
-1. Finish tender attachments/announcement and evaluation minutes.
-2. Add returns/BAST, payment proof/history, contract renewal and PO export/cancellation.
-3. Add module-level integration and Playwright tests for every state-changing workflow and viewport.
-4. Run the complete lint, typecheck, unit, integration, E2E and production-build audit, then change only proven items to [x].
+- [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata.
+- [ ] Open/restricted schedule, announcement, attachment workflow, and complete tender E2E.
+
+#### 09 — Bid Evaluation [~]
+
+- [x] Administrative/technical/price scores, configurable weights, ranking, recommendation, approval, sealed bids, and PO conversion.
+- [ ] Evaluation minutes/attachments and full UI E2E.
+
+#### 10 — Purchase Order [~]
+
+- [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
+- [ ] Print/export, cancellation/revision history, and complete workflow E2E.
+
+#### 11 — Contract Management [~]
+
+- [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
+- [ ] Renewal workflow, file verification, and responsive E2E.
+
+#### 12 — Goods and Service Receipt [~]
+
+- [x] PO verification, partial/full receipt, line quantities, quality/discrepancy notes, evidence, and invoice matching.
+- [ ] Returns, BAST, delivery tracking, and dedicated E2E tests.
+
+#### 13 — Invoice Management [~]
+
+- [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
+- [ ] Payment proof/history UI and complete vendor-to-finance E2E.
+
+#### 14 — Vendor Performance [~]
+
+- [x] Configurable quality/timeliness/price/compliance/service weights, scorecards, scores, ranking, and review persistence.
+- [ ] Recommendation/history UI and complete calculation/workflow E2E.
+
+#### 15 — Reporting and Analytics [~]
+
+- [x] Date/division/category overview, budgets, vendors, savings, timeline, XLSX export, PDF export, and reports page.
+- [ ] Browser export verification, complete chart coverage, and responsive audit.
+
+#### 16 — System Administration [~]
+
+- [x] Users, RBAC, divisions, categories, budgets, approval rules, notifications, audit activity, REST/Swagger, Auth seed, and private Storage.
+- [ ] Configurable templates, email delivery, backup/restore, and complete administration E2E.
+
+### D. Phase 1 testing and acceptance
+
+- [x] Unit tests for permissions, deadlines, bid evaluation, performance calculations, and order totals.
+- [~] Integration/API tests for all state-changing endpoints.
+- [~] Playwright tests for every module, role, workflow, and permission.
+- [x] Deployed role/login smoke tests for all 11 roles.
+- [x] Deployed workflow smoke tests through bidding, paid invoice, vendor review, document access, sourcing messages, and tender minutes.
+- [~] Complete lint, typecheck, production build, and final runtime audit after all changes.
+
+## Phase 2 — Comprehensive UI/UX redesign
+
+### A. Design system and layout
+
+- [x] Shared Tailwind base styles, field, button, card, and enterprise color tokens exist.
+- [x] Responsive workspace layout and mobile navigation exist.
+- [x] Collapsible desktop sidebar with active state and icon titles.
+- [ ] Final design-token audit for spacing, typography, radius, elevation, and color contrast.
+- [ ] Consistent reusable modal, confirmation dialog, tooltip, and table primitives.
+
+### B. Pages to redesign and review
+
+- [x] Login page redesigned with enterprise split layout, branding, benefits, validation, loading, and error states.
+- [ ] Register page.
+- [ ] Vendor onboarding.
+- [ ] Dashboard and charts.
+- [ ] Workspace shell, top bar, notifications, and sidebar.
+- [ ] All 16 module list pages.
+- [ ] All module create/edit forms and dedicated complex-form pages.
+- [ ] All detail, evaluation, contract, receipt, invoice, vendor, report, and administration pages.
+
+### C. Shared interaction requirements
+
+- [~] Tables use search, filters, sorting, pagination, responsive overflow, and row action menus.
+- [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
+- [~] Loading skeleton, loading animation, empty state, error state, and toast notification.
+- [ ] Confirmation dialogs for all destructive or irreversible actions.
+- [ ] Tooltip coverage for icon-only actions.
+- [ ] Clear hover, focus, disabled, active, and validation states for every interactive control.
+- [ ] Date/time display standardized to dd MMMM yyyy, HH:mm:ss.
+- [ ] Accessibility review for labels, keyboard navigation, focus order, contrast, and ARIA names.
+
+### D. Responsive and visual verification
+
+- [ ] Desktop review at standard wide viewport.
+- [ ] Tablet review.
+- [ ] Mobile review.
+- [ ] Visual review of /modules/rfqs/new and all other complex forms.
+- [ ] No overlapping icons/placeholders, clipped tables, broken dialogs, or excessive whitespace.
+- [ ] No functional regression after redesign.
+
+## Evidence and definition of done
+
+- Vercel deployments through commit d27434e completed successfully.
+- API and web typechecks have passed during development; generated build-info files are not tracked as source changes.
+- Live role smoke checks covered all 11 roles, including 110 read and 110 write guard checks. Write checks use nonexistent IDs and are not sufficient proof of every workflow.
+- Remaining [~] and [ ] items are intentionally open until implementation and matching evidence exist.
+- The goal is complete only when every Phase 1 and Phase 2 item is [x], all automated gates pass, and a final visual/regression audit is recorded.
+
+## Execution order
+
+1. Close Phase 1 workflow and integration gaps.
+2. Finish shared UI primitives and redesign every page.
+3. Run desktop/tablet/mobile visual review.
+4. Run lint, typecheck, unit, integration, Playwright, production build, and deployment smoke tests.
+5. Perform the final requirement-by-requirement audit and mark only proven items [x].
