@@ -156,7 +156,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 ### C. Shared interaction requirements
 
-- [~] Shared record tables use database-backed search, status filters, sorting across all pages, pagination, responsive overflow, and row action menus. Other tables and final interaction review remain open.
+- [~] Shared record tables use database-backed search, status filters, sorting across all pages, pagination, responsive overflow, and row action menus. Creation links now appear only when a dedicated creation workflow exists. Other tables and final interaction review remain open.
 - [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
 - [~] Loading skeleton, loading animation, empty state, error state, and toast notification exist. Shared API now renders Zod field/form errors as readable messages, and document download avoids asynchronous pop-up blocking; remaining page-level interaction review remains open.
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
@@ -188,9 +188,9 @@ The evidence below is inherited from the original checklist and has not been ind
 
 1. Review source document, current repository, and deployment errors; plan logical source batches.
 2. Close Phase 1 implementation gaps, including required database migrations, permissions, and workflows.
-3. Review Vercel build and deployed read-only behavior after coherent source batches; resolve failures together.
-4. Finish shared UI primitives and redesign every page; commit and push logical batches.
-5. Audit every active requirement against source and deployment evidence; mark only proven items [x].
+3. Finish shared UI primitives and redesign every page in source; commit and push logical batches. The user will deploy after source changes are complete because the Vercel Free daily deployment limit is exhausted.
+4. Audit every active source requirement against code and available remote build evidence; keep deployment-dependent items open.
+5. After the user deploys the completed source, review deployed behavior and responsive visuals, resolve any failures, and mark only proven items [x].
 
 ### Gap-based roadmap from the current checklist
 
@@ -246,6 +246,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Approval routing source batch: reject overlapping active ranges per module/division/step and prefer a matching division-specific rule over the global default at that step for submissions and evaluations. Remote build and route combination review remain pending.
 - Consolidated remote Vercel Sandbox build for `0439d3f` in session `sbx_NAoKtL9R6DOqKZzQire2GBS1FRSh`, command `cmd_5d69ba7d653a4ab29055dbe7ded5`, finished exit code 0. Prisma generation, database and Nest API builds, and Next production compilation completed. This verifies compilation of the administration, sourcing-thread and approval-routing source batches; production deployment and interactive workflow verification remain open.
 - Dashboard scope follow-up: budget summary requires a Requester division and uses the current budget year; Super Administrator's pending count includes steps they can approve through the override. This source change is after the last remote build and awaits the next consolidated remote gate.
+- Shared record-list source audit found that Receipts showed a "New record" link to a 404 route. Creation belongs to the PO receiving flow; the list now offers creation only for modules with a real dedicated form. This source change is awaiting the next consolidated remote build.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

@@ -30,6 +30,7 @@ const statuses = [
   'CANCELLED',
   'PAID',
 ];
+const creatableModules: ModuleSlug[] = ['planning', 'requisitions', 'rfqs', 'tenders', 'contracts', 'invoices', 'performance'];
 const statusClass = (status: string) =>
   ['APPROVED', 'PAID', 'COMPLETED', 'AWARDED'].includes(status)
     ? 'bg-emerald-50 text-emerald-700'
@@ -86,7 +87,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
           <h1 className="mt-1 text-3xl font-bold">{title}</h1>
           <p className="mt-2 text-slate-500">Manage and track procurement records.</p>
         </div>
-        {canWrite && !['orders', 'evaluations'].includes(module) && (
+        {canWrite && creatableModules.includes(module) && (
           <Link className="btn" href={`/modules/${module}/new`}>
             <Plus size={18} /> New record
           </Link>
@@ -113,8 +114,9 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
               <button
                 type="button"
                 aria-label="Clear search"
+                title="Clear search"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
-                onClick={() => setSearch('')}
+                onClick={() => { setSearch(''); setPage(1); }}
               >
                 <X size={16} />
               </button>
@@ -202,9 +204,13 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
                     </td>
                     <td className="relative px-5 py-4">
                       <button
+                        type="button"
                         aria-label={`Actions for ${item.number}`}
+                        title={`Actions for ${item.number}`}
+                        aria-expanded={menu === item.id}
                         className="rounded-lg p-2 hover:bg-slate-100"
                         onClick={() => setMenu(menu === item.id ? null : item.id)}
+                        onKeyDown={(event) => { if (event.key === 'Escape') setMenu(null); }}
                       >
                         <MoreHorizontal size={18} />
                       </button>
@@ -213,6 +219,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
                           <Link
                             className="block rounded-lg px-3 py-2 hover:bg-slate-100"
                             href={`/modules/${module}/${item.id}`}
+                            onClick={() => setMenu(null)}
                           >
                             View details
                           </Link>
