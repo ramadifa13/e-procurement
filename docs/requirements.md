@@ -68,7 +68,7 @@ Status legend:
 
 #### 07 — E-Sourcing and RFQ [~]
 
-- [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages.
+- [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation.
 - [ ] Full negotiation/award history UI and multi-vendor isolation test.
 
 #### 08 — E-Tendering [~]
