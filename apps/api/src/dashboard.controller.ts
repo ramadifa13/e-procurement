@@ -2,14 +2,22 @@ import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma, prisma, UserProfile } from '@eproc/database';
 import { AuthGuard, AuthRequest } from './auth.guard';
+import { can, ModuleName, modules } from './permissions';
 
 function dashboardScope(profile: UserProfile): Prisma.ProcurementRecordWhereInput {
-  if (profile.role === 'REQUESTER') return { ownerId: profile.id };
-  if (profile.role === 'VENDOR') return { OR: [profile.vendorId ? { vendorId: profile.vendorId } : { id: '00000000-0000-0000-0000-000000000000' }, { type: { in: ['rfqs', 'tenders'] }, status: { in: ['PUBLISHED', 'OPEN'] } }] };
-  if (profile.role === 'WAREHOUSE') return { type: 'orders' };
-  if (profile.role === 'LEGAL') return { type: { in: ['orders', 'contracts'] } };
-  if (profile.role === 'TENDER_COMMITTEE') return { type: { in: ['tenders', 'evaluations'] } };
-  return {};
+  const readable = Object.keys(modules).filter(name => can(profile.role, name as ModuleName, 'read'));
+  const allowed: Prisma.ProcurementRecordWhereInput = { type: { in: readable } };
+  if (profile.role === 'REQUESTER') return { AND: [allowed, { ownerId: profile.id }] };
+  if (profile.role === 'VENDOR') {
+    const vendorId = profile.vendorId ?? '00000000-0000-0000-0000-000000000000';
+    return { AND: [allowed, { OR: [
+      { type: { in: ['orders', 'contracts'] }, vendorId },
+      { type: { in: ['rfqs', 'tenders'] }, vendorId, status: 'AWARDED' },
+      { type: { in: ['rfqs', 'tenders'] }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] }, invitations: { some: { vendorId } } },
+      { type: 'tenders', status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] }, data: { path: ['mode'], equals: 'OPEN' } },
+    ] }] };
+  }
+  return allowed;
 }
 
 @ApiTags('dashboard')
@@ -20,10 +28,11 @@ export class DashboardController {
   @Get('summary')
   async summary(@Req() request: AuthRequest) {
     const profile = request.profile; const scope = dashboardScope(profile); const now = new Date(); const soon = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); const start = new Date(now.getFullYear(), now.getMonth() - 11, 1);
-    const [groups, budgets, pendingApprovals, expiringContracts, activeTenders, vendors, recent, timelineRows] = await Promise.all([
+    const readable = Object.keys(modules).filter(name => can(profile.role, name as ModuleName, 'read'));
+    const [groups, budgets, pendingApprovalRows, expiringContracts, activeTenders, vendors, recent, timelineRows] = await Promise.all([
       prisma.procurementRecord.groupBy({ by: ['type', 'status'], where: scope, orderBy: [{ type: 'asc' }, { status: 'asc' }], _count: { id: true }, _sum: { amount: true } }),
-      profile.role === 'VENDOR' ? Promise.resolve([]) : prisma.budget.findMany({ where: profile.role === 'REQUESTER' && profile.divisionId ? { divisionId: profile.divisionId } : { year: now.getFullYear() } }),
-      prisma.approval.count({ where: { status: 'IN_REVIEW', OR: [{ role: profile.role }, { delegatedToId: profile.id }] } }),
+      ['VENDOR', 'WAREHOUSE', 'LEGAL', 'TENDER_COMMITTEE'].includes(profile.role) ? Promise.resolve([]) : prisma.budget.findMany({ where: profile.role === 'REQUESTER' && profile.divisionId ? { divisionId: profile.divisionId } : { year: now.getFullYear() } }),
+      prisma.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM "Approval" a JOIN "ProcurementRecord" r ON r.id = a."recordId" WHERE a.status = 'IN_REVIEW' AND r.status = 'IN_REVIEW' AND r.type IN (${Prisma.join(readable)}) AND (a."delegatedToId" = ${profile.id}::uuid OR (a."delegatedToId" IS NULL AND a.role::text = ${profile.role})) AND NOT EXISTS (SELECT 1 FROM "Approval" earlier WHERE earlier."recordId" = a."recordId" AND earlier.status = 'IN_REVIEW' AND (earlier.step < a.step OR (earlier.step = a.step AND earlier.id < a.id)))`,
       prisma.procurementRecord.count({ where: { AND: [scope, { type: 'contracts', status: 'ACTIVE', dueAt: { gte: now, lte: soon } }] } }),
       prisma.procurementRecord.count({ where: { AND: [scope, { type: 'tenders', status: { in: ['PUBLISHED', 'OPEN'] } }] } }),
       profile.role === 'VENDOR' ? Promise.resolve(0) : prisma.vendor.count({ where: { status: 'APPROVED', blacklisted: false } }),
@@ -37,6 +46,6 @@ export class DashboardController {
     const groupCount = (type: string) => groups.filter(item => item.type === type).reduce((sum, item) => sum + item._count.id, 0);
     const amount = (type: string) => groups.filter(item => item.type === type).reduce((sum, item) => sum + Number(item._sum.amount ?? 0), 0);
     const statusCounts = groups.map(item => ({ type: item.type, status: item.status, count: item._count.id }));
-    return { totalProcurementValue: amount('orders'), budgetAllocation: budgets.reduce((sum, item) => sum + Number(item.allocation), 0), budgetSpent: budgets.reduce((sum, item) => sum + Number(item.spent), 0), requisitions: groupCount('requisitions'), orders: groupCount('orders'), activeTenders, expiringContracts, pendingApprovals, vendors, timeline: months, yearlyTimeline: years, statusCounts, recent };
+    return { totalProcurementValue: amount('orders'), budgetAllocation: budgets.reduce((sum, item) => sum + Number(item.allocation), 0), budgetSpent: budgets.reduce((sum, item) => sum + Number(item.spent), 0), requisitions: groupCount('requisitions'), orders: groupCount('orders'), activeTenders, expiringContracts, pendingApprovals: pendingApprovalRows[0]?.count ?? 0, vendors, timeline: months, yearlyTimeline: years, statusCounts, recent };
   }
 }
