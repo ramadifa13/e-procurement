@@ -142,4 +142,29 @@ export class DocumentsController {
       return updated;
     });
   }
+
+  @Post(':id/verify-vendor')
+  async verifyVendor(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    if (!['PROCUREMENT_OFFICER', 'SUPER_ADMIN'].includes(request.profile.role)) throw new ForbiddenException();
+    const parsed = z.object({ decision: z.enum(['VERIFIED', 'REJECTED']), note: z.string().trim().min(3).max(2000) }).safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const document = await tx.document.findUnique({ where: { id } });
+      if (!document?.vendorId || !['LEGAL', 'TAX', 'LICENSE'].includes(document.purpose ?? '')) throw new NotFoundException('Vendor document not found');
+      if (parsed.data.decision === 'VERIFIED' && document.expiresAt && document.expiresAt <= new Date())
+        throw new BadRequestException('Expired document cannot be verified');
+      const updated = await tx.document.update({ where: { id }, data: {
+        verifiedAt: parsed.data.decision === 'VERIFIED' ? new Date() : null,
+        rejectedAt: parsed.data.decision === 'REJECTED' ? new Date() : null,
+        verifiedById: request.profile.id,
+        verificationNote: parsed.data.note,
+      } });
+      await tx.auditLog.create({ data: {
+        actorId: request.profile.id, action: `VENDOR_DOCUMENT_${parsed.data.decision}`,
+        entity: 'vendor', entityId: document.vendorId,
+        after: { documentId: id, name: document.name, decision: parsed.data.decision, note: parsed.data.note },
+      } });
+      return { id: updated.id, verifiedAt: updated.verifiedAt, rejectedAt: updated.rejectedAt, verificationNote: updated.verificationNote };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
 }

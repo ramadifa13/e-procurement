@@ -236,14 +236,14 @@ export default function VendorDetailPage() {
                 >{vendor.active ? 'Deactivate' : 'Reactivate'}</button>
               </div>
               <p className="mt-3 text-xs text-slate-500">
-                Approval requires a category and at least one current legal, tax or license
-                document. Review the file below before approving.
+                Approval requires a category and at least one current, verified legal, tax or license
+                document. Verify the file below before approving.
               </p>
             </>
           )}
         </section>
       </div>
-      <DocumentPanel target={{ vendorId: vendor.id }} editable={canUpload} onUploaded={reload} />
+      <DocumentPanel target={{ vendorId: vendor.id }} editable={canUpload} vendorReview={canUpload} onUploaded={reload} />
       <section className="card mt-6 overflow-hidden">
         <h2 className="border-b p-5 text-lg font-semibold">Recent transactions</h2>
         <ul className="divide-y">

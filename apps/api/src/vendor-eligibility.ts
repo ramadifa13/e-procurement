@@ -2,6 +2,8 @@ import { Prisma } from '@eproc/database';
 
 export const currentVendorDocumentWhere = (now = new Date()): Prisma.DocumentWhereInput => ({
   purpose: { in: ['LEGAL', 'TAX', 'LICENSE'] },
+  verifiedAt: { not: null },
+  rejectedAt: null,
   OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
 });
 

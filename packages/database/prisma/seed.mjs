@@ -104,8 +104,8 @@ async function main() {
   if (uploaded.error) throw uploaded.error;
   await prisma.document.upsert({
     where: { storagePath: path },
-    update: { vendorId: vendor.id, name: 'TEST legal document.pdf', mimeType: 'application/pdf', size: bytes.length, purpose: 'LEGAL', expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
-    create: { vendorId: vendor.id, name: 'TEST legal document.pdf', mimeType: 'application/pdf', size: bytes.length, purpose: 'LEGAL', storagePath: path, expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
+    update: { vendorId: vendor.id, name: 'TEST legal document.pdf', mimeType: 'application/pdf', size: bytes.length, purpose: 'LEGAL', expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), verifiedAt: new Date(), rejectedAt: null, verifiedById: profiles.PROCUREMENT_OFFICER.id, verificationNote: 'Isolated test fixture' },
+    create: { vendorId: vendor.id, name: 'TEST legal document.pdf', mimeType: 'application/pdf', size: bytes.length, purpose: 'LEGAL', storagePath: path, expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000), verifiedAt: new Date(), verifiedById: profiles.PROCUREMENT_OFFICER.id, verificationNote: 'Isolated test fixture' },
   });
 
   const rules = [

@@ -68,12 +68,12 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 05 — Vendor Management [~]
 
-- [~] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions exist. Independent active/inactive status is now implemented in source and requires migration `20261226080000_vendor_active` before runtime verification.
+- [~] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions exist. Procurement Officer/Super Administrator can now verify or reject each vendor legal document with an audited note; approval and sourcing eligibility require a current verified document. Independent active/inactive status requires migration `20261226080000_vendor_active` before runtime verification.
 - [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`). Procurement Officer/Super Administrator can create a supplier from the vendor list, then complete classification and documents in detail. Procurement staff can deactivate/reactivate with a review note; eligibility and dashboards exclude inactive vendors. Migration, remote build and responsive review remain open.
 
 #### 06 — Vendor Portal [~]
 
-- [~] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records exist. Offer documents are now linked to bids in source; their migration, remote build and vendor/officer access review are pending.
+- [~] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records exist. Vendors can see document review status; unverified or rejected legal documents do not qualify for bids. Offer documents are linked to bids in source; their migration, remote build and vendor/officer access review are pending.
 - [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement. Bid submission now rechecks status, deadline, invitation/registration and current vendor eligibility inside a serializable transaction with an audit event. Vendors can attach private offer documents to their bids until the deadline; only the owning vendor can see them before opening. Award and PO conversion recheck current vendor eligibility inside their transactions; migration and complete portal review remain open.
 
 #### 07 — E-Sourcing and RFQ [~]
