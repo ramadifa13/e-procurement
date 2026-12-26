@@ -217,6 +217,7 @@ model Bid {
   data Json @default("{}")
   submittedAt DateTime @default(now())
   openedAt DateTime?
+  documents Document[]
   @@unique([recordId, vendorId])
 }
 
@@ -358,12 +359,15 @@ model Document {
   vendor Vendor? @relation(fields: [vendorId], references: [id])
   invoiceId String? @db.Uuid
   invoice Invoice? @relation(fields: [invoiceId], references: [id])
+  bidId String? @db.Uuid
+  bid Bid? @relation(fields: [bidId], references: [id], onDelete: Cascade)
   expiresAt DateTime?
   verifiedAt DateTime?
   rejectedAt DateTime?
   verifiedById String? @db.Uuid
   verificationNote String?
   createdAt DateTime @default(now())
+  @@index([bidId])
 }
 
 model DocumentTemplate {

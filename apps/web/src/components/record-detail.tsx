@@ -313,6 +313,7 @@ export function RecordDetail({
                   </li>
                 ))}
               </ul>
+              {bids.map(bid => <DocumentPanel key={bid.id} target={{ bidId: bid.id }} heading={`${bid.vendor?.name ?? 'Your'} offer documents`} editable={profile.role === 'VENDOR' && ['PUBLISHED', 'OPEN'].includes(record.status) && !!record.dueAt && new Date(record.dueAt) > new Date()} />)}
             </div>
           )}
           {sourcing && <section className="mt-8 border-t pt-6">

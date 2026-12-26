@@ -7,9 +7,9 @@ import { can, ModuleName, modules } from './permissions';
 
 const bucket = 'procurement-documents';
 const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'];
-const fileFields = z.object({ name: z.string().trim().min(1).max(200), mimeType: z.enum(allowedMimes as [string, ...string[]]), size: z.number().int().positive().max(20 * 1024 * 1024), recordId: z.string().uuid().optional(), vendorId: z.string().uuid().optional(), invoiceId: z.string().uuid().optional(), purpose: z.enum(['INVOICE', 'PAYMENT_PROOF', 'LEGAL', 'TAX', 'LICENSE']).optional(), expiresAt: z.coerce.date().optional() });
-const oneTarget = (value: { recordId?: string; vendorId?: string; invoiceId?: string }) => [value.recordId, value.vendorId, value.invoiceId].filter(Boolean).length === 1;
-const validPurpose = (value: { vendorId?: string; invoiceId?: string; purpose?: string }) => value.vendorId ? ['LEGAL', 'TAX', 'LICENSE'].includes(value.purpose ?? '') : value.invoiceId ? ['INVOICE', 'PAYMENT_PROOF'].includes(value.purpose ?? '') : !value.purpose;
+const fileFields = z.object({ name: z.string().trim().min(1).max(200), mimeType: z.enum(allowedMimes as [string, ...string[]]), size: z.number().int().positive().max(20 * 1024 * 1024), recordId: z.string().uuid().optional(), vendorId: z.string().uuid().optional(), invoiceId: z.string().uuid().optional(), bidId: z.string().uuid().optional(), purpose: z.enum(['INVOICE', 'PAYMENT_PROOF', 'LEGAL', 'TAX', 'LICENSE', 'BID']).optional(), expiresAt: z.coerce.date().optional() });
+const oneTarget = (value: { recordId?: string; vendorId?: string; invoiceId?: string; bidId?: string }) => [value.recordId, value.vendorId, value.invoiceId, value.bidId].filter(Boolean).length === 1;
+const validPurpose = (value: { vendorId?: string; invoiceId?: string; bidId?: string; purpose?: string }) => value.vendorId ? ['LEGAL', 'TAX', 'LICENSE'].includes(value.purpose ?? '') : value.invoiceId ? ['INVOICE', 'PAYMENT_PROOF'].includes(value.purpose ?? '') : value.bidId ? value.purpose === 'BID' : !value.purpose;
 const fileInput = fileFields.refine(oneTarget, 'Provide exactly one document target').refine(validPurpose, 'Document purpose must match its target');
 const completeInput = fileFields.extend({ path: z.string().min(1) }).refine(oneTarget, 'Provide exactly one document target').refine(validPurpose, 'Document purpose must match its target');
 const documentView = { id: true, name: true, mimeType: true, size: true, purpose: true, expiresAt: true, createdAt: true, verifiedAt: true, rejectedAt: true, verificationNote: true } as const;
@@ -19,7 +19,18 @@ const documentView = { id: true, name: true, mimeType: true, size: true, purpose
 @UseGuards(AuthGuard)
 @Controller('documents')
 export class DocumentsController {
-  private async authorize(request: AuthRequest, data: { recordId?: string; vendorId?: string; invoiceId?: string; purpose?: string }, write: boolean) {
+  private async authorize(request: AuthRequest, data: { recordId?: string; vendorId?: string; invoiceId?: string; bidId?: string; purpose?: string }, write: boolean) {
+    if (data.bidId) {
+      const bid = await prisma.bid.findUnique({ where: { id: data.bidId }, include: { record: { select: { type: true, status: true, dueAt: true } } } });
+      if (!bid || !['rfqs', 'tenders'].includes(bid.record.type)) throw new NotFoundException();
+      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && bid.vendorId === request.profile.vendorId;
+      if (write) {
+        if (!vendorOwns || !['PUBLISHED', 'OPEN'].includes(bid.record.status) || !bid.record.dueAt || bid.record.dueAt <= new Date()) throw new ForbiddenException();
+      } else if (!vendorOwns) {
+        if (!can(request.profile.role, bid.record.type as ModuleName, 'write') || !bid.record.dueAt || bid.record.dueAt > new Date()) throw new ForbiddenException('Bid documents remain sealed until the deadline');
+      }
+      return;
+    }
     if (data.invoiceId) {
       const invoice = await prisma.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: true } });
       if (!invoice) throw new NotFoundException();
@@ -62,7 +73,7 @@ export class DocumentsController {
     const parsed = fileInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     await this.authorize(request, parsed.data, true);
-    const key = `${request.profile.id}/${parsed.data.recordId ?? parsed.data.vendorId ?? parsed.data.invoiceId}/${crypto.randomUUID()}`;
+    const key = `${request.profile.id}/${parsed.data.recordId ?? parsed.data.vendorId ?? parsed.data.invoiceId ?? parsed.data.bidId}/${crypto.randomUUID()}`;
     const { data, error } = await supabaseAdmin().storage.from(bucket).createSignedUploadUrl(key);
     if (error || !data) throw new BadRequestException(error?.message ?? 'Unable to start upload');
     return { path: key, token: data.token, bucket };
@@ -73,14 +84,14 @@ export class DocumentsController {
     const parsed = completeInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     await this.authorize(request, parsed.data, true);
-    const { name, mimeType, size, recordId, vendorId, invoiceId, purpose, expiresAt, path } = parsed.data;
-    if (!path.startsWith(`${request.profile.id}/${recordId ?? vendorId ?? invoiceId}/`)) throw new ForbiddenException('Invalid upload path');
+    const { name, mimeType, size, recordId, vendorId, invoiceId, bidId, purpose, expiresAt, path } = parsed.data;
+    if (!path.startsWith(`${request.profile.id}/${recordId ?? vendorId ?? invoiceId ?? bidId}/`)) throw new ForbiddenException('Invalid upload path');
     const { data: object, error } = await supabaseAdmin().storage.from(bucket).info(path);
     if (error || !object) throw new BadRequestException('Uploaded file was not found');
     if (object.size !== size || object.contentType !== mimeType) throw new BadRequestException('Uploaded file metadata does not match');
     return prisma.$transaction(async tx => {
-      const document = await tx.document.create({ data: { name, mimeType, size, storagePath: path, recordId, vendorId, invoiceId, purpose, expiresAt } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPLOAD_DOCUMENT', entity: 'document', entityId: document.id, after: { name, recordId, vendorId, invoiceId, purpose } } });
+      const document = await tx.document.create({ data: { name, mimeType, size, storagePath: path, recordId, vendorId, invoiceId, bidId, purpose, expiresAt } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPLOAD_DOCUMENT', entity: 'document', entityId: document.id, after: { name, recordId, vendorId, invoiceId, bidId, purpose } } });
       return document;
     });
   }
@@ -94,11 +105,14 @@ export class DocumentsController {
   @Get('invoice/:invoiceId')
   async invoiceDocuments(@Req() request: AuthRequest, @Param('invoiceId') invoiceId: string) { await this.authorize(request, { invoiceId }, false); return prisma.document.findMany({ where: { invoiceId }, select: documentView, orderBy: { createdAt: 'desc' } }); }
 
+  @Get('bid/:bidId')
+  async bidDocuments(@Req() request: AuthRequest, @Param('bidId') bidId: string) { await this.authorize(request, { bidId }, false); return prisma.document.findMany({ where: { bidId }, select: documentView, orderBy: { createdAt: 'desc' } }); }
+
   @Get(':id/download')
   async download(@Req() request: AuthRequest, @Param('id') id: string) {
     const document = await prisma.document.findUnique({ where: { id } });
     if (!document) throw new NotFoundException();
-    await this.authorize(request, { recordId: document.recordId ?? undefined, vendorId: document.vendorId ?? undefined, invoiceId: document.invoiceId ?? undefined }, false);
+    await this.authorize(request, { recordId: document.recordId ?? undefined, vendorId: document.vendorId ?? undefined, invoiceId: document.invoiceId ?? undefined, bidId: document.bidId ?? undefined }, false);
     const { data, error } = await supabaseAdmin().storage.from(bucket).createSignedUrl(document.storagePath, 60, { download: document.name });
     if (error || !data) throw new BadRequestException(error?.message ?? 'Unable to download file');
     await prisma.auditLog.create({ data: { actorId: request.profile.id, action: 'DOWNLOAD_DOCUMENT', entity: 'document', entityId: id, after: { name: document.name, purpose: document.purpose ?? null } } });

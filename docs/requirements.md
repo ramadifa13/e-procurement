@@ -73,8 +73,8 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 06 — Vendor Portal [~]
 
-- [x] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records.
-- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement. Bid submission now rechecks status, deadline, invitation/registration and current vendor eligibility inside a serializable transaction with an audit event. Award and PO conversion recheck current vendor eligibility inside their transactions; complete portal source audit and all document/status views remain open.
+- [~] Registration, onboarding, profile, private uploads, opportunity visibility, bids, notifications, and vendor-scoped records exist. Offer documents are now linked to bids in source; their migration, remote build and vendor/officer access review are pending.
+- [~] Historical production smoke verified missing/expired document rejection, expiry invitation blocking, bid/registration blocking, and blacklist enforcement. Bid submission now rechecks status, deadline, invitation/registration and current vendor eligibility inside a serializable transaction with an audit event. Vendors can attach private offer documents to their bids until the deadline; only the owning vendor can see them before opening. Award and PO conversion recheck current vendor eligibility inside their transactions; migration and complete portal review remain open.
 
 #### 07 — E-Sourcing and RFQ [~]
 
@@ -89,7 +89,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 09 — Bid Evaluation [~]
 
 - [x] Administrative/technical/price scores, configurable weights, ranking, recommendation, approval, sealed bids, and PO conversion.
-- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Evaluation creation now rechecks the sourcing state and duplicate evaluation inside a serializable transaction. Vercel build and complete evaluation source audit remain open.
+- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Evaluation creation rechecks the sourcing state and duplicate evaluation inside a serializable transaction. Offer documents are supported for vendor bids; bid-document migration, Vercel build and complete evaluation source audit remain open.
 
 #### 10 — Purchase Order [~]
 
@@ -257,6 +257,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Record relation scope follow-up: generic record detail no longer joins invoice and receipt rows that could expose finance/receiving data to roles with only order access. Dedicated fulfillment endpoints retain their own guards. Remote build and role verification remain pending.
 - Identity administration source batch: add invite and role/division edit controls to the user table; require a division for Requesters in UI and API. Invitation now checks duplicate profile email before calling Supabase Auth and no longer risks deleting an existing Auth user on a later database error. Remote build and live invitation review remain pending.
 - Direct-route UI authorization batch: administration and resource-create pages now hide forms from unauthorized roles; plan/requisition edit pages check the actual writer role before rendering. API guards remain authoritative. Remote build and role review remain pending.
+- Offer-document source batch: add private bid-linked documents, signed upload/download authorization and vendor attachment UI. Documents remain optional so an existing bid without files cannot deadlock evaluation after the deadline. Migration `20261226070000_bid_documents` is authored but not yet applied to isolated Supabase test; remote build and sealed-document access review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
