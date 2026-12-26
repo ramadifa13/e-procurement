@@ -30,6 +30,14 @@ const categoryInput = z.object({
   name: z.string().trim().min(2).max(100),
   kind: z.enum(['GOODS', 'SERVICE']),
 });
+const catalogInput = z.object({
+  code: z.string().trim().min(2).max(40).regex(/^[A-Z0-9_-]+$/),
+  name: z.string().trim().min(2).max(200),
+  kind: z.enum(['GOODS', 'SERVICE']),
+  unit: z.string().trim().min(1).max(30),
+  categoryId: z.string().uuid(),
+  active: z.boolean().default(true),
+});
 const budgetInput = z.object({
   divisionId: z.string().uuid(),
   year: z.number().int().min(2020).max(2100),
@@ -170,11 +178,48 @@ export class AdminController {
     return prisma.$transaction(async tx => {
       const before = await tx.category.findUniqueOrThrow({ where: { id } });
       if (parsed.data.kind && parsed.data.kind !== before.kind) {
-        const [records, vendors] = await Promise.all([tx.procurementRecord.count({ where: { categoryId: id } }), tx.vendorCategory.count({ where: { categoryId: id } })]);
-        if (records || vendors) throw new BadRequestException('Category kind cannot change after use');
+        const [records, vendors, items] = await Promise.all([tx.procurementRecord.count({ where: { categoryId: id } }), tx.vendorCategory.count({ where: { categoryId: id } }), tx.catalogItem.count({ where: { categoryId: id } })]);
+        if (records || vendors || items) throw new BadRequestException('Category kind cannot change after use');
       }
       const item = await tx.category.update({ where: { id }, data: parsed.data });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_CATEGORY', entity: 'category', entityId: id, before: { name: before.name, kind: before.kind }, after: { name: item.name, kind: item.kind } } });
+      return item;
+    });
+  }
+
+  @Get('items')
+  items(@Req() request: AuthRequest) {
+    if (!['SUPER_ADMIN', 'REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
+    return prisma.catalogItem.findMany({ where: request.profile.role === 'SUPER_ADMIN' || request.profile.role === 'AUDITOR' ? {} : { active: true }, include: { category: { select: { name: true } } }, orderBy: { code: 'asc' }, take: 500 });
+  }
+
+  @Post('items')
+  async createItem(@Req() request: AuthRequest, @Body() body: unknown) {
+    this.admin(request);
+    const parsed = catalogInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const category = await tx.category.findUnique({ where: { id: parsed.data.categoryId } });
+      if (!category || category.kind !== parsed.data.kind) throw new BadRequestException('Item kind must match its category');
+      const item = await tx.catalogItem.create({ data: parsed.data });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_CATALOG_ITEM', entity: 'catalogItem', entityId: item.id, after: parsed.data } });
+      return item;
+    });
+  }
+
+  @Patch('items/:id')
+  async updateItem(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
+    this.admin(request);
+    const parsed = catalogInput.safeParse(body);
+    if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
+    return prisma.$transaction(async tx => {
+      const before = await tx.catalogItem.findUniqueOrThrow({ where: { id } });
+      const category = await tx.category.findUnique({ where: { id: parsed.data.categoryId } });
+      if (!category || category.kind !== parsed.data.kind) throw new BadRequestException('Item kind must match its category');
+      if ((before.code !== parsed.data.code || before.kind !== parsed.data.kind || before.categoryId !== parsed.data.categoryId || before.unit !== parsed.data.unit) && await tx.recordLine.count({ where: { catalogItemId: id } }))
+        throw new BadRequestException('Code, kind, category and unit cannot change after the item is used');
+      const item = await tx.catalogItem.update({ where: { id }, data: parsed.data });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_CATALOG_ITEM', entity: 'catalogItem', entityId: id, before: { code: before.code, name: before.name, kind: before.kind, unit: before.unit, active: before.active, categoryId: before.categoryId }, after: parsed.data } });
       return item;
     });
   }

@@ -9,6 +9,15 @@ const prefixes: Record<ModuleName, string> = { planning: 'PLAN', requisitions: '
 
 @Injectable()
 export class RecordsService {
+  private async validateCatalogLines(tx: Prisma.TransactionClient, lines: { catalogItemId?: string; unit: string }[], categoryId: string | null | undefined) {
+    const ids = [...new Set(lines.map(line => line.catalogItemId).filter((id): id is string => !!id))];
+    if (!ids.length) return;
+    if (!categoryId) throw new BadRequestException('Catalog items require a category');
+    const items = await tx.catalogItem.findMany({ where: { id: { in: ids }, categoryId, active: true }, select: { id: true, unit: true } });
+    if (items.length !== ids.length || lines.some(line => line.catalogItemId && items.find(item => item.id === line.catalogItemId)?.unit !== line.unit))
+      throw new BadRequestException('Catalog item must be active, match the category and use its standard unit');
+  }
+
   scope(profile: UserProfile, module: ModuleName): Prisma.ProcurementRecordWhereInput {
     const where: Prisma.ProcurementRecordWhereInput = { type: module };
     if (profile.role === 'REQUESTER') {
@@ -78,6 +87,7 @@ export class RecordsService {
         if (!plan || plan.type !== 'planning' || plan.status !== 'APPROVED' || !plan.budgetId) throw new ConflictException('Approved procurement plan required');
         if (profile.divisionId !== plan.divisionId && profile.role !== 'SUPER_ADMIN') throw new BadRequestException('Plan must belong to your division');
         divisionId = plan.divisionId ?? undefined; categoryId = plan.categoryId ?? undefined; budgetId = plan.budgetId;
+        await this.validateCatalogLines(tx, input.lines, categoryId);
         const total = calculateOrderTotal(input.lines);
         if (total <= 0 || amount !== undefined && Math.abs(total - amount) > 0.01) throw new BadRequestException('Requisition amount must match item total');
         amount = total;
@@ -100,7 +110,7 @@ export class RecordsService {
         }
       }
       const number = `${prefixes[module]}-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
-      const record = await tx.procurementRecord.create({ data: { number, type: module, title: input.title, description: input.description, ownerId: profile.id, divisionId, categoryId, budgetId, vendorId: input.vendorId, parentId: input.parentId, amount, priority: input.priority, startsAt: module === 'tenders' ? input.startsAt ?? new Date() : input.startsAt, dueAt: input.dueAt, data: { ...input.data, ...(mode ? { mode } : {}) } as Prisma.InputJsonValue, lines: { create: input.lines }, invitations: { create: vendorIds.map(vendorId => ({ vendorId })) } }, include: { lines: true } });
+      const record = await tx.procurementRecord.create({ data: { number, type: module, title: input.title, description: input.description, ownerId: profile.id, divisionId, categoryId, budgetId, vendorId: input.vendorId, parentId: input.parentId, amount, priority: input.priority, startsAt: module === 'tenders' ? input.startsAt ?? new Date() : input.startsAt, dueAt: input.dueAt, data: { ...input.data, ...(mode ? { mode } : {}) } as Prisma.InputJsonValue, lines: { create: input.lines.map(({ catalogItemId, ...line }) => ({ ...line, ...(catalogItemId ? { catalogItem: { connect: { id: catalogItemId } } } : {}) })) }, invitations: { create: vendorIds.map(vendorId => ({ vendorId })) } }, include: { lines: true } });
       await tx.auditLog.create({ data: { actorId: profile.id, action: 'CREATE', entity: module, entityId: record.id, after: { number, title: record.title } } });
       return record;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -172,7 +182,7 @@ export class RecordsService {
         await tx.opportunityInvitation.deleteMany({ where: { recordId: id } });
         if (unique.length) await tx.opportunityInvitation.createMany({ data: unique.map(vendorId => ({ recordId: id, vendorId })) });
       }
-      if (lines) { await tx.recordLine.deleteMany({ where: { recordId: id } }); await tx.recordLine.createMany({ data: lines.map(line => ({ ...line, recordId: id })) }); }
+      if (lines) { await this.validateCatalogLines(tx, lines, current.categoryId); await tx.recordLine.deleteMany({ where: { recordId: id } }); await tx.recordLine.createMany({ data: lines.map(line => ({ ...line, recordId: id })) }); }
       const existingData = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? current.data : {};
       const updated = await tx.procurementRecord.update({ where: { id, version: current.version, status: current.status }, data: { ...fields, ...(requisitionAmount !== undefined ? { amount: requisitionAmount } : {}), ...(data ? { data: { ...existingData, ...data } as Prisma.InputJsonValue } : {}), version: { increment: 1 } } });
       await tx.auditLog.create({ data: { actorId: profile.id, action: 'UPDATE', entity: module, entityId: id, before: { version: current.version }, after: { version: updated.version } } });

@@ -71,6 +71,22 @@ model Category {
   kind String
   records ProcurementRecord[]
   vendors VendorCategory[]
+  items CatalogItem[]
+}
+
+model CatalogItem {
+  id String @id @default(uuid()) @db.Uuid
+  code String @unique
+  name String
+  kind String
+  unit String
+  active Boolean @default(true)
+  categoryId String @db.Uuid
+  category Category @relation(fields: [categoryId], references: [id])
+  lines RecordLine[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([categoryId, active])
 }
 
 model Vendor {
@@ -169,12 +185,15 @@ model RecordLine {
   id String @id @default(uuid()) @db.Uuid
   recordId String @db.Uuid
   record ProcurementRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  catalogItemId String? @db.Uuid
+  catalogItem CatalogItem? @relation(fields: [catalogItemId], references: [id])
   description String
   unit String
   quantity Decimal @db.Decimal(18,3)
   unitPrice Decimal @db.Decimal(18,2)
   taxRate Decimal @default(0) @db.Decimal(5,2)
   discount Decimal @default(0) @db.Decimal(18,2)
+  @@index([catalogItemId])
   receipts Receipt[]
 }
 

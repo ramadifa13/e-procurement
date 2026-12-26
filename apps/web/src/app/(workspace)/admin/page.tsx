@@ -9,6 +9,7 @@ import { UserManagement } from '@/components/user-management';
 import { DocumentTemplates } from '@/components/document-templates';
 import { ApprovalRules, type ApprovalRule } from '@/components/approval-rules';
 import { BudgetManagement, type ManagedBudget } from '@/components/budget-management';
+import { CatalogItems, type CatalogItem } from '@/components/catalog-items';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 
 type Profile = { id: string; name: string; email: string; role: string; active: boolean };
@@ -24,6 +25,7 @@ export default function AdminPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [rules, setRules] = useState<ApprovalRule[]>([]);
   const [budgets, setBudgets] = useState<ManagedBudget[]>([]);
+  const [items, setItems] = useState<CatalogItem[]>([]);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<{ type: 'divisions' | 'categories'; id: string; name: string; code?: string; kind?: string } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,8 +34,8 @@ export default function AdminPage() {
     api<Profile>('/operations/me').then(async me => {
       setProfile(me);
       if (me.role === 'SUPER_ADMIN') {
-        const results = await Promise.all([api<Profile[]>('/identity/users'), api<Division[]>('/admin/divisions'), api<Category[]>('/admin/categories'), api<ApprovalRule[]>('/admin/approval-rules'), api<ManagedBudget[]>('/admin/budgets')]);
-        setUsers(results[0]); setDivisions(results[1]); setCategories(results[2]); setRules(results[3]); setBudgets(results[4]);
+        const results = await Promise.all([api<Profile[]>('/identity/users'), api<Division[]>('/admin/divisions'), api<Category[]>('/admin/categories'), api<ApprovalRule[]>('/admin/approval-rules'), api<ManagedBudget[]>('/admin/budgets'), api<CatalogItem[]>('/admin/items')]);
+        setUsers(results[0]); setDivisions(results[1]); setCategories(results[2]); setRules(results[3]); setBudgets(results[4]); setItems(results[5]);
       } else if (me.role === 'FINANCE') setBudgets(await api<ManagedBudget[]>('/admin/budgets'));
       else if (me.role === 'AUDITOR') setUsers(await api<Profile[]>('/identity/users'));
       if (['SUPER_ADMIN', 'AUDITOR'].includes(me.role)) setAudit(await api<Audit[]>('/operations/audit'));
@@ -64,6 +66,7 @@ export default function AdminPage() {
     <ConfirmationDialog open={Boolean(editing)} title={`Edit ${editing?.type === 'divisions' ? 'division' : 'category'}`} description="Changes to this catalog entry will be recorded in the audit history." confirmLabel="Save changes" busy={saving} confirmDisabled={!editing || editing.name.trim().length < 2 || (editing.type === 'divisions' && !editing.code?.trim())} onCancel={() => setEditing(null)} onConfirm={() => void saveCatalog()}><div className="mt-4 space-y-3"><label className="block text-sm font-medium">Name<input className="field mt-1" value={editing?.name ?? ''} onChange={event => setEditing(current => current ? { ...current, name: event.target.value } : null)} minLength={2} required /></label>{editing?.type === 'divisions' ? <label className="block text-sm font-medium">Code<input className="field mt-1" value={editing.code ?? ''} onChange={event => setEditing(current => current ? { ...current, code: event.target.value.toUpperCase() } : null)} pattern="[A-Z0-9_-]+" required /></label> : <label className="block text-sm font-medium">Kind<select className="field mt-1" value={editing?.kind ?? 'GOODS'} onChange={event => setEditing(current => current ? { ...current, kind: event.target.value } : null)}><option value="GOODS">Goods</option><option value="SERVICE">Service</option></select></label>}</div></ConfirmationDialog>
     {['SUPER_ADMIN', 'FINANCE'].includes(profile?.role ?? '') && <BudgetManagement budgets={budgets} onChanged={async () => setBudgets(await api<ManagedBudget[]>('/admin/budgets'))} />}
     {profile?.role === 'SUPER_ADMIN' && <UserManagement users={users} divisions={divisions} onChanged={refreshUsers} />}
+    {profile?.role === 'SUPER_ADMIN' && <CatalogItems items={items} categories={categories} onChanged={async () => setItems(await api<CatalogItem[]>('/admin/items'))} />}
     {profile?.role === 'SUPER_ADMIN' && <DocumentTemplates />}
     {profile?.role === 'AUDITOR' && <Resource title="Users" columns={['Name', 'Role', 'Status']} rows={users.map(item => [item.name, item.role.replaceAll('_', ' '), item.active ? 'Active' : 'Inactive'])} />}
     {audit.length > 0 && <section className="card mt-6 p-6"><h2 className="text-lg font-semibold">Recent audit activity</h2><ul className="mt-4 divide-y text-sm">{audit.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3"><span>{item.action} · {item.entity}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ul></section>}

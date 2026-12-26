@@ -14,6 +14,6 @@ export const recordInput = z.object({
   startsAt: z.coerce.date().optional(),
   dueAt: z.coerce.date().optional(),
   data: z.record(z.unknown()).default({}),
-  lines: z.array(z.object({ description: z.string().min(1), unit: z.string().min(1), quantity: z.coerce.number().positive(), unitPrice: z.coerce.number().nonnegative(), taxRate: z.coerce.number().min(0).max(100).default(0), discount: z.coerce.number().nonnegative().default(0) })).default([]),
+  lines: z.array(z.object({ catalogItemId: z.string().uuid().optional(), description: z.string().min(1), unit: z.string().min(1), quantity: z.coerce.number().positive(), unitPrice: z.coerce.number().nonnegative(), taxRate: z.coerce.number().min(0).max(100).default(0), discount: z.coerce.number().nonnegative().default(0) })).default([]),
 });
 export type RecordInput = z.infer<typeof recordInput>;

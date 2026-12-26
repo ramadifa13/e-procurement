@@ -7,26 +7,29 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 
-type Item = { description: string; unit: string; quantity: number; unitPrice: number; taxRate: number; discount: number };
+type Item = { catalogItemId?: string; description: string; unit: string; quantity: number; unitPrice: number; taxRate: number; discount: number };
+type CatalogItem = { id: string; code: string; name: string; unit: string; categoryId: string };
 type Values = { title: string; description: string; priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; dueAt: string; lines: Item[] };
-type Requisition = { id: string; number: string; ownerId: string; status: string; title: string; description: string | null; priority: Values['priority'] | null; dueAt: string | null; lines: (Item & { id: string })[] };
+type Requisition = { id: string; number: string; ownerId: string; categoryId: string | null; status: string; title: string; description: string | null; priority: Values['priority'] | null; dueAt: string | null; lines: (Item & { id: string })[] };
 
 export default function EditRequisitionPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [record, setRecord] = useState<Requisition | null>(null);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { register, handleSubmit, control, watch, reset } = useForm<Values>({ defaultValues: { title: '', description: '', priority: 'NORMAL', dueAt: '', lines: [] } });
+  const { register, handleSubmit, control, watch, reset, setValue } = useForm<Values>({ defaultValues: { title: '', description: '', priority: 'NORMAL', dueAt: '', lines: [] } });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
 
   useEffect(() => {
-    Promise.all([api<Requisition>(`/records/requisitions/${id}`), api<{ id: string; role: string }>('/operations/me')])
-      .then(([item, profile]) => {
+    Promise.all([api<Requisition>(`/records/requisitions/${id}`), api<{ id: string; role: string }>('/operations/me'), api<CatalogItem[]>('/admin/items')])
+      .then(([item, profile, catalogItems]) => {
         setRecord(item);
+        setCatalog(catalogItems);
         setAuthorized(profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && item.ownerId === profile.id));
-        reset({ title: item.title, description: item.description ?? '', priority: item.priority ?? 'NORMAL', dueAt: item.dueAt?.slice(0, 10) ?? '', lines: item.lines.map(line => ({ description: line.description, unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) })) });
+        reset({ title: item.title, description: item.description ?? '', priority: item.priority ?? 'NORMAL', dueAt: item.dueAt?.slice(0, 10) ?? '', lines: item.lines.map(line => ({ catalogItemId: catalogItems.some(entry => entry.id === line.catalogItemId) ? line.catalogItemId : undefined, description: line.description, unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) })) });
       }).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load requisition'));
   }, [id, reset]);
 
@@ -58,8 +61,9 @@ export default function EditRequisitionPage() {
       <section className="card max-w-4xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Requested items</h2><button type="button" className="btn-secondary" onClick={() => append({ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 })}>Add item</button></div>
         <div className="mt-5 space-y-4">{fields.map((field, index) => <div className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-6" key={field.id}>
+          <label className="text-xs font-medium lg:col-span-6">Catalog item (optional)<select className="field mt-1" value={lines[index]?.catalogItemId ?? ''} onChange={event => { const item = catalog.find(entry => entry.id === event.target.value); setValue(`lines.${index}.catalogItemId`, item?.id || undefined); if (item) { setValue(`lines.${index}.description`, item.name); setValue(`lines.${index}.unit`, item.unit); } }}><option value="">Custom item</option>{catalog.filter(item => item.categoryId === record.categoryId).map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
           <label className="text-xs font-medium lg:col-span-2">Specification<input className="field mt-1" {...register(`lines.${index}.description`)} required /></label>
-          <label className="text-xs font-medium">Unit<input className="field mt-1" {...register(`lines.${index}.unit`)} required /></label>
+          <label className="text-xs font-medium">Unit<input className="field mt-1" {...register(`lines.${index}.unit`)} readOnly={Boolean(lines[index]?.catalogItemId)} required /></label>
           <label className="text-xs font-medium">Quantity<input className="field mt-1" type="number" min="0.001" step="0.001" {...register(`lines.${index}.quantity`, { valueAsNumber: true })} required /></label>
           <label className="text-xs font-medium">Unit price<input className="field mt-1" type="number" min="0" step="0.01" {...register(`lines.${index}.unitPrice`, { valueAsNumber: true })} required /></label>
           <label className="text-xs font-medium">Tax %<input className="field mt-1" type="number" min="0" max="100" step="0.01" {...register(`lines.${index}.taxRate`, { valueAsNumber: true })} required /></label>
