@@ -63,7 +63,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 04 — Approval Management [~]
 
-- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. The record detail offers a delegate action with active same-role candidates; the backend audits and notifies the delegate transactionally. Submission now resolves rules inside a serializable transaction and rejects stale record revisions. Remote build and routing combination review remain open.
+- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. Delegation rechecks record status, active approval step, assigner and active same-role delegate inside a serializable transaction. Submission resolves rules inside a serializable transaction and rejects stale record revisions. Remote build and routing combination review remain open.
 - [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
@@ -79,12 +79,12 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 07 — E-Sourcing and RFQ [~]
 
 - [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation. Bid audits omit sealed amounts.
-- [~] Negotiation messages support explicit recipient selection for officers, private-thread labels, and an award result banner. Reply targets are constrained to the same vendor thread or public messages; public messages cannot reference private threads. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references. Award now rechecks the approved evaluation and source revision in its serializable transaction; Vercel build and remaining multi-vendor review are open.
+- [~] Negotiation messages support explicit recipient selection for officers, private-thread labels, and an award result banner. Reply targets, sourcing status and invitation authorization are rechecked inside serializable message transactions; open tender vendor messages stay public. Public messages cannot reference private threads. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references. Award rechecks the approved evaluation and source revision in its serializable transaction; Vercel build and remaining multi-vendor review are open.
 
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Registration now rechecks deadline, opening time, vendor eligibility and restricted invitations inside a serializable transaction. Aanwijzing has a distinct public meeting record with time, location, attendees and audit; minutes replies require the same public tender thread. Complete tender source and deployed audit remain open.
+- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Registration rechecks deadline, opening time, vendor eligibility and restricted invitations inside a serializable transaction. Publication rechecks source status, deadline and tender documents transactionally. Aanwijzing has a distinct public meeting record with time, location, attendees and audit; minutes status, deadline and reply targets are rechecked in a serializable transaction. Complete tender source and deployed audit remain open.
 
 #### 09 — Bid Evaluation [~]
 

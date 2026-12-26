@@ -108,17 +108,22 @@ export class WorkflowController {
       if (vendorId && !record.invitations?.some((item) => item.vendorId === vendorId))
         throw new BadRequestException('Vendor is not invited to this sourcing event');
     }
-    if (parsed.data.replyToId) {
-      const parent = await prisma.sourcingMessage.findFirst({
-        where: {
-          id: parsed.data.replyToId,
-          recordId: id,
-          ...(vendorId ? { OR: [{ vendorId }, { vendorId: null }] } : { vendorId: null }),
-        },
-      });
-      if (!parent) throw new BadRequestException('Reply target is not part of this thread');
-    }
     const created = await prisma.$transaction(async (tx) => {
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, data: true } });
+      if (!current || !['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(current.status)) throw new ConflictException('Sourcing messages are unavailable in this status');
+      if (request.profile.role === 'VENDOR') {
+        if (!request.profile.vendorId) throw new ForbiddenException();
+      const invited = await tx.opportunityInvitation.findUnique({ where: { recordId_vendorId: { recordId: id, vendorId: request.profile.vendorId } } });
+        const mode = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? (current.data as Record<string, unknown>).mode : undefined;
+        if (!invited && !(module === 'tenders' && mode === 'OPEN')) throw new ForbiddenException();
+        vendorId = request.profile.vendorId;
+      } else if (!can(request.profile.role, module, 'write')) throw new ForbiddenException();
+      if (vendorId && !(await tx.opportunityInvitation.findUnique({ where: { recordId_vendorId: { recordId: id, vendorId } } }))) {
+        const mode = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? (current.data as Record<string, unknown>).mode : undefined;
+        if (request.profile.role !== 'VENDOR' || module !== 'tenders' || mode !== 'OPEN') throw new BadRequestException('Vendor is not invited to this sourcing event');
+        vendorId = null;
+      }
+      if (parsed.data.replyToId && !(await tx.sourcingMessage.findFirst({ where: { id: parsed.data.replyToId, recordId: id, ...(vendorId ? { OR: [{ vendorId }, { vendorId: null }] } : { vendorId: null }) }, select: { id: true } }))) throw new BadRequestException('Reply target is not part of this thread');
       const item = await tx.sourcingMessage.create({
         data: {
           recordId: id,
@@ -139,7 +144,7 @@ export class WorkflowController {
         },
       });
       return item;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return created;
   }
 
@@ -164,22 +169,22 @@ export class WorkflowController {
     const tender = await this.records.get(request.profile, 'tenders', id);
     if (!['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(tender.status)) throw new ConflictException('Minutes require a published tender');
     if (parsed.data.kind === 'AANWIJZING' && (!tender.dueAt || tender.dueAt <= new Date() || !parsed.data.meetingAt || parsed.data.meetingAt > tender.dueAt)) throw new BadRequestException('Aanwijzing requires a meeting time before bidding closes');
-    if (parsed.data.replyToId) {
-      const parent = await prisma.sourcingMessage.findFirst({ where: { id: parsed.data.replyToId, recordId: id, vendorId: null, kind: parsed.data.kind }, select: { id: true } });
-      if (!parent) throw new BadRequestException('Reply target must be public minutes from this tender');
-    }
     const item = await prisma.$transaction(async tx => {
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { type: true, status: true, dueAt: true } });
+      if (!current || current.type !== 'tenders' || !['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(current.status)) throw new ConflictException('Minutes require a published tender');
+      if (parsed.data.kind === 'AANWIJZING' && (!current.dueAt || current.dueAt <= new Date() || !parsed.data.meetingAt || parsed.data.meetingAt > current.dueAt)) throw new BadRequestException('Aanwijzing requires a meeting time before bidding closes');
+      if (parsed.data.replyToId && !(await tx.sourcingMessage.findFirst({ where: { id: parsed.data.replyToId, recordId: id, vendorId: null, kind: parsed.data.kind }, select: { id: true } }))) throw new BadRequestException('Reply target must be public minutes from this tender');
       const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: parsed.data.kind, body: parsed.data.body, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendees: parsed.data.attendees, replyToId: parsed.data.replyToId ?? null } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: parsed.data.kind === 'AANWIJZING' ? 'TENDER_AANWIJZING' : 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendeeCount: parsed.data.attendees.length } } });
       return minutes;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     return item;
   }
 
   @Post(':module/:id/submit')
   async submit(@Req() request: AuthRequest, @Param('module') raw: string, @Param('id') id: string) {
     const module = this.module(raw);
-    if (!can(request.profile.role, module, 'write')) throw new ForbiddenException();
+    if (!['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
     const record = await this.records.get(request.profile, module, id);
     if (record.ownerId !== request.profile.id && request.profile.role !== 'SUPER_ADMIN')
       throw new ForbiddenException();
@@ -272,6 +277,7 @@ export class WorkflowController {
     @Body() body: unknown
   ) {
     const module = this.module(raw);
+    if (!['planning', 'requisitions', 'rfqs', 'tenders', 'evaluations', 'orders', 'contracts', 'invoices'].includes(module) || !can(request.profile.role, module, 'read')) throw new ForbiddenException();
     const result = z
       .object({
         decision: z.enum(['APPROVED', 'REJECTED', 'REVISION_REQUIRED']),
@@ -386,6 +392,7 @@ export class WorkflowController {
     @Body() body: unknown
   ) {
     const module = this.module(raw);
+    if (!['planning', 'requisitions', 'rfqs', 'tenders', 'evaluations', 'orders', 'contracts', 'invoices'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
     const result = z.object({ userId: z.string().uuid() }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);
@@ -401,20 +408,23 @@ export class WorkflowController {
     if (!delegate?.active || delegate.role !== pending.role)
       throw new BadRequestException('Delegate must have the required role');
     return prisma.$transaction(async tx => {
-      const updated = await tx.approval.update({
-        where: { id: pending.id, status: 'IN_REVIEW' },
-        data: { delegatedToId: delegate.id },
-      });
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { type: true, status: true, number: true, title: true } });
+      if (!current || current.type !== module || current.status !== 'IN_REVIEW') throw new ConflictException('Record is no longer awaiting approval');
+      const livePending = await tx.approval.findFirst({ where: { recordId: id, status: 'IN_REVIEW' }, orderBy: [{ step: 'asc' }, { id: 'asc' }] });
+      if (!livePending || livePending.id !== pending.id || (request.profile.role !== 'SUPER_ADMIN' && (livePending.delegatedToId ? livePending.delegatedToId !== request.profile.id : livePending.role !== request.profile.role))) throw new ConflictException('Approval assignment changed');
+      const liveDelegate = await tx.userProfile.findFirst({ where: { id: delegate.id, role: livePending.role, active: true }, select: { id: true } });
+      if (!liveDelegate) throw new ConflictException('Delegate is no longer active in the required role');
+      const updated = await tx.approval.update({ where: { id: livePending.id, status: 'IN_REVIEW' }, data: { delegatedToId: liveDelegate.id } });
       await tx.auditLog.create({ data: {
         actorId: request.profile.id, action: 'DELEGATE_APPROVAL', entity: module, entityId: id,
-        before: { delegatedToId: pending.delegatedToId },
-        after: { approvalId: pending.id, delegatedToId: delegate.id, step: pending.step },
+        before: { delegatedToId: livePending.delegatedToId },
+        after: { approvalId: livePending.id, delegatedToId: liveDelegate.id, step: livePending.step },
       } });
       await tx.notification.create({ data: {
-        userId: delegate.id, title: 'Approval delegated to you', message: `${record.number}: ${record.title}`,
+        userId: liveDelegate.id, title: 'Approval delegated to you', message: `${current.number}: ${current.title}`,
       } });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':module/:id/publish')
@@ -424,8 +434,7 @@ export class WorkflowController {
     @Param('id') id: string
   ) {
     const module = this.module(raw);
-    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write'))
-      throw new ForbiddenException();
+    if (!['rfqs', 'tenders'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
     const record = await this.records.get(request.profile, module, id);
     if (
       !['APPROVED', 'SUBMITTED'].includes(record.status) ||
@@ -433,12 +442,13 @@ export class WorkflowController {
       record.dueAt <= new Date()
     )
       throw new ConflictException('Approved opportunity with a future deadline required');
-    if (module === 'tenders' && !(await prisma.document.count({ where: { recordId: id } })))
-      throw new ConflictException('Upload tender documents before publication');
     return prisma.$transaction(async (tx) => {
-      const currentData = record.data && typeof record.data === 'object' && !Array.isArray(record.data) ? record.data : {};
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { type: true, status: true, dueAt: true, data: true, title: true, number: true, updatedAt: true } });
+      if (!current || current.type !== module || !['APPROVED', 'SUBMITTED'].includes(current.status) || !current.dueAt || current.dueAt <= new Date()) throw new ConflictException('Approved opportunity with a future deadline required');
+      if (module === 'tenders' && !(await tx.document.count({ where: { recordId: id } }))) throw new ConflictException('Upload tender documents before publication');
+      const currentData = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? current.data : {};
       const updated = await tx.procurementRecord.update({
-        where: { id, status: record.status },
+        where: { id, type: module, status: current.status, updatedAt: current.updatedAt },
         data: { status: 'PUBLISHED', data: { ...currentData, publishedAt: new Date().toISOString() } as Prisma.InputJsonValue },
       });
       const invitations = await tx.opportunityInvitation.findMany({
@@ -454,7 +464,7 @@ export class WorkflowController {
           data: recipients.map((user) => ({
             userId: user.id,
             title: 'Procurement invitation',
-            message: `${record.number}: ${record.title}`,
+            message: `${current.number}: ${current.title}`,
           })),
         });
       await tx.auditLog.create({
@@ -466,7 +476,7 @@ export class WorkflowController {
         },
       });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post('tenders/:id/register')
