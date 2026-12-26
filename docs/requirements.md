@@ -84,7 +84,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Minutes replies now require public minutes in the same tender. Complete tender source and deployed audit remain open.
+- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Aanwijzing now has a distinct public meeting record with time, location, attendees and audit; minutes replies require the same public tender thread. Complete tender source and deployed audit remain open.
 
 #### 09 — Bid Evaluation [~]
 
@@ -260,6 +260,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Offer-document source batch: add private bid-linked documents, signed upload/download authorization and vendor attachment UI. Documents remain optional so an existing bid without files cannot deadlock evaluation after the deadline. Migration `20261226070000_bid_documents` is authored but not yet applied to isolated Supabase test; remote build and sealed-document access review remain pending.
 - Vendor lifecycle source batch: add independent active status, staff deactivation/reactivation with review note and audit, vendor portal status, and eligibility/reporting filters. Migration `20261226080000_vendor_active` is authored but not yet applied; remote build and role review remain pending.
 - Purchase-order export source batch: add an authenticated, audited PDF endpoint with vendor, schedule, terms and line items, plus an export action beside print. Remote build and document review remain pending.
+- Tender aanwijzing source batch: distinguish the pre-deadline public briefing from tender minutes, capture meeting metadata, expose it to eligible vendors and audit publication. Remote build and workflow review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

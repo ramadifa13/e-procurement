@@ -153,23 +153,24 @@ export class WorkflowController {
       const openTender = (tender.data as Record<string, unknown>)?.mode === 'OPEN';
       if (!invited && !openTender) throw new ForbiddenException();
     } else if (!can(request.profile.role, 'tenders', 'read')) throw new ForbiddenException();
-    return prisma.sourcingMessage.findMany({ where: { recordId: id, kind: 'MINUTES', vendorId: null }, include: { author: { select: { name: true, role: true } } }, orderBy: { createdAt: 'asc' } });
+    return prisma.sourcingMessage.findMany({ where: { recordId: id, kind: { in: ['MINUTES', 'AANWIJZING'] }, vendorId: null }, include: { author: { select: { name: true, role: true } } }, orderBy: { createdAt: 'asc' } });
   }
 
   @Post('tenders/:id/minutes')
   async createTenderMinutes(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(request.profile.role)) throw new ForbiddenException();
-    const parsed = z.object({ body: z.string().trim().min(10).max(20000), meetingAt: z.coerce.date().optional(), location: z.string().trim().max(300).optional(), attendees: z.array(z.string().trim().min(2).max(200)).max(200).default([]), replyToId: z.string().uuid().nullable().optional() }).safeParse(body);
+    const parsed = z.object({ kind: z.enum(['MINUTES', 'AANWIJZING']).default('MINUTES'), body: z.string().trim().min(10).max(20000), meetingAt: z.coerce.date().optional(), location: z.string().trim().max(300).optional(), attendees: z.array(z.string().trim().min(2).max(200)).max(200).default([]), replyToId: z.string().uuid().nullable().optional() }).safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     const tender = await this.records.get(request.profile, 'tenders', id);
     if (!['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(tender.status)) throw new ConflictException('Minutes require a published tender');
+    if (parsed.data.kind === 'AANWIJZING' && (!tender.dueAt || tender.dueAt <= new Date() || !parsed.data.meetingAt || parsed.data.meetingAt > tender.dueAt)) throw new BadRequestException('Aanwijzing requires a meeting time before bidding closes');
     if (parsed.data.replyToId) {
-      const parent = await prisma.sourcingMessage.findFirst({ where: { id: parsed.data.replyToId, recordId: id, vendorId: null, kind: 'MINUTES' }, select: { id: true } });
+      const parent = await prisma.sourcingMessage.findFirst({ where: { id: parsed.data.replyToId, recordId: id, vendorId: null, kind: parsed.data.kind }, select: { id: true } });
       if (!parent) throw new BadRequestException('Reply target must be public minutes from this tender');
     }
     const item = await prisma.$transaction(async tx => {
-      const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: 'MINUTES', body: parsed.data.body, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendees: parsed.data.attendees, replyToId: parsed.data.replyToId ?? null } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendeeCount: parsed.data.attendees.length } } });
+      const minutes = await tx.sourcingMessage.create({ data: { recordId: id, authorId: request.profile.id, kind: parsed.data.kind, body: parsed.data.body, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendees: parsed.data.attendees, replyToId: parsed.data.replyToId ?? null } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: parsed.data.kind === 'AANWIJZING' ? 'TENDER_AANWIJZING' : 'TENDER_MINUTES', entity: 'tenders', entityId: id, after: { messageId: minutes.id, meetingAt: parsed.data.meetingAt, location: parsed.data.location, attendeeCount: parsed.data.attendees.length } } });
       return minutes;
     });
     return item;
