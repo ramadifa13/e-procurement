@@ -100,7 +100,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 11 — Contract Management [~]
 
 - [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
-- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract creation/renewal duplicate checks now run inside serializable transactions, and addendum approval revalidates active status, final value and dates against milestones/obligations. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration applied remotely. Vercel build and responsive review remain open.
+- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract creation/renewal duplicate checks run inside serializable transactions, and addendum approval revalidates active status, final value and dates against milestones/obligations. Milestone, obligation and addendum writes now recheck the contract state inside serializable transactions, preventing completion or submission after termination. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration applied remotely. Vercel build and responsive review remain open.
 
 #### 12 — Goods and Service Receipt [~]
 

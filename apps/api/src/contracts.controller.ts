@@ -57,14 +57,14 @@ export class ContractsController {
     if (!['DRAFT', 'APPROVED', 'ACTIVE'].includes(contract.status)) throw new ConflictException('Contract is closed');
     const parsed = milestoneInput.safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     if (contract.dueAt && parsed.data.dueAt > contract.dueAt) throw new BadRequestException('Milestone exceeds contract end date');
-    return prisma.$transaction(async tx => { const item = await tx.contractMilestone.create({ data: { contractId: id, ...parsed.data } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_MILESTONE', entity: 'contractMilestone', entityId: item.id, after: { contractId: id, title: item.title } } }); return item; });
+    return prisma.$transaction(async tx => { const current = await tx.procurementRecord.findUnique({ where: { id } }); if (!current || !['DRAFT', 'APPROVED', 'ACTIVE'].includes(current.status) || (current.dueAt && parsed.data.dueAt > current.dueAt)) throw new ConflictException('Contract is closed or milestone exceeds its end date'); const item = await tx.contractMilestone.create({ data: { contractId: id, ...parsed.data } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_MILESTONE', entity: 'contractMilestone', entityId: item.id, after: { contractId: id, title: item.title } } }); return item; }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Patch(':id/milestones/:milestoneId/complete')
   async completeMilestone(@Req() request: AuthRequest, @Param('id') id: string, @Param('milestoneId') milestoneId: string, @Body() body: unknown) {
     this.require(request, ['LEGAL']); await this.contract(request, id);
     const parsed = z.object({ note: z.string().trim().min(3).max(2000).optional() }).safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    return prisma.$transaction(async tx => { const item = await tx.contractMilestone.findFirst({ where: { id: milestoneId, contractId: id, status: 'OPEN' } }); if (!item) throw new ConflictException('Open milestone not found'); const updated = await tx.contractMilestone.update({ where: { id: item.id }, data: { status: 'COMPLETED', completedAt: new Date(), note: parsed.data.note } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'COMPLETE_MILESTONE', entity: 'contractMilestone', entityId: item.id } }); return updated; });
+    return prisma.$transaction(async tx => { const current = await tx.procurementRecord.findUnique({ where: { id } }); if (!current || current.status !== 'ACTIVE') throw new ConflictException('Active contract required'); const item = await tx.contractMilestone.findFirst({ where: { id: milestoneId, contractId: id, status: 'OPEN' } }); if (!item) throw new ConflictException('Open milestone not found'); const updated = await tx.contractMilestone.update({ where: { id: item.id, status: 'OPEN' }, data: { status: 'COMPLETED', completedAt: new Date(), note: parsed.data.note } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'COMPLETE_MILESTONE', entity: 'contractMilestone', entityId: item.id } }); return updated; }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':id/obligations')
@@ -73,7 +73,7 @@ export class ContractsController {
     if (!['DRAFT', 'APPROVED', 'ACTIVE'].includes(contract.status)) throw new ConflictException('Contract is closed');
     const parsed = obligationInput.safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     if (contract.dueAt && parsed.data.dueAt > contract.dueAt) throw new BadRequestException('Obligation exceeds contract end date');
-    return prisma.$transaction(async tx => { const item = await tx.contractObligation.create({ data: { contractId: id, ...parsed.data } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_OBLIGATION', entity: 'contractObligation', entityId: item.id } }); return item; });
+    return prisma.$transaction(async tx => { const current = await tx.procurementRecord.findUnique({ where: { id } }); if (!current || !['DRAFT', 'APPROVED', 'ACTIVE'].includes(current.status) || (current.dueAt && parsed.data.dueAt > current.dueAt)) throw new ConflictException('Contract is closed or obligation exceeds its end date'); const item = await tx.contractObligation.create({ data: { contractId: id, ...parsed.data } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'CREATE_OBLIGATION', entity: 'contractObligation', entityId: item.id } }); return item; }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Patch(':id/obligations/:obligationId/submit')
@@ -81,13 +81,13 @@ export class ContractsController {
     this.require(request, ['VENDOR', 'LEGAL']); const contract = await this.contract(request, id);
     if (contract.status !== 'ACTIVE') throw new ConflictException('Active contract required');
     const parsed = z.object({ note: z.string().trim().min(3).max(2000) }).safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    return prisma.$transaction(async tx => { const item = await tx.contractObligation.findFirst({ where: { id: obligationId, contractId: id, status: 'OPEN' } }); if (!item) throw new ConflictException('Open obligation not found'); const updated = await tx.contractObligation.update({ where: { id: item.id }, data: { status: 'SUBMITTED', note: parsed.data.note } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_OBLIGATION', entity: 'contractObligation', entityId: item.id, after: { note: parsed.data.note } } }); return updated; });
+    return prisma.$transaction(async tx => { const current = await tx.procurementRecord.findUnique({ where: { id } }); if (!current || current.status !== 'ACTIVE') throw new ConflictException('Active contract required'); const item = await tx.contractObligation.findFirst({ where: { id: obligationId, contractId: id, status: 'OPEN' } }); if (!item) throw new ConflictException('Open obligation not found'); const updated = await tx.contractObligation.update({ where: { id: item.id, status: 'OPEN' }, data: { status: 'SUBMITTED', note: parsed.data.note } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_OBLIGATION', entity: 'contractObligation', entityId: item.id, after: { note: parsed.data.note } } }); return updated; }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Patch(':id/obligations/:obligationId/verify')
   async verifyObligation(@Req() request: AuthRequest, @Param('id') id: string, @Param('obligationId') obligationId: string) {
     this.require(request, ['LEGAL']); await this.contract(request, id);
-    return prisma.$transaction(async tx => { const item = await tx.contractObligation.findFirst({ where: { id: obligationId, contractId: id, status: 'SUBMITTED' } }); if (!item) throw new ConflictException('Submitted obligation not found'); const updated = await tx.contractObligation.update({ where: { id: item.id }, data: { status: 'COMPLETED', completedAt: new Date() } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'VERIFY_OBLIGATION', entity: 'contractObligation', entityId: item.id } }); return updated; });
+    return prisma.$transaction(async tx => { const current = await tx.procurementRecord.findUnique({ where: { id } }); if (!current || current.status !== 'ACTIVE') throw new ConflictException('Active contract required'); const item = await tx.contractObligation.findFirst({ where: { id: obligationId, contractId: id, status: 'SUBMITTED' } }); if (!item) throw new ConflictException('Submitted obligation not found'); const updated = await tx.contractObligation.update({ where: { id: item.id, status: 'SUBMITTED' }, data: { status: 'COMPLETED', completedAt: new Date() } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'VERIFY_OBLIGATION', entity: 'contractObligation', entityId: item.id } }); return updated; }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':id/addenda')
@@ -97,7 +97,7 @@ export class ContractsController {
     const parsed = addendumInput.safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     if (parsed.data.newDueAt && contract.startsAt && parsed.data.newDueAt <= contract.startsAt) throw new BadRequestException('End date must follow start date');
     if (Number(contract.amount ?? 0) + parsed.data.deltaAmount < 0) throw new BadRequestException('Contract value cannot become negative');
-    return prisma.$transaction(async tx => { const item = await tx.contractAddendum.create({ data: { contractId: id, number: `ADD-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, ...parsed.data } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_ADDENDUM', entity: 'contractAddendum', entityId: item.id } }); return item; });
+    return prisma.$transaction(async tx => { const current = await tx.procurementRecord.findUnique({ where: { id } }); if (!current || current.status !== 'ACTIVE' || (parsed.data.newDueAt && current.startsAt && parsed.data.newDueAt <= current.startsAt) || Number(current.amount ?? 0) + parsed.data.deltaAmount < 0) throw new ConflictException('Active contract with valid value and dates required'); const item = await tx.contractAddendum.create({ data: { contractId: id, number: `ADD-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, ...parsed.data } }); await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_ADDENDUM', entity: 'contractAddendum', entityId: item.id } }); return item; }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':id/addenda/:addendumId/decision')
