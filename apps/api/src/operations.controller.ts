@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { prisma } from '@eproc/database';
+import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
 import { AuthGuard, AuthRequest } from './auth.guard';
 import { can, modules } from './permissions';
@@ -83,7 +83,9 @@ export class OperationsController {
     return prisma.$transaction(async tx => {
       const before = await tx.vendor.findUniqueOrThrow({ where: { id } });
       const { categoryIds, reviewNote, ...fields } = result.data;
-      if ((fields.status === 'APPROVED' || fields.status === 'REJECTED' || fields.blacklisted === true || (fields.active !== undefined && fields.active !== before.active)) && !reviewNote) throw new BadRequestException('Review note is required for vendor decisions');
+      if ((fields.status !== undefined && fields.status !== before.status) || (fields.active !== undefined && fields.active !== before.active) || (fields.blacklisted !== undefined && fields.blacklisted !== before.blacklisted)) {
+        if (!reviewNote) throw new BadRequestException('Review note is required for vendor decisions');
+      }
       if (fields.blacklisted === true) fields.status = 'REJECTED';
       const uniqueCategories = categoryIds ? [...new Set(categoryIds)] : undefined;
       if (uniqueCategories) {
@@ -104,7 +106,7 @@ export class OperationsController {
       const after = await tx.vendor.update({ where: { id }, data: fields, include: { categories: { include: { category: true } } } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_VENDOR', entity: 'vendor', entityId: id, before: { status: before.status, active: before.active, blacklisted: before.blacklisted }, after: { status: after.status, active: after.active, blacklisted: after.blacklisted, categoryIds: after.categories.map(item => item.categoryId), ...(reviewNote ? { reviewNote } : {}) } } });
       return after;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get('vendors/:id/history')
