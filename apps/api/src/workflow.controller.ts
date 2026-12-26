@@ -239,6 +239,10 @@ export class WorkflowController {
       );
       if (['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(module) && !rules.length)
         throw new ConflictException('Configure approval rules before submitting');
+      const approverRoles = [...new Set(rules.map(rule => rule.role))];
+      const activeApprovers = approverRoles.length ? await tx.userProfile.findMany({ where: { role: { in: approverRoles }, active: true }, select: { id: true, role: true } }) : [];
+      const missingApproverRole = approverRoles.find(role => !activeApprovers.some(user => user.role === role));
+      if (missingApproverRole) throw new ConflictException(`No active approver is available for ${missingApproverRole}`);
       const updated = await tx.procurementRecord.update({
         where: { id, status: record.status, updatedAt: record.updatedAt },
         data: { status: rules.length ? 'IN_REVIEW' : 'SUBMITTED' },
@@ -251,7 +255,7 @@ export class WorkflowController {
         });
       if (rules.length) {
         const first = await tx.approval.findFirst({ where: { recordId: id, status: 'IN_REVIEW' }, orderBy: [{ step: 'asc' }, { id: 'asc' }] });
-        const recipients = first ? await tx.userProfile.findMany({ where: { role: first.role, active: true }, select: { id: true } }) : [];
+        const recipients = first ? activeApprovers.filter(user => user.role === first.role) : [];
         if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({
           userId: user.id, title: 'Approval requested', message: `${record.number}: ${record.title}`,
         })) });
@@ -376,9 +380,10 @@ export class WorkflowController {
           const next = await tx.approval.findFirst({ where: { recordId: id, status: 'IN_REVIEW' }, orderBy: [{ step: 'asc' }, { id: 'asc' }] });
           if (next) {
             const recipients = next.delegatedToId
-              ? [{ id: next.delegatedToId }]
+              ? await tx.userProfile.findMany({ where: { id: next.delegatedToId, role: next.role, active: true }, select: { id: true } })
               : await tx.userProfile.findMany({ where: { role: next.role, active: true }, select: { id: true } });
-            if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({
+            if (!recipients.length) throw new ConflictException(`No active approver is available for ${next.role}`);
+            await tx.notification.createMany({ data: recipients.map(user => ({
               userId: user.id, title: 'Approval requested', message: `${currentRecord.number}: ${currentRecord.title}`,
             })) });
           }
@@ -684,6 +689,10 @@ export class WorkflowController {
       });
       const rules = matchingRules.filter(rule => rule.divisionId === source.divisionId || !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === source.divisionId));
       if (!rules.length) throw new ConflictException('Configure evaluation approval rules first');
+      const approverRoles = [...new Set(rules.map(rule => rule.role))];
+      const activeApprovers = await tx.userProfile.findMany({ where: { role: { in: approverRoles }, active: true }, select: { id: true, role: true } });
+      const missingApproverRole = approverRoles.find(role => !activeApprovers.some(user => user.role === role));
+      if (missingApproverRole) throw new ConflictException(`No active approver is available for ${missingApproverRole}`);
       const ranking = calculateBidRanking(bids.map(bid => ({ id: bid.id, vendorId: bid.vendorId, amount: Number(bid.amount) })), scores, weights);
       for (const item of ranking)
         await tx.bid.update({
@@ -710,6 +719,11 @@ export class WorkflowController {
           approvals: { create: rules.map((rule) => ({ step: rule.step, role: rule.role })) },
         },
       });
+      const firstRule = rules[0];
+      if (firstRule) {
+        const recipients = activeApprovers.filter(user => user.role === firstRule.role);
+        await tx.notification.createMany({ data: recipients.map(user => ({ userId: user.id, title: 'Evaluation approval requested', message: `${evaluation.number}: ${evaluation.title}` })) });
+      }
       await tx.auditLog.create({
         data: {
           actorId: request.profile.id,
