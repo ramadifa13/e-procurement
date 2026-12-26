@@ -79,7 +79,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 07 — E-Sourcing and RFQ [~]
 
 - [x] RFQ creation, requisition selection, eligible invitations, deadlines, bids, comparison, evaluation, award, duplicate-bid protection (production smoke confirms HTTP 409), clarification, and negotiation messages; production smoke confirms vendor/officer thread visibility isolation. Bid audits omit sealed amounts.
-- [~] Negotiation messages now support explicit recipient selection for officers, private-thread labels, and an award result banner. Reply targets are constrained to the same vendor thread or public messages; public messages cannot reference private threads. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references; Vercel build and remaining multi-vendor review are open.
+- [~] Negotiation messages support explicit recipient selection for officers, private-thread labels, and an award result banner. Reply targets are constrained to the same vendor thread or public messages; public messages cannot reference private threads. Vendor-facing sourcing list/detail responses are narrowed to avoid leaking winner identity or PO references. Award now rechecks the approved evaluation and source revision in its serializable transaction; Vercel build and remaining multi-vendor review are open.
 
 #### 08 — E-Tendering [~]
 
@@ -95,7 +95,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 - [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
 - [~] Purchase-order print action with print stylesheet and direct PDF export are implemented; the new export endpoint and download action await a remote build and deployed review.
-- [~] Cancellation and dispatch API/UI implemented in the current source batch; conversion now rechecks the awarded status, vendor and existing order inside its serializable transaction. Vercel build and complete order workflow review are pending. Revision history is available through the generic audit timeline.
+- [~] Cancellation and dispatch API/UI implemented in source; conversion now rechecks the awarded source revision, approved evaluation, winning bid, vendor eligibility and existing order inside its serializable transaction. Vercel build and complete order workflow review are pending. Revision history is available through the generic audit timeline.
 
 #### 11 — Contract Management [~]
 

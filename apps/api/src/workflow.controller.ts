@@ -728,15 +728,13 @@ export class WorkflowController {
       !['PUBLISHED', 'OPEN', 'CLOSED'].includes(source.status)
     )
       throw new ConflictException('Bidding must be closed');
-    const evaluation = await prisma.procurementRecord.findFirst({
-      where: { type: 'evaluations', parentId: id, status: 'APPROVED' },
-    });
-    if (!evaluation?.vendorId) throw new ConflictException('Approved evaluation required');
     return prisma.$transaction(async (tx) => {
+      const evaluation = await tx.procurementRecord.findFirst({ where: { type: 'evaluations', parentId: id, status: 'APPROVED' } });
+      if (!evaluation?.vendorId) throw new ConflictException('Approved evaluation required');
       if (!source.categoryId || !(await tx.vendor.findFirst({ where: { id: evaluation.vendorId!, ...eligibleVendorWhere(source.categoryId) }, select: { id: true } })))
         throw new ConflictException('Winning vendor is no longer eligible for award');
       const updated = await tx.procurementRecord.update({
-        where: { id, status: source.status },
+        where: { id, status: source.status, updatedAt: source.updatedAt },
         data: { status: 'AWARDED', vendorId: evaluation.vendorId, closedAt: new Date() },
       });
       await tx.auditLog.create({
@@ -760,7 +758,7 @@ export class WorkflowController {
           })),
         });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':module/:id/convert-to-order')
@@ -778,17 +776,15 @@ export class WorkflowController {
     const source = await this.records.get(request.profile, module, id);
     if (source.status !== 'AWARDED' || !source.vendorId)
       throw new ConflictException('Awarded opportunity required');
-    const evaluation = await prisma.procurementRecord.findFirst({
-      where: { type: 'evaluations', parentId: id, status: 'APPROVED' },
-    });
-    if (!evaluation) throw new ConflictException('Approved evaluation required');
-    const bid = await prisma.bid.findFirst({ where: { recordId: id, vendorId: source.vendorId } });
-    if (!bid) throw new ConflictException('Winning bid not found');
     return prisma.$transaction(
       async (tx) => {
-        const currentSource = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, vendorId: true, categoryId: true } });
-        if (!currentSource || currentSource.status !== 'AWARDED' || currentSource.vendorId !== source.vendorId)
+        const currentSource = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, vendorId: true, categoryId: true, updatedAt: true } });
+        if (!currentSource || currentSource.status !== 'AWARDED' || currentSource.vendorId !== source.vendorId || currentSource.updatedAt.getTime() !== source.updatedAt.getTime())
           throw new ConflictException('Awarded opportunity required');
+        const evaluation = await tx.procurementRecord.findFirst({ where: { type: 'evaluations', parentId: id, status: 'APPROVED' } });
+        if (!evaluation || evaluation.vendorId !== currentSource.vendorId) throw new ConflictException('Approved evaluation for awarded vendor required');
+        const bid = await tx.bid.findFirst({ where: { recordId: id, vendorId: currentSource.vendorId } });
+        if (!bid) throw new ConflictException('Winning bid not found');
         const existingOrder = await tx.procurementRecord.count({ where: { type: 'orders', parentId: id, status: { not: 'CANCELLED' } } });
         if (existingOrder) throw new ConflictException('An order already exists');
         if (!currentSource.categoryId || !(await tx.vendor.findFirst({ where: { id: source.vendorId!, ...eligibleVendorWhere(currentSource.categoryId) }, select: { id: true } })))
