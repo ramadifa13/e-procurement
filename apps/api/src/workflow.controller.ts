@@ -288,18 +288,23 @@ export class WorkflowController {
     const record = await this.records.get(request.profile, module, id);
     if (record.status !== 'IN_REVIEW')
       throw new ConflictException('Record is not awaiting approval');
-    const pending = record.approvals
-      .filter((a) => a.status === 'IN_REVIEW')
-      .sort((a, b) => a.step - b.step || a.id.localeCompare(b.id))[0];
-    if (!pending) throw new ConflictException('No pending approval');
-    if (
-      request.profile.role !== 'SUPER_ADMIN' &&
-      (pending.delegatedToId ? pending.delegatedToId !== request.profile.id : pending.role !== request.profile.role)
-    )
-      throw new ForbiddenException();
     const { decision, note } = result.data;
     return prisma.$transaction(
       async (tx) => {
+        const currentRecord = await tx.procurementRecord.findFirst({
+          where: { id, type: module, status: 'IN_REVIEW' },
+          select: { id: true, number: true, title: true, ownerId: true, status: true, budgetId: true, parentId: true, amount: true },
+        });
+        if (!currentRecord) throw new ConflictException('Record is no longer awaiting approval');
+        const pending = await tx.approval.findFirst({
+          where: { recordId: id, status: 'IN_REVIEW' },
+          orderBy: [{ step: 'asc' }, { id: 'asc' }],
+        });
+        if (!pending) throw new ConflictException('No pending approval');
+        if (
+          request.profile.role !== 'SUPER_ADMIN' &&
+          (pending.delegatedToId ? pending.delegatedToId !== request.profile.id : pending.role !== request.profile.role)
+        ) throw new ForbiddenException();
         await tx.approval.update({
           where: { id: pending.id, status: 'IN_REVIEW' },
           data: { status: decision, note, approverId: request.profile.id, actedAt: new Date() },
@@ -314,13 +319,13 @@ export class WorkflowController {
           if (!totalDocuments || unverifiedDocuments) throw new ConflictException('All contract documents must be verified before final approval');
         }
         if (status === 'APPROVED' && module === 'requisitions') {
-          if (!record.budgetId || !record.parentId || !record.amount)
+          if (!currentRecord.budgetId || !currentRecord.parentId || !currentRecord.amount)
             throw new ConflictException('Requisition is missing plan or budget');
           const [budget, plan, approved] = await Promise.all([
-            tx.budget.findUnique({ where: { id: record.budgetId } }),
-            tx.procurementRecord.findUnique({ where: { id: record.parentId } }),
+            tx.budget.findUnique({ where: { id: currentRecord.budgetId } }),
+            tx.procurementRecord.findUnique({ where: { id: currentRecord.parentId } }),
             tx.procurementRecord.aggregate({
-              where: { type: 'requisitions', parentId: record.parentId, status: 'APPROVED' },
+              where: { type: 'requisitions', parentId: currentRecord.parentId, status: 'APPROVED' },
               _sum: { amount: true },
             }),
           ]);
@@ -328,26 +333,26 @@ export class WorkflowController {
             !budget ||
             !plan ||
             plan.status !== 'APPROVED' ||
-            Number(approved._sum.amount ?? 0) + Number(record.amount) >
+            Number(approved._sum.amount ?? 0) + Number(currentRecord.amount) >
               Number(plan.amount ?? 0) + 0.01
           )
             throw new ConflictException('Requisition exceeds approved plan');
           if (
-            Number(budget.committed) + Number(budget.spent) + Number(record.amount) >
+            Number(budget.committed) + Number(budget.spent) + Number(currentRecord.amount) >
             Number(budget.allocation) + 0.01
           )
             throw new ConflictException('Insufficient budget allocation');
           await tx.budget.update({
             where: { id: budget.id },
-            data: { committed: { increment: record.amount } },
+            data: { committed: { increment: currentRecord.amount } },
           });
         }
         const updated = await tx.procurementRecord.update({
-          where: { id },
+          where: { id, type: module, status: 'IN_REVIEW' },
           data: {
             status,
             ...(status === 'APPROVED' && module === 'requisitions'
-              ? { reservedAmount: Number(record.amount) }
+              ? { reservedAmount: Number(currentRecord.amount) }
               : {}),
           },
         });
@@ -362,9 +367,9 @@ export class WorkflowController {
         });
         await tx.notification.create({
           data: {
-            userId: record.ownerId,
+            userId: currentRecord.ownerId,
             title: `Approval ${decision}`,
-            message: `${record.number}: ${note}`,
+            message: `${currentRecord.number}: ${note}`,
           },
         });
         if (decision === 'APPROVED' && remaining) {
@@ -374,7 +379,7 @@ export class WorkflowController {
               ? [{ id: next.delegatedToId }]
               : await tx.userProfile.findMany({ where: { role: next.role, active: true }, select: { id: true } });
             if (recipients.length) await tx.notification.createMany({ data: recipients.map(user => ({
-              userId: user.id, title: 'Approval requested', message: `${record.number}: ${record.title}`,
+              userId: user.id, title: 'Approval requested', message: `${currentRecord.number}: ${currentRecord.title}`,
             })) });
           }
         }

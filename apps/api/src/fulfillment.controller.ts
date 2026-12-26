@@ -157,12 +157,13 @@ export class FulfillmentController {
   async approveInvoice(@Req() request: AuthRequest, @Param('id') id: string) {
     if (!['SUPER_ADMIN', 'FINANCE', 'MANAGEMENT'].includes(request.profile.role)) throw new ForbiddenException();
     return prisma.$transaction(async tx => {
-      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id } });
+      const invoice = await tx.invoice.findUnique({ where: { id } });
+      if (!invoice) throw new NotFoundException('Invoice not found');
       if (invoice.status !== 'IN_REVIEW') throw new ConflictException('Verified invoice required');
       const updated = await tx.invoice.update({ where: { id, status: 'IN_REVIEW' }, data: { status: 'APPROVED', approvedAt: new Date(), approvedById: request.profile.id } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'APPROVE_INVOICE', entity: 'invoice', entityId: id } });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post('invoices/:id/paid')
@@ -171,11 +172,15 @@ export class FulfillmentController {
     const parsed = z.object({ paymentReference: z.string().trim().min(3).max(200) }).safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
     return prisma.$transaction(async tx => {
-      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { documents: true } });
+      const invoice = await tx.invoice.findUnique({ where: { id }, include: { documents: true } });
+      if (!invoice) throw new NotFoundException('Invoice not found');
       if (invoice.status !== 'APPROVED') throw new ConflictException('Approved invoice required');
       if (!invoice.documents.some(document => document.purpose === 'PAYMENT_PROOF')) throw new BadRequestException('Payment proof required');
-      const order = await tx.procurementRecord.findUniqueOrThrow({ where: { id: invoice.recordId } });
-      if (!order.budgetId || Number(order.reservedAmount) + 0.01 < Number(invoice.amount)) throw new ConflictException('Order budget commitment is insufficient');
+      const order = await tx.procurementRecord.findUnique({ where: { id: invoice.recordId } });
+      if (!order) throw new NotFoundException('Purchase order not found');
+      if (order.type !== 'orders' || !approvedOrders.includes(order.status) || !order.budgetId || Number(order.reservedAmount) + 0.01 < Number(invoice.amount)) throw new ConflictException('Approved purchase order budget commitment is insufficient');
+      const budget = await tx.budget.findUnique({ where: { id: order.budgetId } });
+      if (!budget || Number(budget.committed) + 0.01 < Number(invoice.amount)) throw new ConflictException('Budget commitment is insufficient');
       await tx.procurementRecord.update({ where: { id: order.id }, data: { reservedAmount: { decrement: invoice.amount } } });
       await tx.budget.update({ where: { id: order.budgetId }, data: { committed: { decrement: invoice.amount }, spent: { increment: invoice.amount } } });
       const updated = await tx.invoice.update({ where: { id, status: 'APPROVED' }, data: { status: 'PAID', paymentReference: parsed.data.paymentReference, paidAt: new Date() } });

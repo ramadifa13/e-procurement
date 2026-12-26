@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
@@ -68,6 +68,31 @@ export class DocumentsController {
     throw new ForbiddenException();
   }
 
+  private async recheckUploadState(tx: Prisma.TransactionClient, request: AuthRequest, data: { recordId?: string; vendorId?: string; invoiceId?: string; bidId?: string; purpose?: string }) {
+    if (data.invoiceId) {
+      const invoice = await tx.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: { select: { vendorId: true } } } });
+      if (!invoice) throw new NotFoundException();
+      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && invoice.record.vendorId === request.profile.vendorId;
+      const finance = ['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role);
+      if (!((data.purpose === 'INVOICE' && invoice.status === 'SUBMITTED' && (vendorOwns || finance)) || (data.purpose === 'PAYMENT_PROOF' && invoice.status === 'APPROVED' && finance))) throw new ConflictException('Invoice no longer accepts this document');
+    }
+    if (data.recordId) {
+      const record = await tx.procurementRecord.findUnique({ where: { id: data.recordId }, select: { type: true, status: true, ownerId: true, divisionId: true } });
+      if (!record || !(record.type in modules)) throw new NotFoundException();
+      const module = record.type as ModuleName;
+      const evaluationAuthor = record.type === 'evaluations' && record.status === 'IN_REVIEW' && record.ownerId === request.profile.id && ['PROCUREMENT_OFFICER', 'TENDER_COMMITTEE', 'SUPER_ADMIN'].includes(request.profile.role);
+      if (!evaluationAuthor && !can(request.profile.role, module, 'write')) throw new ForbiddenException();
+      if (request.profile.role === 'REQUESTER' && record.ownerId !== request.profile.id) throw new ForbiddenException();
+      if (!['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && !(record.type === 'tenders' && record.status === 'APPROVED') && !evaluationAuthor) throw new ConflictException('Record no longer accepts documents');
+    }
+    if (data.bidId) {
+      const bid = await tx.bid.findUnique({ where: { id: data.bidId }, include: { record: { select: { type: true, status: true, dueAt: true } } } });
+      if (!bid || !['rfqs', 'tenders'].includes(bid.record.type)) throw new NotFoundException();
+      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && bid.vendorId === request.profile.vendorId;
+      if (!vendorOwns || !['PUBLISHED', 'OPEN'].includes(bid.record.status) || !bid.record.dueAt || bid.record.dueAt <= new Date()) throw new ConflictException('Bid no longer accepts documents');
+    }
+  }
+
   @Post('upload-intent')
   async uploadIntent(@Req() request: AuthRequest, @Body() body: unknown) {
     const parsed = fileInput.safeParse(body);
@@ -90,6 +115,7 @@ export class DocumentsController {
     if (error || !object) throw new BadRequestException('Uploaded file was not found');
     if (object.size !== size || object.contentType !== mimeType) throw new BadRequestException('Uploaded file metadata does not match');
     return prisma.$transaction(async tx => {
+      await this.recheckUploadState(tx, request, parsed.data);
       const document = await tx.document.create({ data: { name, mimeType, size, storagePath: path, recordId, vendorId, invoiceId, bidId, purpose, expiresAt } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPLOAD_DOCUMENT', entity: 'document', entityId: document.id, after: { name, recordId, vendorId, invoiceId, bidId, purpose } } });
       return document;

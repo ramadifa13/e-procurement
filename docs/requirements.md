@@ -41,7 +41,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [x] Audit events for implemented state-changing workflows.
 - [x] Notifications and activity records.
 - [x] Private Supabase Storage with signed upload/download URLs.
-- [~] Complete source-level security review for every role's state-changing workflow. Direct admin/create/edit pages now enforce role visibility in source. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions. This audit batch rechecks vendor ownership of invoice and contract-obligation writes inside their serializable transactions, and constrains contract activate/terminate updates by record type and expected status. Source review is recorded in the current batch; remote Vercel build and the remaining role-by-role state-changing review are still pending.
+- [~] Complete source-level security review for every role's state-changing workflow. Direct admin/create/edit pages now enforce role visibility in source. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions. Recent source audit batches recheck vendor ownership of invoice and contract-obligation writes inside their serializable transactions, constrain contract activate/terminate updates by record type and expected status, revalidate actionable approval step and role inside its transaction, and recheck invoice/record/bid state before document metadata is stored. Remote build and the remaining role-by-role state-changing review are still pending for the current batch.
 
 ### C. Sixteen required modules
 
@@ -64,7 +64,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 04 — Approval Management [~]
 
 - [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. Delegation rechecks record status, active approval step, assigner and active same-role delegate inside a serializable transaction. Submission resolves rules inside a serializable transaction and rejects stale record revisions. Remote build and routing combination review remain open.
-- [ ] Source audit of every threshold/routing combination and complete UI workflow.
+- [x] Source audit of threshold and routing combinations: inclusive minimum/maximum bounds, invalid ranges, same-scope overlapping ranges, division-over-global precedence, and ascending multi-step order are enforced in the rule editor and submission/evaluation queries. Approval decisions now re-read the record and current actionable step inside a serializable transaction and authorize the acting role/delegate against that live step. The rule editor only offers modules that have a submission/approval workflow. UI behavior and remote build remain pending.
 
 #### 05 — Vendor Management [~]
 
@@ -110,7 +110,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 13 — Invoice Management [~]
 
 - [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
-- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Invoice submission rechecks the PO, vendor ownership and combined non-cancelled invoice value inside a serializable transaction. Remaining vendor-to-finance source/deployed audit remains open; the current source batch still needs the remote Vercel build.
+- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Invoice submission rechecks the PO, vendor ownership and combined non-cancelled invoice value inside a serializable transaction. Approval is serializable; paid transition rechecks PO state and both PO and budget commitments before adjusting balances. Remaining vendor-to-finance source/deployed audit remains open; the current source batch still needs the remote Vercel build.
 
 #### 14 — Vendor Performance [~]
 
@@ -135,6 +135,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [~] Vercel build of `5f777d5` failed in the Nest API stage with two TypeScript errors: missing `Prisma` import in `documents.controller.ts` and nullable `vendorId` passed to the bid lookup in `workflow.controller.ts`. Both are corrected in the next source batch; the next automatic Vercel build must confirm the result.
 - [~] Automatic Vercel build of `e859bda` passed Prisma generation, Nest API compilation and Next.js compilation, then failed Next.js type checking because the planning edit page destructured nullable `useParams()`. The planning and requisition edit pages now use the same dynamic-route param assertion already used by the other module pages. The next automatic build must confirm the frontend type check.
 - [x] Automatic Vercel production deployment for `b95e39a` completed READY at [deployment 5zPXWQJTrbir9kszUrwRzN7n3kRa](https://vercel.com/rama-9abb/e-procurement/5zPXWQJTrbir9kszUrwRzN7n3kRa). Its remote build passed Prisma generation, Nest API compilation, Next.js compilation/type checking, and production packaging. Read-only deployed GET checks returned HTTP 200 for `/api/health`, `/login`, and `/modules/rfqs/525e4a72-6cf0-4722-98ed-a4e570a46e51`. Authenticated workflow and role review remain open; a page HTTP 200 alone does not prove its client-side data loaded.
+- [x] Automatic Vercel production deployment for source batch `9f2772f` completed READY at [deployment 2kzWyWxF18RZE4VGCkgwwTRNkg29](https://vercel.com/rama-9abb/e-procurement/2kzWyWxF18RZE4VGCkgwwTRNkg29). The revision with vendor/contract transaction-scope changes passed the Vercel production build. This evidence applies only to `9f2772f`; the current approval, invoice and document transaction batch still requires its own build.
 
 ## Phase 2 — Comprehensive UI/UX redesign
 
