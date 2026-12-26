@@ -108,6 +108,7 @@ export class FulfillmentController {
     return prisma.$transaction(async tx => {
       const order = await tx.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
       if (!order || order.type !== 'orders' || !approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
+      if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || order.vendorId !== request.profile.vendorId)) throw new ForbiddenException();
       if (parsed.data.amount > Number(order.amount ?? 0)) throw new BadRequestException('Invoice exceeds purchase order value');
       const previous = await tx.invoice.aggregate({ where: { recordId: order.id, status: { not: 'CANCELLED' } }, _sum: { amount: true } });
       if (parsed.data.amount + Number(previous._sum.amount ?? 0) > Number(order.amount ?? 0) + 0.01)

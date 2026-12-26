@@ -41,7 +41,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [x] Audit events for implemented state-changing workflows.
 - [x] Notifications and activity records.
 - [x] Private Supabase Storage with signed upload/download URLs.
-- [~] Complete source-level security review for every role's state-changing workflow. Direct admin/create/edit pages now enforce role visibility in source. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions.
+- [~] Complete source-level security review for every role's state-changing workflow. Direct admin/create/edit pages now enforce role visibility in source. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions. This audit batch rechecks vendor ownership of invoice and contract-obligation writes inside their serializable transactions, and constrains contract activate/terminate updates by record type and expected status. Source review is recorded in the current batch; remote Vercel build and the remaining role-by-role state-changing review are still pending.
 
 ### C. Sixteen required modules
 
@@ -100,7 +100,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 11 — Contract Management [~]
 
 - [x] Registry, value/period, files, milestones, obligations, addenda, verification, termination, expiry monitoring, and detail view.
-- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract creation/renewal duplicate checks run inside serializable transactions, and addendum approval revalidates active status, final value and dates against milestones/obligations. Milestone, obligation and addendum writes now recheck the contract state inside serializable transactions, preventing completion or submission after termination. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration applied remotely. Vercel build and responsive review remain open.
+- [~] Renewal API exists and the contract detail exposes a renewal form and links to successor contracts. Contract creation/renewal duplicate checks run inside serializable transactions, and addendum approval revalidates active status, final value and dates against milestones/obligations. Milestone, obligation and addendum writes now recheck the contract state inside serializable transactions, preventing completion or submission after termination. Contract document verification/rejection with audit and a final-approval guard are implemented in source; migration applied remotely. This audit also constrains activation/termination updates by contract type and expected status and rechecks vendor ownership inside obligation submission. Current Vercel build and responsive review remain open.
 
 #### 12 — Goods and Service Receipt [~]
 
@@ -110,7 +110,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 13 — Invoice Management [~]
 
 - [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
-- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Invoice submission now rechecks the PO and combined non-cancelled invoice value inside a serializable transaction. Remaining vendor-to-finance source/deployed audit remains open.
+- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Invoice submission rechecks the PO, vendor ownership and combined non-cancelled invoice value inside a serializable transaction. Remaining vendor-to-finance source/deployed audit remains open; the current source batch still needs the remote Vercel build.
 
 #### 14 — Vendor Performance [~]
 
