@@ -79,6 +79,7 @@ model Vendor {
   email String @unique
   taxId String? @unique
   status RecordStatus @default(IN_REVIEW)
+  active Boolean @default(true)
   blacklisted Boolean @default(false)
   address String?
   phone String?

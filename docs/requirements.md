@@ -68,8 +68,8 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 05 — Vendor Management [~]
 
-- [x] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions.
-- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`). Procurement Officer/Super Administrator can now create a supplier from the vendor list, with transactional audit, then complete classification and documents in detail. Remote build and responsive review remain open.
+- [~] Vendor profile, classification/categories, legal documents, expiry validation, approval/rejection, AVL eligibility, blacklist, and transactions exist. Independent active/inactive status is now implemented in source and requires migration `20261226080000_vendor_active` before runtime verification.
+- [~] Vendor audit history endpoint and detail timeline are implemented (`a902b37`, `d76c9df`). Procurement Officer/Super Administrator can create a supplier from the vendor list, then complete classification and documents in detail. Procurement staff can deactivate/reactivate with a review note; eligibility and dashboards exclude inactive vendors. Migration, remote build and responsive review remain open.
 
 #### 06 — Vendor Portal [~]
 
@@ -131,7 +131,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 - [~] Source-level review of state-changing API endpoints and role restrictions continues; record creation/edit now rejects cross-module vendor, invitation, line, and parent/budget fields. Remaining endpoint review is open.
 - [~] Historical deployed role/login and workflow smoke evidence exists; current source revision needs a read-only deployment review after implementation.
-- [~] Required migrations through `20261226060000_document_verification` are applied to isolated Supabase test. A consolidated remote Vercel Sandbox monorepo build for `0439d3f` passed, but the Vercel production deployment remains on an older revision because automatic builds hit the account rate limit. Runtime review after deployment remains open. Unit and Playwright E2E execution are excluded by the latest user instruction.
+- [~] Required migrations through `20261226060000_document_verification` are applied to isolated Supabase test. `20261226070000_bid_documents` and `20261226080000_vendor_active` are authored but pending remote application. A consolidated remote Vercel Sandbox monorepo build for `0439d3f` passed, but the Vercel production deployment remains on an older revision because automatic builds hit the account rate limit. Runtime review after deployment remains open. Unit and Playwright E2E execution are excluded by the latest user instruction.
 
 ## Phase 2 — Comprehensive UI/UX redesign
 
@@ -258,6 +258,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Identity administration source batch: add invite and role/division edit controls to the user table; require a division for Requesters in UI and API. Invitation now checks duplicate profile email before calling Supabase Auth and no longer risks deleting an existing Auth user on a later database error. Remote build and live invitation review remain pending.
 - Direct-route UI authorization batch: administration and resource-create pages now hide forms from unauthorized roles; plan/requisition edit pages check the actual writer role before rendering. API guards remain authoritative. Remote build and role review remain pending.
 - Offer-document source batch: add private bid-linked documents, signed upload/download authorization and vendor attachment UI. Documents remain optional so an existing bid without files cannot deadlock evaluation after the deadline. Migration `20261226070000_bid_documents` is authored but not yet applied to isolated Supabase test; remote build and sealed-document access review remain pending.
+- Vendor lifecycle source batch: add independent active status, staff deactivation/reactivation with review note and audit, vendor portal status, and eligibility/reporting filters. Migration `20261226080000_vendor_active` is authored but not yet applied; remote build and role review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

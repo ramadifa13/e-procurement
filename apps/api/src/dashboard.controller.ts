@@ -35,7 +35,7 @@ export class DashboardController {
       prisma.$queryRaw<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM "Approval" a JOIN "ProcurementRecord" r ON r.id = a."recordId" WHERE a.status = 'IN_REVIEW' AND r.status = 'IN_REVIEW' AND r.type IN (${Prisma.join(readable)}) AND ${profile.role === 'SUPER_ADMIN' ? Prisma.sql`TRUE` : Prisma.sql`(a."delegatedToId" = ${profile.id}::uuid OR (a."delegatedToId" IS NULL AND a.role::text = ${profile.role}))`} AND NOT EXISTS (SELECT 1 FROM "Approval" earlier WHERE earlier."recordId" = a."recordId" AND earlier.status = 'IN_REVIEW' AND (earlier.step < a.step OR (earlier.step = a.step AND earlier.id < a.id)))`,
       prisma.procurementRecord.count({ where: { AND: [scope, { type: 'contracts', status: 'ACTIVE', dueAt: { gte: now, lte: soon } }] } }),
       prisma.procurementRecord.count({ where: { AND: [scope, { type: 'tenders', status: { in: ['PUBLISHED', 'OPEN'] } }] } }),
-      profile.role === 'VENDOR' ? Promise.resolve(0) : prisma.vendor.count({ where: { status: 'APPROVED', blacklisted: false } }),
+      profile.role === 'VENDOR' ? Promise.resolve(0) : prisma.vendor.count({ where: { status: 'APPROVED', active: true, blacklisted: false } }),
       prisma.procurementRecord.findMany({ where: scope, orderBy: { updatedAt: 'desc' }, take: 8, select: { id: true, type: true, number: true, title: true, status: true, updatedAt: true } }),
       prisma.procurementRecord.findMany({ where: { AND: [scope, { createdAt: { gte: start } }] }, select: { createdAt: true, amount: true, type: true } }),
       prisma.procurementRecord.findMany({ where: { AND: [scope, { type: 'orders', createdAt: { gte: yearStart } }] }, select: { createdAt: true, amount: true } }),

@@ -6,9 +6,9 @@ import { AuthGuard, AuthRequest } from './auth.guard';
 import { can, modules } from './permissions';
 import { currentVendorDocumentWhere } from './vendor-eligibility';
 
-const withEligibility = <T extends { status: string; blacklisted: boolean; categories: unknown[]; documents: unknown[] }>(vendor: T) => ({
+const withEligibility = <T extends { status: string; active: boolean; blacklisted: boolean; categories: unknown[]; documents: unknown[] }>(vendor: T) => ({
   ...vendor,
-  eligible: vendor.status === 'APPROVED' && !vendor.blacklisted && vendor.categories.length > 0 && vendor.documents.length > 0,
+  eligible: vendor.status === 'APPROVED' && vendor.active && !vendor.blacklisted && vendor.categories.length > 0 && vendor.documents.length > 0,
 });
 
 @ApiTags('operations')
@@ -78,19 +78,19 @@ export class OperationsController {
   @Patch('vendors/:id')
   async vendorUpdate(@Req() request: AuthRequest, @Param('id') id: string, @Body() body: unknown) {
     this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER']);
-    const result = z.object({ name: z.string().min(2).optional(), address: z.string().optional(), phone: z.string().optional(), status: z.enum(['IN_REVIEW', 'APPROVED', 'REJECTED', 'ACTIVE']).optional(), blacklisted: z.boolean().optional(), categoryIds: z.array(z.string().uuid()).max(100).optional(), reviewNote: z.string().trim().min(3).max(1000).optional() }).safeParse(body);
+    const result = z.object({ name: z.string().min(2).optional(), address: z.string().optional(), phone: z.string().optional(), status: z.enum(['IN_REVIEW', 'APPROVED', 'REJECTED']).optional(), active: z.boolean().optional(), blacklisted: z.boolean().optional(), categoryIds: z.array(z.string().uuid()).max(100).optional(), reviewNote: z.string().trim().min(3).max(1000).optional() }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     return prisma.$transaction(async tx => {
       const before = await tx.vendor.findUniqueOrThrow({ where: { id } });
       const { categoryIds, reviewNote, ...fields } = result.data;
-      if ((fields.status === 'APPROVED' || fields.status === 'REJECTED' || fields.blacklisted === true) && !reviewNote) throw new BadRequestException('Review note is required for vendor decisions');
+      if ((fields.status === 'APPROVED' || fields.status === 'REJECTED' || fields.blacklisted === true || (fields.active !== undefined && fields.active !== before.active)) && !reviewNote) throw new BadRequestException('Review note is required for vendor decisions');
       if (fields.blacklisted === true) fields.status = 'REJECTED';
       const uniqueCategories = categoryIds ? [...new Set(categoryIds)] : undefined;
       if (uniqueCategories) {
         const count = await tx.category.count({ where: { id: { in: uniqueCategories } } });
         if (count !== uniqueCategories.length) throw new BadRequestException('Unknown vendor category');
       }
-      if ((fields.status ?? before.status) === 'APPROVED') {
+      if ((fields.status ?? before.status) === 'APPROVED' && (fields.status === 'APPROVED' || fields.active === true || (uniqueCategories !== undefined && (fields.active ?? before.active)))) {
         if (fields.blacklisted ?? before.blacklisted) throw new BadRequestException('Blacklisted vendor cannot be approved');
         const categoryCount = uniqueCategories ? uniqueCategories.length : await tx.vendorCategory.count({ where: { vendorId: id } });
         if (!categoryCount) throw new BadRequestException('Assign at least one vendor category before approval');
@@ -102,7 +102,7 @@ export class OperationsController {
         if (uniqueCategories.length) await tx.vendorCategory.createMany({ data: uniqueCategories.map(categoryId => ({ vendorId: id, categoryId })) });
       }
       const after = await tx.vendor.update({ where: { id }, data: fields, include: { categories: { include: { category: true } } } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_VENDOR', entity: 'vendor', entityId: id, before: { status: before.status, blacklisted: before.blacklisted }, after: { status: after.status, blacklisted: after.blacklisted, categoryIds: after.categories.map(item => item.categoryId), ...(reviewNote ? { reviewNote } : {}) } } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_VENDOR', entity: 'vendor', entityId: id, before: { status: before.status, active: before.active, blacklisted: before.blacklisted }, after: { status: after.status, active: after.active, blacklisted: after.blacklisted, categoryIds: after.categories.map(item => item.categoryId), ...(reviewNote ? { reviewNote } : {}) } } });
       return after;
     });
   }

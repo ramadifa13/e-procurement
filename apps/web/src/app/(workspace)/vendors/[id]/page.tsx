@@ -18,6 +18,7 @@ type Vendor = {
   address: string | null;
   phone: string | null;
   status: string;
+  active: boolean;
   blacklisted: boolean;
   eligible: boolean;
   categories: { categoryId: string; category: Category }[];
@@ -104,7 +105,7 @@ export default function VendorDetailPage() {
         description={confirmation?.description ?? ''}
         confirmLabel="Continue"
         danger={
-          confirmation?.changes.blacklisted === true || confirmation?.changes.status === 'REJECTED'
+          confirmation?.changes.blacklisted === true || confirmation?.changes.status === 'REJECTED' || confirmation?.changes.active === false
         }
         busy={busy}
         onCancel={() => setConfirmation(null)}
@@ -127,7 +128,9 @@ export default function VendorDetailPage() {
           <p className="mt-2 text-slate-500">{vendor.email}</p>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">
-          {vendor.blacklisted
+          {!vendor.active
+            ? 'Inactive'
+            : vendor.blacklisted
             ? 'Blacklisted'
             : vendor.status === 'APPROVED' && !vendor.eligible
               ? 'Not eligible: renew documents'
@@ -220,6 +223,17 @@ export default function VendorDetailPage() {
                 >
                   {vendor.blacklisted ? 'Remove blacklist' : 'Blacklist'}
                 </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={busy || reviewNote.trim().length < 3}
+                  onClick={() => setConfirmation({
+                    title: vendor.active ? 'Deactivate vendor?' : 'Reactivate vendor?',
+                    description: vendor.active ? 'The vendor will lose sourcing eligibility until reactivated.' : 'The vendor may become eligible again after document and approval checks.',
+                    changes: { active: !vendor.active },
+                    message: vendor.active ? 'Vendor deactivated' : 'Vendor reactivated',
+                  })}
+                >{vendor.active ? 'Deactivate' : 'Reactivate'}</button>
               </div>
               <p className="mt-3 text-xs text-slate-500">
                 Approval requires a category and at least one current legal, tax or license

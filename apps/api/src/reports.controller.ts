@@ -38,7 +38,7 @@ export class ReportsController {
       prisma.procurementRecord.groupBy({ by: ['divisionId'], where, orderBy: { divisionId: 'asc' }, _count: { id: true }, _sum: { amount: true } }),
       prisma.procurementRecord.groupBy({ by: ['categoryId'], where, orderBy: { categoryId: 'asc' }, _count: { id: true }, _sum: { amount: true } }),
       prisma.budget.findMany({ where: { year: { gte: filters.from.getFullYear(), lte: filters.to.getFullYear() }, ...(filters.divisionId ? { divisionId: filters.divisionId } : {}) }, include: { division: true } }),
-      prisma.vendor.count({ where: { status: 'APPROVED', blacklisted: false } }),
+      prisma.vendor.count({ where: { status: 'APPROVED', active: true, blacklisted: false } }),
       prisma.procurementRecord.findMany({ where: { ...where, type: { in: ['rfqs', 'tenders'] }, status: 'AWARDED' }, select: { id: true, amount: true, vendorId: true, bids: { select: { amount: true, vendorId: true } } } }),
     ]);
     const [divisionNames, categoryNames] = await Promise.all([prisma.division.findMany({ where: { id: { in: divisions.map(item => item.divisionId).filter((id): id is string => !!id) } }, select: { id: true, name: true } }), prisma.category.findMany({ where: { id: { in: categories.map(item => item.categoryId).filter((id): id is string => !!id) } }, select: { id: true, name: true } })]);

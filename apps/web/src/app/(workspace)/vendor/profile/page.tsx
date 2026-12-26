@@ -7,7 +7,7 @@ import { DocumentPanel } from '@/components/document-panel';
 
 type Vendor = {
   id: string; name: string; email: string; taxId: string | null; address: string | null; phone: string | null;
-  status: string; blacklisted: boolean; eligible: boolean; categories: { category: { name: string } }[];
+  status: string; active: boolean; blacklisted: boolean; eligible: boolean; categories: { category: { name: string } }[];
 };
 
 export default function VendorProfilePage() {
@@ -35,7 +35,7 @@ export default function VendorProfilePage() {
 
   if (error) return <div role="alert" className="card p-6 text-red-600">{error}</div>;
   if (!vendor) return <div className="card h-40 animate-pulse bg-slate-100" />;
-  const status = vendor.blacklisted ? 'Blacklisted' : vendor.status === 'APPROVED' && !vendor.eligible ? 'Not eligible: renew documents' : vendor.status.replaceAll('_', ' ');
+  const status = !vendor.active ? 'Inactive' : vendor.blacklisted ? 'Blacklisted' : vendor.status === 'APPROVED' && !vendor.eligible ? 'Not eligible: renew documents' : vendor.status.replaceAll('_', ' ');
 
   return <>
     <div className="mb-8"><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Vendor portal</p><h1 className="mt-1 text-3xl font-bold">Company profile</h1></div>
