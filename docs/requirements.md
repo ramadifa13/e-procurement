@@ -84,7 +84,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 08 — E-Tendering [~]
 
 - [x] Tender creation, publication, invitations, registration, sealed bids, evaluation, award, vendor visibility, and audited minutes with meeting metadata; production smoke verifies minutes and meeting metadata.
-- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Aanwijzing now has a distinct public meeting record with time, location, attendees and audit; minutes replies require the same public tender thread. Complete tender source and deployed audit remain open.
+- [~] Open/restricted tender schedule, pre-opening registration/bid guards, publication timestamp, and required package document flow are implemented; Vercel build passed for `8c4b560`. Registration now rechecks deadline, opening time, vendor eligibility and restricted invitations inside a serializable transaction. Aanwijzing has a distinct public meeting record with time, location, attendees and audit; minutes replies require the same public tender thread. Complete tender source and deployed audit remain open.
 
 #### 09 — Bid Evaluation [~]
 

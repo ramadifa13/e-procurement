@@ -492,6 +492,15 @@ export class WorkflowController {
         'Approved vendor with current documents in tender category required'
       );
     return prisma.$transaction(async (tx) => {
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, startsAt: true, dueAt: true, categoryId: true, data: true } });
+      const now = new Date();
+      if (!current || !['PUBLISHED', 'OPEN'].includes(current.status) || !current.dueAt || current.dueAt <= now || (current.startsAt && current.startsAt > now))
+        throw new ConflictException('Tender registration is closed');
+      if (!current.categoryId || !(await tx.vendor.findFirst({ where: { id: vendor.id, ...eligibleVendorWhere(current.categoryId, now) }, select: { id: true } })))
+        throw new ForbiddenException('Approved vendor with current documents in tender category required');
+      const mode = current.data && typeof current.data === 'object' && !Array.isArray(current.data) ? (current.data as Record<string, unknown>).mode : undefined;
+      if (mode !== 'OPEN' && !(await tx.opportunityInvitation.findUnique({ where: { recordId_vendorId: { recordId: id, vendorId: vendor.id } }, select: { id: true } })))
+        throw new ForbiddenException('Restricted tender invitation required');
       const invitation = await tx.opportunityInvitation.upsert({
         where: { recordId_vendorId: { recordId: id, vendorId: vendor.id } },
         create: {
@@ -512,7 +521,7 @@ export class WorkflowController {
         },
       });
       return invitation;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':module/:id/bids')
