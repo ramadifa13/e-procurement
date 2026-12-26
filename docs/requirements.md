@@ -41,7 +41,8 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [x] Audit events for implemented state-changing workflows.
 - [x] Notifications and activity records.
 - [x] Private Supabase Storage with signed upload/download URLs.
-- [~] Complete source-level security review for every role's state-changing workflow. Direct admin/create/edit pages now enforce role visibility in source. Record and invoice detail responses no longer include raw document rows; documents are served through the scoped document endpoints, which omit private storage paths and internal vendor-facing review notes. Generic record detail also omits receipt and invoice relations that may be outside the reader's module permissions. Recent source audit batches recheck vendor ownership of invoice and contract-obligation writes inside their serializable transactions, constrain contract activate/terminate updates by record type and expected status, revalidate actionable approval step and role inside its transaction, and recheck invoice/record/bid state before document metadata is stored. The current admin transition audit adds required notes and serializable updates for vendor decisions and rechecks user role/division constraints inside user updates. Remote build and the remaining role-by-role state-changing review are still pending for the current batch.
+- [x] Source-level security review of state-changing API routes completed across records, workflow, vendor, contract, invoice/receipt, documents/storage, user administration, performance, reporting, and cron handlers. Access checks, role scopes, transactional rechecks, audit events, and notification ownership were reviewed; source fixes are noted in this checklist and the current Git history. Unit and Playwright execution remain excluded by the user's instruction.
+- [~] Current-revision Vercel build and deployed role-by-role workflow review remain pending. Recent source audit batches recheck vendor ownership of invoice and contract-obligation writes inside their serializable transactions, constrain contract activate/terminate updates by record type and expected status, revalidate actionable approval step and role inside its transaction, recheck invoice/record/bid state before document metadata is stored, and require active approvers for each step. Admin transition changes require notes and recheck user role/division constraints inside serializable updates.
 
 ### C. Sixteen required modules
 
@@ -198,10 +199,9 @@ The evidence below is inherited from the original checklist and has not been ind
 
 ### Gap-based roadmap from the current checklist
 
-1. Complete remaining Phase 1 business flows: planning realization controls, approval routing combinations, sourcing negotiation history, tender schedules/documents/announcements, evaluation minutes, PO cancellation history, contract renewal verification, and invoice/vendor workflow coverage. Preserve already implemented endpoints and records.
-2. Complete administration requirements still open: configurable document templates, email delivery, backup and restore with a safe recovery procedure. Add permissions, audit events, and transaction boundaries where those flows change records.
-3. Review state-changing API and UI paths for all 11 roles in source. Unit and Playwright E2E execution are skipped under the current instruction.
-4. Complete the page-by-page Phase 2 redesign after Phase 1 source work, then review Vercel deployment and responsive UI without claiming unrun tests.
+1. Resolve any current-revision Vercel build failure from the pending automatic deployment and record its evidence; do not run local build or tests.
+2. Keep authenticated workflow behavior, Supabase production readiness, and responsive/visual review explicitly open until directly verified. Do not infer them from a successful build or source inspection.
+3. Continue Phase 2 only after the user resumes that phase; the current active request is Phase 1 source audit.
 
 ## Verification ledger (append at each checkpoint)
 
