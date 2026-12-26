@@ -139,46 +139,60 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [x] Automatic Vercel production deployment for source batch `9f2772f` completed READY at [deployment 2kzWyWxF18RZE4VGCkgwwTRNkg29](https://vercel.com/rama-9abb/e-procurement/2kzWyWxF18RZE4VGCkgwwTRNkg29). The revision with vendor/contract transaction-scope changes passed the Vercel production build. This evidence applies only to `9f2772f`; the current approval, invoice and document transaction batch still requires its own build.
 - [x] Automatic Vercel production deployments for source batches `ec51bbe`, `fc87e72`, and `3be31fc` completed READY: [ec51bbe deployment](https://vercel.com/rama-9abb/e-procurement/5QBc6wPT5uXPYkGcx8qtvUoTqk83), [fc87e72 deployment](https://vercel.com/rama-9abb/e-procurement/8Jrivi2y9jTU71cN4jKCr2uZsAuZ), and [3be31fc deployment](https://vercel.com/rama-9abb/e-procurement/2eoSYA7jpFrYpa5aaRtNBWwHKoKG). These builds include the document, vendor/user, and approval source fixes from those revisions. The latest `7a2c660` checklist-only deployment was INITIALIZING at the last Vercel check; authenticated role workflows and visual review remain open.
 
-## Phase 2 — Comprehensive UI/UX redesign
+## Phase 2 — Full UI/UX redesign
 
-### A. Design system and layout
+### A. Redesign objective and boundaries
+
+- [ ] Redesign the product experience end to end. This requires changing page structure, information hierarchy, navigation, content grouping, layouts, interaction patterns, and responsive behavior; color and CSS-only changes do not satisfy this requirement.
+- [ ] Audit existing screens and user journeys for all roles before redesigning them. Simplify workflows, improve discoverability, reduce unnecessary steps, and make primary and secondary actions clear.
+- [ ] Use a modern, interactive, responsive, colorful visual direction. Use a coherent brand palette with accessible contrast and purposeful status/category colors; keep motion useful and respect reduced-motion preferences.
+- [ ] Preserve all Phase 1 business logic, APIs, data, permissions, and workflows. Implement the redesign in the product, not as a mockup or parallel demo.
+
+### B. First Phase 2 implementation task — Vercel Analytics
+
+- [ ] Add the `@vercel/analytics` dependency and wire it into the Next.js App Router root layout with one `import { Analytics } from "@vercel/analytics/next"` and one `<Analytics />` render.
+- [ ] Enable Vercel Web Analytics for the project and verify that deployed page visits appear in the Vercel dashboard. Keep collection to the analytics needed to understand visits; do not add personally identifying custom properties.
+
+### C. Design system, shadcn/ui, and reusable components
 
 - [x] Shared Tailwind base styles, field, button, card, and enterprise color tokens exist.
 - [x] Responsive workspace layout and mobile navigation exist.
 - [x] Collapsible desktop sidebar with active state and icon titles.
-- [ ] Final design-token audit for spacing, typography, radius, elevation, and color contrast.
-- [ ] Consistent reusable modal, confirmation dialog, tooltip, and table primitives.
+- [ ] Adopt shadcn/ui as the shared primitive layer. Add components through the shadcn workflow and compose them into product components instead of building competing one-off primitives or applying only a new skin.
+- [ ] Complete design tokens for color, typography, spacing, sizing, radius, border, elevation, focus, and status. Apply the tokens consistently across every role and page.
+- [ ] Build reusable form primitives: labeled text/number/email/password/search fields, textarea, select, multi-select, checkbox, radio group, switch, autocomplete/combobox, date picker, date-range picker, and upload/dropzone with progress and validation states. Use React Hook Form and Zod patterns consistently.
+- [ ] Build reusable layout and navigation primitives: page header, breadcrumb, tabs, responsive app shell/sidebar, dropdown/menu, command menu, and mobile sheet/drawer.
+- [ ] Build reusable content and feedback primitives: card, badge/status badge, table/data table, pagination, filter toolbar, dialog, alert dialog, modal, tooltip, skeleton, alert, empty/error states, toast, and confirmation pattern.
+- [ ] Build procurement composites from those primitives: line-item editor and total summary, approval stepper/timeline, document panel, vendor selector/eligibility state, bid comparison/evaluation table, and record activity/history panel.
 
-### B. Pages to redesign and review
+### D. Pages to redesign and review
 
 - [x] Login page redesigned with enterprise split layout, branding, benefits, validation, loading, and error states.
 - [x] Register page redesigned with supplier-focused enterprise layout, validation, loading, and confirmation states.
 - [x] Vendor onboarding redesigned with company-profile layout, validation, loading, error, and responsive states.
 - [~] Dashboard and charts redesigned with monthly/yearly analytics; final visual review remains open.
 - [~] Workspace shell includes responsive navigation, collapsible desktop sidebar, active states, top-bar notifications, and permission loading. Mobile navigation now retains full width and labels after a desktop collapse, with `aria-current` for the active route; final visual review remains open.
-- [ ] All 16 module list pages.
-- [ ] All module create/edit forms and dedicated complex-form pages.
-- [ ] All detail, evaluation, contract, receipt, invoice, vendor, report, and administration pages.
+- [ ] Redesign and review all 16 module list pages using shared table, filter, search, pagination, status, and action patterns.
+- [ ] Redesign all module create/edit forms and complex workflows, including planning, requisitions, sourcing/tender, evaluation, purchase orders, contracts, receipts, invoices, vendors, and administration.
+- [ ] Redesign all detail, evaluation, contract, receipt, invoice, vendor portal, report, and administration pages, including their tabs, cards, dialogs, menus, and document/activity views.
 
-### C. Shared interaction requirements
+### E. Interaction and accessibility
 
 - [~] Shared record tables use database-backed search, status filters, sorting across all pages, pagination, responsive overflow, and row action menus. Creation links now appear only when a dedicated creation workflow exists. Other tables and final interaction review remain open.
 - [~] Search icon/placeholder alignment and one-row responsive search/filter toolbar.
 - [~] Loading skeleton, loading animation, empty state, error state, and toast notification exist. Shared API now renders Zod field/form errors as readable messages, and document download avoids asynchronous pop-up blocking; remaining page-level interaction review remains open.
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
 - [~] Icon-only navigation, notifications, search-clear and record action controls have accessible labels and native title tooltips; remaining icon controls and visual review are open.
-- [ ] Clear hover, focus, disabled, active, and validation states for every interactive control.
+- [ ] Make hover, focus, disabled, active, selected, and validation states clear and consistent for every interactive control.
 - [~] Shared date formatter uses dd MMMM yyyy, HH:mm:ss; record, document, invoice, receipt, vendor, and admin views now use it. Remaining date displays and deployed visual review are open.
-- [ ] Accessibility review for labels, keyboard navigation, focus order, contrast, and ARIA names.
+- [ ] Review accessible labels, keyboard use, focus order, contrast, screen-reader names, and ARIA states across shared components and every redesigned page.
 
-### D. Responsive and visual verification
+### F. Responsive and visual verification
 
-- [ ] Desktop review at standard wide viewport.
-- [ ] Tablet review.
-- [ ] Mobile review.
+- [ ] Review redesigned screens at desktop, tablet, and mobile sizes, including narrow mobile widths and long/empty/error states.
 - [~] `/modules/rfqs/new` and the shared tender create form now use a wider responsive grid and a live package summary; deployed desktop/tablet/mobile visual review and other complex forms remain open.
-- [ ] No overlapping icons/placeholders, clipped tables, broken dialogs, or excessive whitespace.
-- [ ] No functional regression after redesign.
+- [ ] Confirm no overlapping icons/placeholders, clipped tables, broken dialogs, awkward whitespace, or inconsistent page hierarchy.
+- [ ] Confirm redesigned screens preserve role-specific actions and existing business workflows; document and fix regressions found during review.
 
 ## Historical evidence and definition of done
 
@@ -194,9 +208,9 @@ The evidence below is inherited from the original checklist and has not been ind
 
 1. Review source document, current repository, and deployment errors; plan logical source batches.
 2. Close Phase 1 implementation gaps, including required database migrations, permissions, and workflows.
-3. Finish shared UI primitives and redesign every page in source; commit and push logical batches. The user will deploy after source changes are complete because the Vercel Free daily deployment limit is exhausted.
-4. Audit every active source requirement against code and available remote build evidence; keep deployment-dependent items open.
-5. After the user deploys the completed source, review deployed behavior and responsive visuals, resolve any failures, and mark only proven items [x].
+3. At the beginning of Phase 2, add `@vercel/analytics` to the Next.js root layout, enable Vercel Web Analytics, deploy, and confirm visit data appears in the Vercel dashboard.
+4. Audit journeys and page structure, establish the shadcn/ui design system and reusable components, then fully redesign every page in source. Commit and push logical batches while preserving Phase 1 workflows and permissions.
+5. Review desktop, tablet, and mobile layouts and accessibility; resolve regressions and mark only items supported by source and available deployment evidence [x].
 
 ### Gap-based roadmap from the current checklist
 
