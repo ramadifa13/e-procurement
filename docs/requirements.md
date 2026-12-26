@@ -14,7 +14,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 - Local machine is for source editing, reading, lightweight static inspection, commit and push only. Do not start local services or execute local tests, lint, typecheck, builds, Prisma generation/migrations/seed, or dependency installation. Never fabricate lockfile contents.
 - Use Vercel automatic builds and deployments. Apply necessary database migrations through a safe remote process against the confirmed isolated Supabase test project. Production checks must be non-destructive. Do not expose secrets.
-- Group implementation into logical batches. Use lightweight source review before committing, then commit and push each batch to the current branch. Reuse automatic deployment evidence and do not repeatedly poll deployment status.
+- Group implementation into logical batches and commit locally after lightweight source review. The user requested completing source before deploying; hold pushes until the source milestone because each push to the current branch triggers Vercel and the free daily deployment quota was exhausted. Reuse automatic deployment evidence and do not repeatedly poll deployment status.
 - Keep [x] for source implementation backed by current code and relevant remote deployment evidence, [~] for partial work or implementation awaiting required migration/build, and [ ] for unimplemented work. Preserve historical test results separately; skipped tests are not evidence of coverage.
 - The goal is complete only when all active functional and UI requirements are implemented, required migrations are applied, Vercel builds/deployments succeed, and the checklist records the remaining limitations honestly.
 
@@ -120,7 +120,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 15 — Reporting and Analytics [~]
 
 - [x] Date/division/category overview, budgets, vendors, savings, timeline, XLSX export, PDF export, and reports page.
-- [~] Report page now charts timeline, division value, category value, and module record counts from the live overview API, with tabular breakdowns and XLSX/PDF export still available. Export flow and responsive review remain open.
+- [~] Report page now charts timeline, division value, category value, and module record counts from the live overview API. Vendor transactions and performance are summarized by filtered PO and reviews, shown in a table and included in XLSX/PDF exports. Current source build, export flow and responsive review remain open.
 
 #### 16 — System Administration [~]
 
