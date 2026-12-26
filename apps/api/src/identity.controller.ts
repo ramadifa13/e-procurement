@@ -72,7 +72,8 @@ export class IdentityController {
     if (!current) throw new NotFoundException('User not found');
     if (current.role === 'SUPER_ADMIN' || id === request.profile.id) throw new ForbiddenException('Cannot modify a super administrator account');
     if (current.role === 'VENDOR' && parsed.data.role) throw new BadRequestException('Vendor roles are linked to vendor profiles');
-    if ((parsed.data.role ?? current.role) === 'REQUESTER' && !(parsed.data.divisionId ?? current.divisionId)) throw new BadRequestException('Requester requires a division');
+    const nextDivisionId = parsed.data.divisionId === undefined ? current.divisionId : parsed.data.divisionId;
+    if ((parsed.data.role ?? current.role) === 'REQUESTER' && !nextDivisionId) throw new BadRequestException('Requester requires a division');
     return prisma.$transaction(async tx => {
       const updated = await tx.userProfile.update({ where: { id }, data: parsed.data });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'UPDATE_USER', entity: 'user', entityId: id, before: { role: current.role, active: current.active }, after: { role: updated.role, active: updated.active } } });
