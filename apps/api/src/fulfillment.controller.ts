@@ -104,14 +104,18 @@ export class FulfillmentController {
     if (!['SUPER_ADMIN', 'VENDOR', 'FINANCE'].includes(request.profile.role)) throw new ForbiddenException();
     const parsed = invoiceInput.safeParse(body);
     if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    const order = await this.order(request, parsed.data.orderId);
-    if (!approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
-    if (parsed.data.amount > Number(order.amount ?? 0)) throw new BadRequestException('Invoice exceeds purchase order value');
+    await this.order(request, parsed.data.orderId);
     return prisma.$transaction(async tx => {
+      const order = await tx.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
+      if (!order || order.type !== 'orders' || !approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
+      if (parsed.data.amount > Number(order.amount ?? 0)) throw new BadRequestException('Invoice exceeds purchase order value');
+      const previous = await tx.invoice.aggregate({ where: { recordId: order.id, status: { not: 'CANCELLED' } }, _sum: { amount: true } });
+      if (parsed.data.amount + Number(previous._sum.amount ?? 0) > Number(order.amount ?? 0) + 0.01)
+        throw new ConflictException('Combined invoices exceed purchase order value');
       const invoice = await tx.invoice.create({ data: { recordId: order.id, number: parsed.data.number, amount: parsed.data.amount, dueAt: parsed.data.dueAt } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_INVOICE', entity: 'invoice', entityId: invoice.id, after: { orderId: order.id, amount: parsed.data.amount } } });
       return invoice;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Get('invoices/:id')

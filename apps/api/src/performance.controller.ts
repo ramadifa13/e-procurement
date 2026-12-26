@@ -61,18 +61,18 @@ export class PerformanceController {
   async createReview(@Req() request: AuthRequest, @Body() body: unknown) {
     this.write(request);
     const parsed = reviewInput.safeParse(body); if (!parsed.success) throw new BadRequestException(parsed.error.flatten());
-    const order = await prisma.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
-    if (!order || order.type !== 'orders' || !order.vendorId || !['APPROVED', 'ACTIVE', 'COMPLETED'].includes(order.status)) throw new ConflictException('Approved vendor purchase order required');
-    if (!(await prisma.receipt.count({ where: { recordId: order.id, accepted: true, returned: false } }))) throw new ConflictException('At least one accepted, non-returned receipt is required');
-    const policy = await prisma.performanceWeights.findUnique({ where: { activeKey: 'current' } });
-    if (!policy) throw new ConflictException('Configure performance weights first');
     const scores = Object.fromEntries(performanceKeys.map(key => [key, parsed.data[key]])) as Record<(typeof performanceKeys)[number], number>;
-    const weights = { ...Object.fromEntries(performanceKeys.map(key => [key, Number(policy[key])])), continueMin: Number(policy.continueMin), improveMin: Number(policy.improveMin) } as Parameters<typeof scorePerformance>[1];
-    const result = scorePerformance(scores, weights);
     return prisma.$transaction(async tx => {
+      const order = await tx.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
+      if (!order || order.type !== 'orders' || !order.vendorId || !['APPROVED', 'ACTIVE', 'COMPLETED'].includes(order.status)) throw new ConflictException('Approved vendor purchase order required');
+      if (!(await tx.receipt.count({ where: { recordId: order.id, accepted: true, returned: false } }))) throw new ConflictException('At least one accepted, non-returned receipt is required');
+      const policy = await tx.performanceWeights.findUnique({ where: { activeKey: 'current' } });
+      if (!policy) throw new ConflictException('Configure performance weights first');
+      const weights = { ...Object.fromEntries(performanceKeys.map(key => [key, Number(policy[key])])), continueMin: Number(policy.continueMin), improveMin: Number(policy.improveMin) } as Parameters<typeof scorePerformance>[1];
+      const result = scorePerformance(scores, weights);
       const review = await tx.performanceReview.create({ data: { vendorId: order.vendorId!, orderId: order.id, period: parsed.data.period, ...scores, ...result, notes: parsed.data.notes, reviewerId: request.profile.id } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'EVALUATE_VENDOR', entity: 'performanceReview', entityId: review.id, after: { vendorId: review.vendorId, total: String(review.total), recommendation: review.recommendation } } });
       return review;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }

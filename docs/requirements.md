@@ -110,12 +110,12 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 13 — Invoice Management [~]
 
 - [x] Registration, documents, three-way verification, approval, due date, payment state, and paid transition.
-- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads now use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Remaining vendor-to-finance source/deployed audit remains open.
+- [~] Payment-proof upload, payment reference, and verification/payment history UI are implemented (`7d294c0`). Invoice list/detail/document reads use the same role matrix; unlinked vendor profiles cannot match null vendor IDs. Invoice submission now rechecks the PO and combined non-cancelled invoice value inside a serializable transaction. Remaining vendor-to-finance source/deployed audit remains open.
 
 #### 14 — Vendor Performance [~]
 
 - [x] Configurable quality/timeliness/price/compliance/service weights, scorecards, scores, ranking, and review persistence.
-- [~] Recommendation and persisted review-history UI are implemented. Eligibility now excludes returned receipts; complete calculation/workflow and deployed review remain open.
+- [~] Recommendation and persisted review-history UI are implemented. Eligibility excludes returned receipts. Review creation now reads the PO, accepted receipts and active weights in the same serializable transaction as score calculation and persistence. Complete calculation/workflow and deployed review remain open.
 
 #### 15 — Reporting and Analytics [~]
 
