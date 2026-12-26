@@ -6,6 +6,7 @@ import type { Request } from 'express';
 import { AuthGuard, AuthRequest, supabaseAdmin, verifiedUser } from './auth.guard';
 
 const staffRoles = z.enum(['REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'FINANCE', 'WAREHOUSE', 'LEGAL', 'MANAGEMENT', 'AUDITOR']);
+const approverRoles = z.union([staffRoles, z.literal('SUPER_ADMIN')]);
 const userInput = z.object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(2), role: staffRoles, divisionId: z.string().uuid().optional() }).refine(value => value.role !== 'REQUESTER' || !!value.divisionId, 'Requester requires a division');
 const vendorInput = z.object({ name: z.string().trim().min(2), taxId: z.string().trim().min(3).optional(), address: z.string().trim().min(5).optional(), phone: z.string().trim().min(5).optional() });
 
@@ -34,6 +35,15 @@ export class IdentityController {
   users(@Req() request: AuthRequest) {
     if (!['SUPER_ADMIN', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
     return prisma.userProfile.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { division: true, vendor: true } });
+  }
+
+  @Get('approvers/:role')
+  @UseGuards(AuthGuard)
+  approvers(@Req() request: AuthRequest, @Param('role') raw: string) {
+    const role = approverRoles.safeParse(raw);
+    if (!role.success) throw new BadRequestException('Unknown approver role');
+    if (request.profile.role !== 'SUPER_ADMIN' && request.profile.role !== role.data) throw new ForbiddenException();
+    return prisma.userProfile.findMany({ where: { role: role.data, active: true }, select: { id: true, name: true, email: true }, orderBy: { name: 'asc' } });
   }
 
   @Post('users')

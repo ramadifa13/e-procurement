@@ -63,7 +63,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 04 — Approval Management [~]
 
-- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. Submit/step transitions notify the next approver, and delegations create a transactional audit event and notify the delegate. Remote build and routing combination review remain open.
+- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. The record detail now offers a delegate action with active same-role candidates; the backend audits and notifies the delegate transactionally. Remote build and routing combination review remain open.
 - [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
@@ -261,6 +261,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Vendor lifecycle source batch: add independent active status, staff deactivation/reactivation with review note and audit, vendor portal status, and eligibility/reporting filters. Migration `20261226080000_vendor_active` is authored but not yet applied; remote build and role review remain pending.
 - Purchase-order export source batch: add an authenticated, audited PDF endpoint with vendor, schedule, terms and line items, plus an export action beside print. Remote build and document review remain pending.
 - Tender aanwijzing source batch: distinguish the pre-deadline public briefing from tender minutes, capture meeting metadata, expose it to eligible vendors and audit publication. Remote build and workflow review remain pending.
+- Approval delegation UI batch: add a scoped active-approver directory and a delegate picker on the currently actionable step. The existing transactional API records and notifies the assignment. Remote build and role interaction review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.

@@ -44,6 +44,7 @@ type RecordData = {
 };
 type Profile = { id: string; role: string; vendorId: string | null };
 type Bid = { id: string; amount: string; submittedAt: string; vendor?: { name: string } };
+type ApproverCandidate = { id: string; name: string; email: string };
 type SourcingMessage = { id: string; body: string; kind: string; vendorId: string | null; vendor?: { name: string } | null; meetingAt?: string | null; location?: string | null; attendees?: string[] | null; createdAt: string; author: { name: string; role: string } };
 
 export function RecordDetail({
@@ -75,6 +76,9 @@ export function RecordDetail({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [delegateOpen, setDelegateOpen] = useState(false);
+  const [delegateCandidates, setDelegateCandidates] = useState<ApproverCandidate[]>([]);
+  const [delegateId, setDelegateId] = useState('');
   const sourcing = module === 'rfqs' || module === 'tenders';
   const reload = () =>
     api<RecordData>(`/records/${module}/${id}`)
@@ -235,10 +239,34 @@ export function RecordDetail({
     setDecisionNote(''); setBidAmount('');
   }
 
+  async function openDelegate(role: string) {
+    setBusy(true);
+    try {
+      const candidates = await api<ApproverCandidate[]>(`/identity/approvers/${role}`);
+      setDelegateCandidates(candidates.filter(candidate => candidate.id !== profile?.id));
+      setDelegateId(''); setDelegateOpen(true);
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Unable to load approvers'); }
+    finally { setBusy(false); }
+  }
+
+  async function delegate() {
+    if (!delegateId) return;
+    setBusy(true);
+    try {
+      await api(`/workflow/${module}/${id}/delegate`, { method: 'POST', body: JSON.stringify({ userId: delegateId }) });
+      toast.success('Approval delegated'); setDelegateOpen(false); await reload();
+    } catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Unable to delegate approval'); }
+    finally { setBusy(false); }
+  }
+
   return (
     <>
       <ConfirmationDialog open={Boolean(decision)} title={decision === 'BID' ? 'Submit bid' : `${decision?.replaceAll('_', ' ')} record`} description="Provide the required details before continuing this workflow action." confirmLabel="Continue" busy={busy} confirmDisabled={decision === 'BID' ? Number(bidAmount) <= 0 : decisionNote.trim().length < 3} onCancel={() => setDecision(null)} onConfirm={() => void confirmDecision()}>
         {decision === 'BID' ? <label className="mt-4 block text-sm font-medium">Bid amount (IDR)<input className="field mt-1" type="number" min="0.01" value={bidAmount} onChange={event => setBidAmount(event.target.value)} required /></label> : <label className="mt-4 block text-sm font-medium">Note<textarea className="field mt-1" value={decisionNote} onChange={event => setDecisionNote(event.target.value)} minLength={3} required /></label>}
+      </ConfirmationDialog>
+      <ConfirmationDialog open={delegateOpen} title="Delegate approval" description="Choose an active user with the required approver role. The assignment will be audited and the delegate notified." confirmLabel="Delegate" busy={busy} confirmDisabled={!delegateId} onCancel={() => setDelegateOpen(false)} onConfirm={() => void delegate()}>
+        <label className="mt-4 block text-sm font-medium">Approver<select className="field mt-1" value={delegateId} onChange={event => setDelegateId(event.target.value)}><option value="">Select a user</option>{delegateCandidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}</select></label>
+        {delegateCandidates.length === 0 && <p className="mt-2 text-sm text-slate-600">No other active user has this role.</p>}
       </ConfirmationDialog>
       <Link href={`/modules/${module}`} className="text-sm text-teal-700">
         ← Back to {title}
@@ -374,6 +402,7 @@ export function RecordDetail({
                 >
                   Request revision
                 </button>
+                <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => { if (pending) void openDelegate(pending.role); }}>Delegate approval</button>
               </>
             )}
             {mayPublish && (
