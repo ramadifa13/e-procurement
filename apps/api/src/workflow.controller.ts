@@ -785,18 +785,19 @@ export class WorkflowController {
     const source = await this.records.get(request.profile, module, id);
     if (source.status !== 'AWARDED' || !source.vendorId)
       throw new ConflictException('Awarded opportunity required');
+    const awardedVendorId = source.vendorId;
     return prisma.$transaction(
       async (tx) => {
         const currentSource = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, vendorId: true, categoryId: true, updatedAt: true } });
-        if (!currentSource || currentSource.status !== 'AWARDED' || currentSource.vendorId !== source.vendorId || currentSource.updatedAt.getTime() !== source.updatedAt.getTime())
+        if (!currentSource || currentSource.status !== 'AWARDED' || currentSource.vendorId !== awardedVendorId || currentSource.updatedAt.getTime() !== source.updatedAt.getTime())
           throw new ConflictException('Awarded opportunity required');
         const evaluation = await tx.procurementRecord.findFirst({ where: { type: 'evaluations', parentId: id, status: 'APPROVED' } });
-        if (!evaluation || evaluation.vendorId !== currentSource.vendorId) throw new ConflictException('Approved evaluation for awarded vendor required');
-        const bid = await tx.bid.findFirst({ where: { recordId: id, vendorId: currentSource.vendorId } });
+        if (!evaluation || evaluation.vendorId !== awardedVendorId) throw new ConflictException('Approved evaluation for awarded vendor required');
+        const bid = await tx.bid.findFirst({ where: { recordId: id, vendorId: awardedVendorId } });
         if (!bid) throw new ConflictException('Winning bid not found');
         const existingOrder = await tx.procurementRecord.count({ where: { type: 'orders', parentId: id, status: { not: 'CANCELLED' } } });
         if (existingOrder) throw new ConflictException('An order already exists');
-        if (!currentSource.categoryId || !(await tx.vendor.findFirst({ where: { id: source.vendorId!, ...eligibleVendorWhere(currentSource.categoryId) }, select: { id: true } })))
+        if (!currentSource.categoryId || !(await tx.vendor.findFirst({ where: { id: awardedVendorId, ...eligibleVendorWhere(currentSource.categoryId) }, select: { id: true } })))
           throw new ConflictException('Awarded vendor is no longer eligible for purchase order conversion');
         const requisition = source.parentId
           ? await tx.procurementRecord.findUnique({ where: { id: source.parentId } })

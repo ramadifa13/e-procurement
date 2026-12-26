@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { prisma } from '@eproc/database';
+import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
 import { AuthGuard, AuthRequest, supabaseAdmin } from './auth.guard';
 import { can, ModuleName, modules } from './permissions';
