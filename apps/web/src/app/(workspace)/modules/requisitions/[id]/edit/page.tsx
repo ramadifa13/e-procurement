@@ -13,7 +13,7 @@ type Values = { title: string; description: string; priority: 'LOW' | 'NORMAL' |
 type Requisition = { id: string; number: string; ownerId: string; categoryId: string | null; status: string; title: string; description: string | null; priority: Values['priority'] | null; dueAt: string | null; lines: (Item & { id: string })[] };
 
 export default function EditRequisitionPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string }>()!;
   const router = useRouter();
   const [record, setRecord] = useState<Requisition | null>(null);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);

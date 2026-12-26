@@ -10,7 +10,7 @@ type Plan = { id: string; title: string; description: string | null; amount: str
 const dateValue = (value: string | null) => value ? value.slice(0, 10) : '';
 
 export default function EditPlanPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string }>()!;
   const router = useRouter();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [authorized, setAuthorized] = useState(false);
