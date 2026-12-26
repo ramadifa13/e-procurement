@@ -8,11 +8,14 @@ import {
   Param,
   Post,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import type { Response } from 'express';
 import { AuthGuard, AuthRequest } from './auth.guard';
 import { can, ModuleName, modules } from './permissions';
 import { RecordsService } from './records.service';
@@ -869,6 +872,48 @@ export class WorkflowController {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     );
+  }
+
+  @Get('orders/:id/export')
+  async exportOrder(@Req() request: AuthRequest, @Param('id') id: string, @Res() response: Response) {
+    if (!can(request.profile.role, 'orders', 'read')) throw new ForbiddenException();
+    const order = await this.records.get(request.profile, 'orders', id);
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    let page = pdf.addPage([595, 842]);
+    let y = 798;
+    const clean = (value: unknown) => String(value ?? '—').replace(/[^\x20-\x7E]/g, ' ').slice(0, 2000);
+    const line = (label: string, value: unknown, strong = false) => {
+      const content = `${label}: ${clean(value)}`;
+      for (let offset = 0; offset < content.length; offset += 88) {
+        if (y < 50) { page = pdf.addPage([595, 842]); y = 798; }
+        page.drawText(content.slice(offset, offset + 88), { x: 38, y, size: 10, font: strong ? bold : font });
+        y -= 18;
+      }
+    };
+    page.drawText('Purchase Order', { x: 38, y, size: 20, font: bold }); y -= 36;
+    line('Number', order.number, true);
+    line('Status', order.status);
+    line('Title', order.title);
+    line('Vendor', order.vendor?.name);
+    line('Total IDR', Number(order.amount ?? 0).toFixed(2), true);
+    line('Delivery date', order.dueAt?.toISOString().slice(0, 10) ?? '—');
+    const terms = order.data && typeof order.data === 'object' && !Array.isArray(order.data) ? order.data.paymentTerms : undefined;
+    line('Payment terms', terms);
+    y -= 12;
+    page.drawText('Items', { x: 38, y, size: 13, font: bold }); y -= 25;
+    for (const item of order.lines) {
+      line('Description', item.description);
+      line('Quantity', `${item.quantity} ${item.unit}`);
+      line('Unit price IDR', item.unitPrice);
+      line('Tax / discount', `${item.taxRate}% / IDR ${item.discount}`);
+      y -= 8;
+    }
+    await prisma.auditLog.create({ data: { actorId: request.profile.id, action: 'EXPORT_ORDER', entity: 'orders', entityId: id, after: { format: 'pdf' } } });
+    response.setHeader('Content-Disposition', `attachment; filename="${order.number}.pdf"`);
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.type('application/pdf').send(Buffer.from(await pdf.save()));
   }
 
   @Post('orders/:id/cancel')

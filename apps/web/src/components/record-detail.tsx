@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, downloadApi } from '@/lib/api';
 import type { ModuleSlug } from '@/lib/modules';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { DocumentPanel } from './document-panel';
@@ -430,6 +430,7 @@ export function RecordDetail({
             {module === 'orders' && record.status === 'APPROVED' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <button type="button" className="btn w-full" disabled={busy} onClick={() => setDispatchOpen(true)}>Send purchase order to vendor</button>}
             {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <button type="button" className="w-full rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel purchase order</button>}
             {module === 'orders' && <TemplatePrint kind="PO" label="Print purchase order" values={{ number: record.number, title: record.title, vendor: record.vendor?.name ?? '—', amount: `${Number(record.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: record.dueAt ? formatDateTime(record.dueAt) : '—', description: record.description ?? '—' }} />}
+            {module === 'orders' && <button type="button" className="btn-secondary w-full" onClick={() => void downloadApi(`/workflow/orders/${id}/export`, `${record.number}.pdf`).catch(cause => toast.error(cause instanceof Error ? cause.message : 'Unable to export order'))}>Export PO as PDF</button>}
           </div>
           {record.approvals && (
             <ol className="mt-6 space-y-3 text-sm">

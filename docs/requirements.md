@@ -94,7 +94,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 10 — Purchase Order [~]
 
 - [x] RFQ/tender conversion, numbering, lines, tax, discount, payment terms, delivery, editing, approval, dispatch, and receipt/invoice integration.
-- [x] Purchase-order print action with print stylesheet.
+- [~] Purchase-order print action with print stylesheet and direct PDF export are implemented; the new export endpoint and download action await a remote build and deployed review.
 - [~] Cancellation and dispatch API/UI implemented in the current source batch; conversion now rechecks the awarded status, vendor and existing order inside its serializable transaction. Vercel build and complete order workflow review are pending. Revision history is available through the generic audit timeline.
 
 #### 11 — Contract Management [~]
@@ -259,6 +259,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Direct-route UI authorization batch: administration and resource-create pages now hide forms from unauthorized roles; plan/requisition edit pages check the actual writer role before rendering. API guards remain authoritative. Remote build and role review remain pending.
 - Offer-document source batch: add private bid-linked documents, signed upload/download authorization and vendor attachment UI. Documents remain optional so an existing bid without files cannot deadlock evaluation after the deadline. Migration `20261226070000_bid_documents` is authored but not yet applied to isolated Supabase test; remote build and sealed-document access review remain pending.
 - Vendor lifecycle source batch: add independent active status, staff deactivation/reactivation with review note and audit, vendor portal status, and eligibility/reporting filters. Migration `20261226080000_vendor_active` is authored but not yet applied; remote build and role review remain pending.
+- Purchase-order export source batch: add an authenticated, audited PDF endpoint with vendor, schedule, terms and line items, plus an export action beside print. Remote build and document review remain pending.
 - RFQ/tender create layout source batch: the form uses available workspace width with a responsive summary based on the selected requisition and eligible vendors. Visual review remains pending while Vercel builds are rate-limited.
 - Source security review found that vendor-facing RFQ/tender list and detail responses exposed winner vendor metadata and linked PO references. The response now omits those fields for other vendors. Remote build and deployed role checks remain pending.
 - Record mutation source review now restricts client-controlled JSON metadata to sourcing mode on creation and purchase-order payment terms on edit, and validates changed schedule/budget year. This closes paths for clients to forge workflow metadata; remote build/deployed behavior remains unverified.
