@@ -63,7 +63,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 #### 04 — Approval Management [~]
 
-- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. The record detail now offers a delegate action with active same-role candidates; the backend audits and notifies the delegate transactionally. Remote build and routing combination review remain open.
+- [~] Configurable approval rules, amount/division routing, approve/reject/revision notes, delegation, notifications, and audit exist. Admin can view full ranges/divisions, edit, and activate/deactivate rules; backend rejects approver roles without module read access and overlapping active ranges for the same division/step. Division-specific rules take precedence over global rules at the same step. The record detail offers a delegate action with active same-role candidates; the backend audits and notifies the delegate transactionally. Submission now resolves rules inside a serializable transaction and rejects stale record revisions. Remote build and routing combination review remain open.
 - [ ] Source audit of every threshold/routing combination and complete UI workflow.
 
 #### 05 — Vendor Management [~]
@@ -89,7 +89,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 #### 09 — Bid Evaluation [~]
 
 - [x] Administrative/technical/price scores, configurable weights, ranking, recommendation, approval, sealed bids, and PO conversion.
-- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Evaluation creation rechecks the sourcing state and duplicate evaluation inside a serializable transaction. Offer documents are supported for vendor bids; bid-document migration, Vercel build and complete evaluation source audit remain open.
+- [~] Evaluation minutes are captured and shown with the ranked evaluation; supporting documents can be uploaded by the evaluation author while approval is pending. Evaluation creation now reads bids and approval rules in the same serializable transaction as duplicate/state checks and score persistence, rejecting stale sourcing revisions. Offer documents are supported for vendor bids; bid-document migration, Vercel build and complete evaluation source audit remain open.
 
 #### 10 — Purchase Order [~]
 

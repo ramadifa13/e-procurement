@@ -217,30 +217,25 @@ export class WorkflowController {
         throw new BadRequestException('PO payment terms required');
     }
     const amount = Number(record.amount ?? 0);
-    const matchingRules = await prisma.approvalRule.findMany({
-      where: {
-        recordType: module,
-        active: true,
-        OR: [{ divisionId: record.divisionId }, { divisionId: null }],
-        minAmount: { lte: amount },
-        AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: amount } }] }],
-      },
-      orderBy: { step: 'asc' },
-    });
-    const rules = matchingRules.filter(rule =>
-      rule.divisionId === record.divisionId ||
-      !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === record.divisionId)
-    );
-    if (
-      ['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(
-        module
-      ) &&
-      !rules.length
-    )
-      throw new ConflictException('Configure approval rules before submitting');
     return prisma.$transaction(async (tx) => {
+      const matchingRules = await tx.approvalRule.findMany({
+        where: {
+          recordType: module,
+          active: true,
+          OR: [{ divisionId: record.divisionId }, { divisionId: null }],
+          minAmount: { lte: amount },
+          AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: amount } }] }],
+        },
+        orderBy: { step: 'asc' },
+      });
+      const rules = matchingRules.filter(rule =>
+        rule.divisionId === record.divisionId ||
+        !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === record.divisionId)
+      );
+      if (['planning', 'requisitions', 'rfqs', 'tenders', 'orders', 'contracts', 'invoices'].includes(module) && !rules.length)
+        throw new ConflictException('Configure approval rules before submitting');
       const updated = await tx.procurementRecord.update({
-        where: { id, status: record.status },
+        where: { id, status: record.status, updatedAt: record.updatedAt },
         data: { status: rules.length ? 'IN_REVIEW' : 'SUBMITTED' },
       });
       if (record.status === 'REVISION_REQUIRED')
@@ -266,7 +261,7 @@ export class WorkflowController {
         },
       });
       return updated;
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
   @Post(':module/:id/approval')
@@ -645,40 +640,27 @@ export class WorkflowController {
       !['PUBLISHED', 'OPEN', 'CLOSED'].includes(source.status)
     )
       throw new ConflictException('Evaluation starts after bidding closes');
-    const bids = await prisma.bid.findMany({ where: { recordId: id } });
-    if (
-      !bids.length ||
-      bids.length !== scores.length ||
-      new Set(scores.map((score) => score.bidId)).size !== bids.length ||
-      bids.some((bid) => !scores.some((score) => score.bidId === bid.id))
-    )
-      throw new BadRequestException('Score every bid exactly once');
-    const matchingRules = await prisma.approvalRule.findMany({
-      where: {
-        recordType: 'evaluations',
-        active: true,
-        OR: [{ divisionId: source.divisionId }, { divisionId: null }],
-        minAmount: { lte: source.amount ?? 0 },
-        AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: source.amount ?? 0 } }] }],
-      },
-      orderBy: { step: 'asc' },
-    });
-    const rules = matchingRules.filter(rule =>
-      rule.divisionId === source.divisionId ||
-      !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === source.divisionId)
-    );
-    if (!rules.length) throw new ConflictException('Configure evaluation approval rules first');
-    const ranking = calculateBidRanking(
-      bids.map((bid) => ({ id: bid.id, vendorId: bid.vendorId, amount: Number(bid.amount) })),
-      scores,
-      weights
-    );
     return prisma.$transaction(async (tx) => {
-      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, dueAt: true } });
-      if (!current?.dueAt || current.dueAt > new Date() || !['PUBLISHED', 'OPEN', 'CLOSED'].includes(current.status))
+      const current = await tx.procurementRecord.findUnique({ where: { id }, select: { status: true, dueAt: true, updatedAt: true } });
+      if (!current?.dueAt || current.dueAt > new Date() || !['PUBLISHED', 'OPEN', 'CLOSED'].includes(current.status) || current.updatedAt.getTime() !== source.updatedAt.getTime())
         throw new ConflictException('Evaluation starts after bidding closes');
       if (await tx.procurementRecord.count({ where: { type: 'evaluations', parentId: id, status: { not: 'CANCELLED' } } }))
         throw new ConflictException('An evaluation already exists');
+      const bids = await tx.bid.findMany({ where: { recordId: id } });
+      if (!bids.length || bids.length !== scores.length || new Set(scores.map(score => score.bidId)).size !== bids.length || bids.some(bid => !scores.some(score => score.bidId === bid.id)))
+        throw new BadRequestException('Score every bid exactly once');
+      const matchingRules = await tx.approvalRule.findMany({
+        where: {
+          recordType: 'evaluations', active: true,
+          OR: [{ divisionId: source.divisionId }, { divisionId: null }],
+          minAmount: { lte: source.amount ?? 0 },
+          AND: [{ OR: [{ maxAmount: null }, { maxAmount: { gte: source.amount ?? 0 } }] }],
+        },
+        orderBy: { step: 'asc' },
+      });
+      const rules = matchingRules.filter(rule => rule.divisionId === source.divisionId || !matchingRules.some(specific => specific.step === rule.step && specific.divisionId === source.divisionId));
+      if (!rules.length) throw new ConflictException('Configure evaluation approval rules first');
+      const ranking = calculateBidRanking(bids.map(bid => ({ id: bid.id, vendorId: bid.vendorId, amount: Number(bid.amount) })), scores, weights);
       for (const item of ranking)
         await tx.bid.update({
           where: { id: item.bidId },
