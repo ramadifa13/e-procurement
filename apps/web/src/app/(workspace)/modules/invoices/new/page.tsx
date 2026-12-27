@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, apiAllRecordPages } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
@@ -23,7 +23,7 @@ export default function NewInvoicePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
-  useEffect(() => { let active = true; setLoading(true); void api<{ items: Order[] }>('/records/orders?pageSize=100').then((result) => { if (active) { setOrders(result.items.filter((order) => ['APPROVED', 'ACTIVE', 'COMPLETED'].includes(order.status))); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load purchase orders'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retryKey]);
+  useEffect(() => { let active = true; setLoading(true); void apiAllRecordPages<Order>('/records/orders').then((result) => { if (active) { setOrders(result.filter((order) => ['APPROVED', 'ACTIVE', 'COMPLETED'].includes(order.status))); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load purchase orders'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retryKey]);
   const selectedOrder = orders.find((order) => order.id === orderId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

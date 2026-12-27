@@ -29,7 +29,7 @@ export class OperationsController {
   @Get('vendors')
   async vendors(@Req() request: AuthRequest, @Query('search') search?: string) {
     this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR']);
-    const vendors = await prisma.vendor.findMany({ where: search ? { name: { contains: search, mode: 'insensitive' } } : {}, take: 100, orderBy: { name: 'asc' }, include: { categories: { include: { category: true } }, documents: { where: currentVendorDocumentWhere(), select: { id: true } } } });
+    const vendors = await prisma.vendor.findMany({ where: search ? { name: { contains: search, mode: 'insensitive' } } : {}, orderBy: [{ name: 'asc' }, { id: 'asc' }], include: { categories: { include: { category: true } }, documents: { where: currentVendorDocumentWhere(), select: { id: true } } } });
     return vendors.map(withEligibility);
   }
 

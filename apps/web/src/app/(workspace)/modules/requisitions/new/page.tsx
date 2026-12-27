@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, apiAllRecordPages } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LineItemEditor, type LineItemDraft } from '@/components/line-item-editor';
@@ -42,7 +42,7 @@ export default function NewRequisitionPage() {
   const [retryKey, setRetryKey] = useState(0);
   const { register, handleSubmit, control, watch, setValue } = useForm<Values>({ defaultValues: { title: '', description: '', parentId: '', priority: 'NORMAL', dueAt: '', lines: [{ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }] } });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
-  useEffect(() => { let active = true; setLoading(true); void Promise.all([api<{ items: Plan[] }>('/records/planning?status=APPROVED&pageSize=100'), api<CatalogItem[]>('/admin/items')]).then(([result, items]) => { if (active) { setPlans(result.items); setCatalog(items); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load procurement options'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retryKey]);
+  useEffect(() => { let active = true; setLoading(true); void Promise.all([apiAllRecordPages<Plan>('/records/planning?status=APPROVED'), api<CatalogItem[]>('/admin/items')]).then(([result, items]) => { if (active) { setPlans(result); setCatalog(items); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load procurement options'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retryKey]);
   const lines = watch('lines');
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0) * (1 + Number(line.taxRate || 0) / 100) - Number(line.discount || 0), 0);
   const selectedPlan = plans.find((plan) => plan.id === watch('parentId'));

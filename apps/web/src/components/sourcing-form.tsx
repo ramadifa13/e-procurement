@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { api } from '@/lib/api';
+import { api, apiAllRecordPages } from '@/lib/api';
 import { Button } from './ui/button';
 import { VendorEligibilitySelector } from './vendor-eligibility-selector';
 import { Card } from './ui/card';
@@ -50,11 +50,11 @@ export function SourcingForm({ module }: { module: Module }) {
     let active = true;
     setLoading(true);
     void Promise.all([
-      api<{ items: Requisition[] }>('/records/requisitions?status=APPROVED&pageSize=100'),
+      apiAllRecordPages<Requisition>('/records/requisitions?status=APPROVED'),
       api<Vendor[]>('/operations/vendors'),
     ])
       .then(([records, vendorRows]) => {
-        if (active) { setRequisitions(records.items); setVendors(vendorRows); setLoadError(''); }
+        if (active) { setRequisitions(records); setVendors(vendorRows); setLoadError(''); }
       })
       .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load sourcing options'); })
       .finally(() => { if (active) setLoading(false); });

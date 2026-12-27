@@ -62,6 +62,21 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   }
 }
 
+export async function apiAllRecordPages<T>(path: string): Promise<T[]> {
+  const records: T[] = [];
+  let page = 1;
+  let total = 0;
+  do {
+    const separator = path.includes('?') ? '&' : '?';
+    const result = await api<{ items: T[]; total: number }>(`${path}${separator}page=${page}&pageSize=100`);
+    records.push(...result.items);
+    total = result.total;
+    if (result.items.length === 0) break;
+    page += 1;
+  } while (records.length < total);
+  return records;
+}
+
 export async function downloadApi(path: string, filename: string) {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
