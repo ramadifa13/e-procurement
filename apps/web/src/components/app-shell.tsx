@@ -1,5 +1,5 @@
 'use client';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Bell,
@@ -51,7 +51,6 @@ const moduleIcons: Record<string, typeof ClipboardList> = {
 };
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -80,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const { data, error: sessionError } = await supabase().auth.getSession();
         if (sessionError) throw sessionError;
         if (!data.session) {
-          router.replace('/login');
+          window.location.replace('/login');
           return;
         }
         const [profile, permissions] = await Promise.all([

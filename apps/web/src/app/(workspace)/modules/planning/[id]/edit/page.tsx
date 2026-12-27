@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -20,7 +20,6 @@ const dateValue = (value: string | null) => value ? value.slice(0, 10) : '';
 
 export default function EditPlanPage() {
   const { id } = useParams<{ id: string }>()!;
-  const router = useRouter();
   const [plan, setPlan] = useState<Plan | null>(null);
   const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
@@ -50,7 +49,7 @@ export default function EditPlanPage() {
         dueAt: new Date(dueAt).toISOString(),
       }) });
       toast.success('Plan updated');
-      router.push(`/modules/planning/${id}`);
+      window.location.assign(`/modules/planning/${id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update plan'); }
     finally { setBusy(false); }
   }

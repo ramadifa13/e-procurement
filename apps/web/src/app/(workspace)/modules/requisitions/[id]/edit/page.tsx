@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -27,7 +27,6 @@ const editSchema = z.object({ title: z.string().trim().min(3, 'Title must contai
 
 export default function EditRequisitionPage() {
   const { id } = useParams<{ id: string }>()!;
-  const router = useRouter();
   const [record, setRecord] = useState<Requisition | null>(null);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [authorized, setAuthorized] = useState(false);
@@ -56,7 +55,7 @@ export default function EditRequisitionPage() {
     setBusy(true); setError('');
     try {
       await api(`/records/requisitions/${id}`, { method: 'PATCH', body: JSON.stringify({ ...parsed.data, dueAt: parsed.data.dueAt ? new Date(parsed.data.dueAt).toISOString() : undefined }) });
-      toast.success('Requisition updated'); router.push(`/modules/requisitions/${id}`);
+      toast.success('Requisition updated'); window.location.assign(`/modules/requisitions/${id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update requisition'); }
     finally { setBusy(false); }
   }

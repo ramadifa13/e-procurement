@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -21,7 +21,6 @@ type FormValues = { title: string; description: string; dueAt: string; paymentTe
 type Order = { id: string; status: string; title: string; description: string | null; amount: string | null; dueAt: string | null; data: { paymentTerms?: string }; lines: { description: string; unit: string; quantity: string; unitPrice: string; taxRate: string; discount: string }[] };
 export default function EditOrderPage() {
   const { id } = useParams<{ id: string }>()!;
-  const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -35,7 +34,7 @@ export default function EditOrderPage() {
     const parsed = formSchema.safeParse(values);
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Review the form fields.'); return; }
     setBusy(true); setError('');
-    try { await api(`/records/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ title: parsed.data.title, description: parsed.data.description, dueAt: new Date(parsed.data.dueAt).toISOString(), data: { paymentTerms: parsed.data.paymentTerms }, lines: parsed.data.lines }) }); toast.success('Purchase order saved'); router.push(`/modules/orders/${id}`); }
+    try { await api(`/records/orders/${id}`, { method: 'PATCH', body: JSON.stringify({ title: parsed.data.title, description: parsed.data.description, dueAt: new Date(parsed.data.dueAt).toISOString(), data: { paymentTerms: parsed.data.paymentTerms }, lines: parsed.data.lines }) }); toast.success('Purchase order saved'); window.location.assign(`/modules/orders/${id}`); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save purchase order'); }
     finally { setBusy(false); }
   }

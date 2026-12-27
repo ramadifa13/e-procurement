@@ -1,7 +1,6 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { api, supabase } from '@/lib/api';
@@ -11,7 +10,6 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -31,9 +29,9 @@ export default function LoginPage() {
     }
     try {
       await api('/operations/me');
-      router.replace('/dashboard');
+      window.location.replace('/dashboard');
     } catch (err) {
-      if (result.data.user?.user_metadata?.registration_type === 'vendor') router.replace('/vendor/onboard');
+      if (result.data.user?.user_metadata?.registration_type === 'vendor') window.location.replace('/vendor/onboard');
       else setError(err instanceof Error ? err.message : 'Unable to load your account profile');
     }
   }

@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { BadgeCheck, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -20,7 +20,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 type Bid = { id: string; amount: string; vendor: { name: string } };
 export default function EvaluatePage() {
   const params = useParams<{ module: string; id: string }>()!;
-  const router = useRouter();
   const [bids, setBids] = useState<Bid[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,7 +39,7 @@ export default function EvaluatePage() {
     if (scores.some((score) => !Number.isFinite(score.administrative) || !Number.isFinite(score.technical) || score.administrative < 0 || score.administrative > 100 || score.technical < 0 || score.technical > 100)) { setError('Each administrative and technical score must be between 0 and 100.'); setBusy(false); return; }
     const minutes = String(data.get('minutes') ?? '').trim();
     if (minutes.length < 10) { setError('Evaluation minutes must contain at least 10 characters.'); setBusy(false); return; }
-    try { const result = await api<{ id: string }>(`/workflow/${params.module}/${params.id}/evaluate`, { method: 'POST', body: JSON.stringify({ weights, scores, minutes }) }); toast.success('Evaluation submitted for approval'); router.push(`/modules/evaluations/${result.id}`); }
+    try { const result = await api<{ id: string }>(`/workflow/${params.module}/${params.id}/evaluate`, { method: 'POST', body: JSON.stringify({ weights, scores, minutes }) }); toast.success('Evaluation submitted for approval'); window.location.assign(`/modules/evaluations/${result.id}`); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to submit evaluation'); }
     finally { setBusy(false); }
   }
