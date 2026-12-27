@@ -111,6 +111,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('notifications:changed', refresh);
   }, [ready]);
   useEffect(() => {
+    setOpen(false);
+    setSearchOpen(false);
+    setSearch('');
+  }, [pathname]);
+  useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && window.matchMedia('(min-width: 768px)').matches) {
         event.preventDefault();

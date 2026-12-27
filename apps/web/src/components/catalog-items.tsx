@@ -12,7 +12,7 @@ import { Card } from './ui/card';
 import { Checkbox } from './ui/checkbox';
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
-import { Table, TableBody, TableHead, TableHeader, TableRow } from './ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from './ui/pagination';
 
