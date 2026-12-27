@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -11,9 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LineItemEditor, type LineItemDraft } from '@/components/line-item-editor';
 import { DateField } from '@/components/ui/date-field';
+import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -31,14 +33,16 @@ const requisitionSchema = z.object({
 });
 
 export default function NewRequisitionPage() {
-  const router = useRouter();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const { register, handleSubmit, control, watch, setValue } = useForm<Values>({ defaultValues: { title: '', description: '', parentId: '', priority: 'NORMAL', dueAt: '', lines: [{ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }] } });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
-  useEffect(() => { Promise.all([api<{ items: Plan[] }>('/records/planning?status=APPROVED&pageSize=100'), api<CatalogItem[]>('/admin/items')]).then(([result, items]) => { setPlans(result.items); setCatalog(items); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Unable to load procurement options')); }, []);
+  useEffect(() => { let active = true; setLoading(true); void Promise.all([api<{ items: Plan[] }>('/records/planning?status=APPROVED&pageSize=100'), api<CatalogItem[]>('/admin/items')]).then(([result, items]) => { if (active) { setPlans(result.items); setCatalog(items); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load procurement options'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retryKey]);
   const lines = watch('lines');
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0) * (1 + Number(line.taxRate || 0) / 100) - Number(line.discount || 0), 0);
   const selectedPlan = plans.find((plan) => plan.id === watch('parentId'));
@@ -49,10 +53,13 @@ export default function NewRequisitionPage() {
     setBusy(true); setError('');
     try {
       const record = await api<{ id: string }>('/records/requisitions', { method: 'POST', body: JSON.stringify({ ...parsed.data, amount: total, dueAt: values.dueAt ? new Date(values.dueAt).toISOString() : undefined }) });
-      toast.success('Requisition created'); router.push(`/modules/requisitions/${record.id}`);
+      toast.success('Requisition created'); window.location.assign(`/modules/requisitions/${record.id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to create requisition'); }
     finally { setBusy(false); }
   }
+  if (loading) return <div className="space-y-4" role="status" aria-label="Loading approved plans"><Skeleton className="h-20" /><Skeleton className="h-72" /></div>;
+  if (loadError) return <LoadError title="Procurement options could not load" message={loadError} backHref="/modules/requisitions" backLabel="Requisitions" onRetry={() => setRetryKey(value => value + 1)} />;
+  if (plans.length === 0) return <Card><EmptyState title="No approved plans available" description="An approved procurement plan is required before creating a requisition." action={<Button asChild variant="outline"><Link href="/modules/requisitions">Back to requisitions</Link></Button>} /></Card>;
   return <>
     <Link href="/modules/requisitions" className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-800">← Requisitions</Link>
     <PageHeader eyebrow="Procurement request" title="New purchase requisition" description="Describe what your team needs, add estimated line items, and route the request for approval." />
