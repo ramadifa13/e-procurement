@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -39,22 +40,32 @@ export default function AdminPage() {
   const [budgets, setBudgets] = useState<ManagedBudget[]>([]);
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [error, setError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const [editing, setEditing] = useState<{ type: 'divisions' | 'categories'; id: string; name: string; code?: string; kind?: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api<Profile>('/operations/me').then(async me => {
-      setProfile(me);
-      if (me.role === 'SUPER_ADMIN') {
-        const results = await Promise.all([api<Profile[]>('/identity/users'), api<Division[]>('/admin/divisions'), api<Category[]>('/admin/categories'), api<ApprovalRule[]>('/admin/approval-rules'), api<ManagedBudget[]>('/admin/budgets'), api<CatalogItem[]>('/admin/items')]);
-        setUsers(results[0]); setDivisions(results[1]); setCategories(results[2]); setRules(results[3]); setBudgets(results[4]); setItems(results[5]);
-      } else if (me.role === 'FINANCE') setBudgets(await api<ManagedBudget[]>('/admin/budgets'));
-      else if (me.role === 'AUDITOR') setUsers(await api<Profile[]>('/identity/users'));
-      if (['SUPER_ADMIN', 'AUDITOR'].includes(me.role)) setAudit(await api<Audit[]>('/operations/audit'));
-    }).catch(e => setError(e.message));
-  }, []);
+    let active = true;
+    void (async () => {
+      try {
+        const me = await api<Profile>('/operations/me');
+        if (me.role === 'SUPER_ADMIN') {
+          const [nextUsers, nextDivisions, nextCategories, nextRules, nextBudgets, nextItems, nextAudit] = await Promise.all([api<Profile[]>('/identity/users'), api<Division[]>('/admin/divisions'), api<Category[]>('/admin/categories'), api<ApprovalRule[]>('/admin/approval-rules'), api<ManagedBudget[]>('/admin/budgets'), api<CatalogItem[]>('/admin/items'), api<Audit[]>('/operations/audit')]);
+          if (active) { setUsers(nextUsers); setDivisions(nextDivisions); setCategories(nextCategories); setRules(nextRules); setBudgets(nextBudgets); setItems(nextItems); setAudit(nextAudit); }
+        } else if (me.role === 'FINANCE') {
+          const nextBudgets = await api<ManagedBudget[]>('/admin/budgets');
+          if (active) setBudgets(nextBudgets);
+        } else if (me.role === 'AUDITOR') {
+          const [nextUsers, nextAudit] = await Promise.all([api<Profile[]>('/identity/users'), api<Audit[]>('/operations/audit')]);
+          if (active) { setUsers(nextUsers); setAudit(nextAudit); }
+        }
+        if (active) { setProfile(me); setError(''); }
+      } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load administration'); }
+    })();
+    return () => { active = false; };
+  }, [retryKey]);
 
-  const refreshUsers = () => { void api<Profile[]>('/identity/users').then(setUsers); };
+  const refreshUsers = () => { void api<Profile[]>('/identity/users').then(setUsers).catch(cause => toast.error(cause instanceof Error ? cause.message : 'Unable to refresh users')); };
   async function saveCatalog() {
     if (!editing) return;
     setSaving(true);
@@ -69,11 +80,11 @@ export default function AdminPage() {
 
   if (profile && !['SUPER_ADMIN', 'FINANCE', 'AUDITOR'].includes(profile.role))
     return <Alert variant="destructive"><AlertDescription>You do not have permission to view administration.</AlertDescription></Alert>;
+  if (error) return <LoadError title="Administration could not load" message={error} backHref="/dashboard" backLabel="Dashboard" onRetry={() => { setError(''); setRetryKey(value => value + 1); }} />;
 
   return <>
     <PageHeader eyebrow="System workspace" title="Administration" description="Manage identity, organization, procurement controls, and audit history." />
     {!profile && !error && <div className="skeleton mb-5 h-24" role="status" aria-label="Loading administration" />}
-    {error && <Alert className="mb-4" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {profile && <Card className="mb-5 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.14em] text-slate-400">Signed in as</p><h2 className="mt-1 font-semibold text-slate-900">{profile.name}</h2><p className="text-sm text-slate-500">{profile.email}</p></div><span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">{profile.role.replaceAll('_', ' ')}</span></div></Card>}
     {profile?.role === 'SUPER_ADMIN' && <Tabs defaultValue="organization" className="space-y-4"><TabsList className="h-auto max-w-full flex-wrap justify-start"><TabsTrigger value="organization">Organization</TabsTrigger><TabsTrigger value="approvals">Approvals</TabsTrigger><TabsTrigger value="budgets">Budgets</TabsTrigger><TabsTrigger value="users">Users and access</TabsTrigger><TabsTrigger value="catalog">Catalog</TabsTrigger><TabsTrigger value="templates">Document templates</TabsTrigger><TabsTrigger value="audit">Audit history</TabsTrigger></TabsList><TabsContent value="organization" className="grid gap-4 xl:grid-cols-2"><Resource title="Divisions" href="/admin/divisions/new" action="Add division" columns={['Code', 'Name']} rows={divisions.map(item => [item.code, item.name])} onEdit={index => { const item = divisions[index]; if (item) setEditing({ type: 'divisions', id: item.id, name: item.name, code: item.code }); }} /><Resource title="Categories" href="/admin/categories/new" action="Add category" columns={['Name', 'Kind']} rows={categories.map(item => [item.name, item.kind])} onEdit={index => { const item = categories[index]; if (item) setEditing({ type: 'categories', id: item.id, name: item.name, kind: item.kind }); }} /></TabsContent><TabsContent value="approvals"><ApprovalRules rules={rules} divisions={divisions} onChanged={async () => setRules(await api<ApprovalRule[]>('/admin/approval-rules'))} /></TabsContent><TabsContent value="budgets"><BudgetManagement budgets={budgets} onChanged={async () => setBudgets(await api<ManagedBudget[]>('/admin/budgets'))} /></TabsContent><TabsContent value="users"><UserManagement users={users} divisions={divisions} onChanged={refreshUsers} /></TabsContent><TabsContent value="catalog"><CatalogItems items={items} categories={categories} onChanged={async () => setItems(await api<CatalogItem[]>('/admin/items'))} /></TabsContent><TabsContent value="templates"><DocumentTemplates /></TabsContent><TabsContent value="audit"><AuditPanel audit={audit} /></TabsContent></Tabs>}
     {profile?.role === 'FINANCE' && <BudgetManagement budgets={budgets} onChanged={async () => setBudgets(await api<ManagedBudget[]>('/admin/budgets'))} />}
