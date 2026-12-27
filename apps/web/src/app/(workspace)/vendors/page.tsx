@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table';
 import { Building2, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
-import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
@@ -36,7 +36,8 @@ export default function VendorsPage() {
   const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }]);
   useEffect(() => { void api<{ role: string }>('/operations/me').then((profile) => setCanCreate(['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role))).catch(() => setCanCreate(false)); }, []);
   useEffect(() => { let active = true; setLoading(true); setError(''); api<Vendor[]>(`/operations/vendors?search=${encodeURIComponent(search)}`).then((data) => { if (active) setVendors(data); }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load vendors'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [search, refreshKey]);
-  async function createVendor() {
+  async function createVendor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (name.trim().length < 2 || !email.includes('@')) return;
     setCreating(true);
     try { const vendor = await api<{ id: string }>('/operations/vendors', { method: 'POST', body: JSON.stringify({ name: name.trim(), email: email.trim(), ...(taxId.trim() ? { taxId: taxId.trim() } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}) }) }); window.location.assign(`/vendors/${vendor.id}`); }
@@ -53,14 +54,26 @@ export default function VendorsPage() {
   const table = useReactTable({ data: vendors, columns, state: { sorting, columnFilters: [{ id: 'status', value: statusFilter }] }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(), initialState: { pagination: { pageSize: 10 } } });
   return (
     <>
-      <PageHeader eyebrow="Supplier network" title="Vendors" description="Review company profiles, documents, categories, and eligibility." actions={canCreate ? <Button onClick={() => setCreateOpen(true)}><Plus size={16} />Add vendor</Button> : undefined} />
-      <ConfirmationDialog open={createOpen} title="Add vendor" description="Create a supplier profile, then add categories and review its documents before approval." confirmLabel="Create vendor" busy={creating} confirmDisabled={name.trim().length < 2 || !email.includes('@')} onCancel={() => setCreateOpen(false)} onConfirm={() => void createVendor()}>
-        <div className="mt-4 grid gap-3">
-          <FormField id="new-vendor-name" label="Company name" required><Input id="new-vendor-name" value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={200} required /></FormField>
-          <FormField id="new-vendor-email" label="Email" required><Input id="new-vendor-email" type="email" value={email} onChange={event => setEmail(event.target.value)} required /></FormField>
-          <div className="grid gap-3 sm:grid-cols-2"><FormField id="new-vendor-tax" label="Tax ID"><Input id="new-vendor-tax" value={taxId} onChange={event => setTaxId(event.target.value)} maxLength={100} /></FormField><FormField id="new-vendor-phone" label="Phone"><Input id="new-vendor-phone" value={phone} onChange={event => setPhone(event.target.value)} maxLength={50} /></FormField></div>
-        </div>
-      </ConfirmationDialog>
+      <Dialog open={createOpen} onOpenChange={nextOpen => { if (!creating) setCreateOpen(nextOpen); }}>
+        <PageHeader eyebrow="Supplier network" title="Vendors" description="Review company profiles, documents, categories, and eligibility." actions={canCreate ? <DialogTrigger asChild><Button type="button"><Plus size={16} />Add vendor</Button></DialogTrigger> : undefined} />
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add vendor</DialogTitle>
+            <DialogDescription>Create a supplier profile, then add categories and review its documents before approval.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={event => void createVendor(event)} className="space-y-4">
+            <div className="grid gap-3">
+              <FormField id="new-vendor-name" label="Company name" required><Input id="new-vendor-name" value={name} onChange={event => setName(event.target.value)} minLength={2} maxLength={200} required /></FormField>
+              <FormField id="new-vendor-email" label="Email" required><Input id="new-vendor-email" type="email" value={email} onChange={event => setEmail(event.target.value)} required /></FormField>
+              <div className="grid gap-3 sm:grid-cols-2"><FormField id="new-vendor-tax" label="Tax ID"><Input id="new-vendor-tax" value={taxId} onChange={event => setTaxId(event.target.value)} maxLength={100} /></FormField><FormField id="new-vendor-phone" label="Phone"><Input id="new-vendor-phone" value={phone} onChange={event => setPhone(event.target.value)} maxLength={50} /></FormField></div>
+            </div>
+            <DialogFooter className="border-t border-slate-100 pt-4">
+              <Button type="button" variant="outline" disabled={creating} onClick={() => setCreateOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={creating || name.trim().length < 2 || !email.includes('@')}>{creating ? 'Creating vendor…' : 'Create vendor'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 p-3 sm:flex-row sm:items-center sm:p-4">
           <label className="relative min-w-0 flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input className="bg-white pl-9" aria-label="Search vendors" placeholder="Search vendors…" value={search} onChange={event => { setSearch(event.target.value); table.setPageIndex(0); }} /></label>
