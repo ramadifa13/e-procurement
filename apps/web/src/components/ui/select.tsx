@@ -3,7 +3,15 @@ import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-export const Select = SelectPrimitive.Root;
+/**
+ * Keep selects non-modal so an open filter cannot take pointer input away from
+ * the workspace shell. This matters on pages where users move directly from a
+ * filter to another sidebar destination: the page unmount closes the select
+ * without leaving a modal layer between the user and navigation.
+ */
+export function Select({ modal = false, ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
+  return <SelectPrimitive.Root modal={modal} {...props} />;
+}
 export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 export const SelectTrigger = React.forwardRef<React.ElementRef<typeof SelectPrimitive.Trigger>, React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>>(({ className, children, ...props }, ref) => <SelectPrimitive.Trigger ref={ref} className={cn('flex h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition hover:border-slate-300 focus:ring-4 focus:ring-teal-500/10 data-[placeholder]:text-slate-400', className)} {...props}>{children}<SelectPrimitive.Icon asChild><ChevronDown className="h-4 w-4 text-slate-400" /></SelectPrimitive.Icon></SelectPrimitive.Trigger>);
