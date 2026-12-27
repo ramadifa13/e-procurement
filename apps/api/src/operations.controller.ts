@@ -153,7 +153,17 @@ export class OperationsController {
   }
 
   @Get('audit')
-  audit(@Req() request: AuthRequest) { this.requireRole(request, ['AUDITOR', 'SUPER_ADMIN']); return prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }); }
+  async audit(@Req() request: AuthRequest, @Query() query: { page?: string; pageSize?: string; search?: string; sort?: string }) {
+    this.requireRole(request, ['AUDITOR', 'SUPER_ADMIN']);
+    const page = query.page === undefined ? 1 : Number(query.page);
+    const pageSize = query.pageSize === undefined ? 10 : Number(query.pageSize);
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) throw new BadRequestException('Invalid pagination');
+    if (query.sort && !['newest', 'oldest'].includes(query.sort)) throw new BadRequestException('Invalid audit sort');
+    const search = query.search?.trim().slice(0, 200);
+    const where: Prisma.AuditLogWhereInput = search ? { OR: [{ action: { contains: search, mode: Prisma.QueryMode.insensitive } }, { entity: { contains: search, mode: Prisma.QueryMode.insensitive } }, { entityId: { contains: search, mode: Prisma.QueryMode.insensitive } }] } : {};
+    const [items, total] = await prisma.$transaction([prisma.auditLog.findMany({ where, orderBy: [{ createdAt: query.sort === 'oldest' ? 'asc' : 'desc' }, { id: 'asc' }], skip: (page - 1) * pageSize, take: pageSize, select: { id: true, action: true, entity: true, entityId: true, createdAt: true } }), prisma.auditLog.count({ where })]);
+    return { items, total, page, pageSize };
+  }
 
   @Get('divisions')
   divisions(@Req() request: AuthRequest) { this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'MANAGEMENT', 'AUDITOR']); return prisma.division.findMany({ orderBy: { name: 'asc' } }); }

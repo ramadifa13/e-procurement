@@ -20,12 +20,13 @@ This report records what has been inspected and what remains unverified. The act
 | User administration and performance review | APIs silently stopped at 200 users or 100 eligible orders | `9d38109`: remove caps and use stable ordering | Large-data rendering and authorization |
 | Downloads | Blob URL was revoked immediately after a detached link click | `9d38109`: attach link and delay URL release | Browser download behavior |
 | Notifications | Header badge counted only the first 50 rows; search and pagination covered only those rows | Current source batch: dedicated unread count and server-side search, filter, sort and pagination | Vercel build, role and high-volume interaction |
+| Audit history | Administration searched only the latest 100 audit events and loaded them with unrelated admin resources | Current source batch: independently loaded server-side search, date sort and pagination over all audit events | Vercel build, auditor/admin role and high-volume interaction |
 
 ## Open audit work
 
 - Verify every role's navigation, detail actions, dialogs, forms and permissions on a deployed revision. Source guards and historical smoke do not prove every current interaction.
 - Review all 16 modules at desktop, tablet and mobile sizes, including long content, empty/loading/error states, keyboard and screen-reader behavior. No browser screenshot or recording has been inspected for the current revision.
-- Review deliberately bounded audit history and activity feeds so the UI states clearly whether it shows a recent window or all records; add server pagination where the full history is required.
+- Review deliberately bounded per-record and vendor history feeds so the UI states clearly whether it shows a recent window or all records; add server pagination where the full history is required.
 - Check the current Vercel automatic build and deployed routes for `5507965` and `9d38109`, then recheck after any subsequent source fixes.
 
 The audit remains open. A successful build or an empty current runtime-error query cannot prove the absence of freeze, visual defects or missing workflows.
