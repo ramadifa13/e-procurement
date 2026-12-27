@@ -41,16 +41,17 @@ const policySchema = z.object({
 export default function PerformanceWeightsPage() {
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function loadPolicy() {
     setLoading(true);
-    setError('');
+    setLoadError('');
     try {
       setPolicy(await api<Policy | null>('/performance/weights'));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load scoring policy.');
+      setLoadError(cause instanceof Error ? cause.message : 'Unable to load scoring policy.');
     } finally {
       setLoading(false);
     }
@@ -107,8 +108,8 @@ export default function PerformanceWeightsPage() {
     );
   }
 
-  if (error && !policy) {
-    return <LoadError title="Scoring policy could not load" message={error} backHref="/modules/performance" backLabel="Vendor performance" onRetry={() => void loadPolicy()} />;
+  if (loadError) {
+    return <LoadError title="Scoring policy could not load" message={loadError} backHref="/modules/performance" backLabel="Vendor performance" onRetry={() => void loadPolicy()} />;
   }
 
   return (
