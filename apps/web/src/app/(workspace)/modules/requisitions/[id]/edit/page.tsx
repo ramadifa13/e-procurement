@@ -4,13 +4,25 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useFieldArray, useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { LineItemEditor, type LineItemDraft } from '@/components/line-item-editor';
+import { DateField } from '@/components/ui/date-field';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 
-type Item = { catalogItemId?: string; description: string; unit: string; quantity: number; unitPrice: number; taxRate: number; discount: number };
+type Item = LineItemDraft;
 type CatalogItem = { id: string; code: string; name: string; unit: string; categoryId: string };
 type Values = { title: string; description: string; priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; dueAt: string; lines: Item[] };
 type Requisition = { id: string; number: string; ownerId: string; categoryId: string | null; status: string; title: string; description: string | null; priority: Values['priority'] | null; dueAt: string | null; lines: (Item & { id: string })[] };
+const editSchema = z.object({ title: z.string().trim().min(3, 'Title must contain at least 3 characters.').max(200), description: z.string().max(10000), priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']), dueAt: z.string(), lines: z.array(z.object({ catalogItemId: z.string().optional(), description: z.string().trim().min(1, 'Each requested item needs a specification.'), unit: z.string().trim().min(1), quantity: z.number().positive('Quantity must be greater than zero.'), unitPrice: z.number().nonnegative(), taxRate: z.number().min(0).max(100), discount: z.number().nonnegative() })).min(1, 'Add at least one requested item.') });
 
 export default function EditRequisitionPage() {
   const { id } = useParams<{ id: string }>()!;
@@ -36,44 +48,30 @@ export default function EditRequisitionPage() {
   const lines = watch('lines') ?? [];
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0) * (1 + Number(line.taxRate || 0) / 100) - Number(line.discount || 0), 0);
   async function save(values: Values) {
-    if (!values.lines.length || total <= 0) { setError('Add at least one item with a positive total.'); return; }
+    const parsed = editSchema.safeParse(values);
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Review the requisition fields.'); return; }
+    if (total <= 0) { setError('The total must be greater than zero.'); return; }
     setBusy(true); setError('');
     try {
-      await api(`/records/requisitions/${id}`, { method: 'PATCH', body: JSON.stringify({ ...values, dueAt: values.dueAt ? new Date(values.dueAt).toISOString() : undefined }) });
+      await api(`/records/requisitions/${id}`, { method: 'PATCH', body: JSON.stringify({ ...parsed.data, dueAt: parsed.data.dueAt ? new Date(parsed.data.dueAt).toISOString() : undefined }) });
       toast.success('Requisition updated'); router.push(`/modules/requisitions/${id}`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to update requisition'); }
     finally { setBusy(false); }
   }
 
-  if (error && !record) return <p role="alert" className="card p-6 text-red-700">{error}</p>;
-  if (!record) return <div className="card h-52 animate-pulse bg-slate-100" role="status" aria-label="Loading requisition" />;
-  if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) return <p className="card p-6 text-slate-700">This requisition is not editable. <Link className="text-teal-700 underline" href={`/modules/requisitions/${id}`}>View requisition</Link></p>;
+  if (error && !record) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (!record) return <div className="skeleton h-52" role="status" aria-label="Loading requisition" />;
+  if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) return <Card className="p-6 text-slate-700">This requisition is not editable. <Link className="text-teal-700 underline" href={`/modules/requisitions/${id}`}>View requisition</Link></Card>;
 
   return <>
-    <Link href={`/modules/requisitions/${id}`} className="text-sm text-teal-700">← Back to requisition</Link>
-    <h1 className="mb-6 mt-4 text-3xl font-bold">Edit {record.number}</h1>
-    <form onSubmit={handleSubmit(save)} className="space-y-6">
-      <section className="card max-w-4xl space-y-4 p-6">
-        <label className="block text-sm font-medium">Title<input className="field mt-1" {...register('title')} minLength={3} maxLength={200} required /></label>
-        <label className="block text-sm font-medium">Specifications and purpose<textarea className="field mt-1" {...register('description')} maxLength={10000} /></label>
-        <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-medium">Priority<select className="field mt-1" {...register('priority')}><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></label><label className="text-sm font-medium">Required by<input className="field mt-1" type="date" {...register('dueAt')} /></label></div>
-      </section>
-      <section className="card max-w-4xl p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Requested items</h2><button type="button" className="btn-secondary" onClick={() => append({ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 })}>Add item</button></div>
-        <div className="mt-5 space-y-4">{fields.map((field, index) => <div className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-6" key={field.id}>
-          <label className="text-xs font-medium lg:col-span-6">Catalog item (optional)<select className="field mt-1" value={lines[index]?.catalogItemId ?? ''} onChange={event => { const item = catalog.find(entry => entry.id === event.target.value); setValue(`lines.${index}.catalogItemId`, item?.id || undefined); if (item) { setValue(`lines.${index}.description`, item.name); setValue(`lines.${index}.unit`, item.unit); } }}><option value="">Custom item</option>{catalog.filter(item => item.categoryId === record.categoryId).map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label>
-          <label className="text-xs font-medium lg:col-span-2">Specification<input className="field mt-1" {...register(`lines.${index}.description`)} required /></label>
-          <label className="text-xs font-medium">Unit<input className="field mt-1" {...register(`lines.${index}.unit`)} readOnly={Boolean(lines[index]?.catalogItemId)} required /></label>
-          <label className="text-xs font-medium">Quantity<input className="field mt-1" type="number" min="0.001" step="0.001" {...register(`lines.${index}.quantity`, { valueAsNumber: true })} required /></label>
-          <label className="text-xs font-medium">Unit price<input className="field mt-1" type="number" min="0" step="0.01" {...register(`lines.${index}.unitPrice`, { valueAsNumber: true })} required /></label>
-          <label className="text-xs font-medium">Tax %<input className="field mt-1" type="number" min="0" max="100" step="0.01" {...register(`lines.${index}.taxRate`, { valueAsNumber: true })} required /></label>
-          <label className="text-xs font-medium">Discount<input className="field mt-1" type="number" min="0" step="0.01" {...register(`lines.${index}.discount`, { valueAsNumber: true })} required /></label>
-          <button type="button" className="self-end rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700" onClick={() => remove(index)}>Remove</button>
-        </div>)}</div>
-        <p className="mt-5 border-t pt-5 text-right font-semibold">Revised total: {total.toLocaleString('id-ID')} IDR</p>
-      </section>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <div className="flex max-w-4xl justify-end gap-3"><Link href={`/modules/requisitions/${id}`} className="btn-secondary">Cancel</Link><button className="btn" disabled={busy || total <= 0}>{busy ? 'Saving…' : 'Save changes'}</button></div>
-    </form>
+    <Link href={`/modules/requisitions/${id}`} className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800">← Back to requisition</Link>
+    <PageHeader eyebrow={`${record.number} · ${record.status.replaceAll('_', ' ')}`} title="Edit requisition" description="Update the business need and estimated line items before resubmitting for approval." />
+    <form onSubmit={handleSubmit(save)} className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]"><div className="space-y-4">
+      <Card className="space-y-5 p-5 sm:p-6"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-sm font-bold text-teal-700">01</span><div><h2 className="font-semibold text-slate-900">Request details</h2><p className="text-xs text-slate-500">Core scope and requested delivery priority.</p></div></div>
+        <FormField id="edit-requisition-title" label="Title" required><Input id="edit-requisition-title" {...register('title')} minLength={3} maxLength={200} required /></FormField><FormField id="edit-requisition-purpose" label="Specifications and purpose"><Textarea id="edit-requisition-purpose" {...register('description')} maxLength={10000} rows={4} /></FormField><div className="grid gap-4 sm:grid-cols-2"><FormField id="edit-requisition-priority" label="Priority"><Select value={watch('priority')} onValueChange={value => setValue('priority', value as Values['priority'])}><SelectTrigger id="edit-requisition-priority"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="LOW">Low</SelectItem><SelectItem value="NORMAL">Normal</SelectItem><SelectItem value="HIGH">High</SelectItem><SelectItem value="URGENT">Urgent</SelectItem></SelectContent></Select></FormField><FormField id="edit-requisition-due" label="Required by"><DateField id="edit-requisition-due" {...register('dueAt')} /></FormField></div>
+      </Card>
+      <Card className="p-5 sm:p-6"><LineItemEditor lines={lines} catalog={catalog.filter(item => item.categoryId === record.categoryId)} catalogLabel="Catalog item (optional)" onAdd={() => append({ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 })} onRemove={remove} onChange={(index, patch) => { const next = lines.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line) as LineItemDraft[]; setValue('lines', next, { shouldDirty: true, shouldValidate: true }); }} />
+      </Card>
+    </div><aside className="h-fit xl:sticky xl:top-24"><Card className="overflow-hidden"><div className="bg-gradient-to-br from-teal-700 to-cyan-700 p-5 text-white"><p className="text-xs font-semibold uppercase tracking-[.15em] text-teal-100">Updated estimate</p><h2 className="mt-2 text-xl font-bold">{total.toLocaleString('id-ID')} IDR</h2></div><div className="space-y-3 p-5 text-sm"><div className="flex justify-between"><span className="text-slate-500">Line items</span><span className="font-medium">{fields.length}</span></div><div className="flex justify-between border-t border-slate-100 pt-3"><span className="text-slate-500">Previous request</span><span className="font-medium">{record.number}</span></div></div>{error && <Alert variant="destructive" className="mx-4 mb-2"><AlertDescription>{error}</AlertDescription></Alert>}<div className="flex flex-col gap-2 border-t border-slate-100 p-4"><Button type="submit" disabled={busy || total <= 0}>{busy ? 'Saving changes…' : 'Save requisition'}</Button><Button type="button" variant="ghost" asChild><Link href={`/modules/requisitions/${id}`}>Cancel</Link></Button></div></Card></aside></form>
   </>;
 }

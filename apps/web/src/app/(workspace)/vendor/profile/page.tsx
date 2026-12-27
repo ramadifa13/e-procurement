@@ -4,6 +4,15 @@ import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { DocumentPanel } from '@/components/document-panel';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 
 type Vendor = {
   id: string; name: string; email: string; taxId: string | null; address: string | null; phone: string | null;
@@ -33,20 +42,20 @@ export default function VendorProfilePage() {
     finally { setBusy(false); }
   }
 
-  if (error) return <div role="alert" className="card p-6 text-red-600">{error}</div>;
-  if (!vendor) return <div className="card h-40 animate-pulse bg-slate-100" />;
+  if (error) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (!vendor) return <Skeleton className="h-40" role="status" aria-label="Loading vendor profile" />;
   const status = !vendor.active ? 'Inactive' : vendor.blacklisted ? 'Blacklisted' : vendor.status === 'APPROVED' && !vendor.eligible ? 'Not eligible: renew documents' : vendor.status.replaceAll('_', ' ');
 
   return <>
-    <div className="mb-8"><p className="text-sm font-semibold uppercase tracking-wider text-teal-700">Vendor portal</p><h1 className="mt-1 text-3xl font-bold">Company profile</h1></div>
-    <div className="card mb-6 p-5 text-sm"><strong>Status:</strong> {status} · <strong>Categories:</strong> {vendor.categories.map(item => item.category.name).join(', ') || 'None assigned'}</div>
-    <form onSubmit={submit} className="card max-w-3xl space-y-5 p-6">
-      <label className="block text-sm font-medium">Company name<input className="field mt-1" name="name" required defaultValue={vendor.name} /></label>
-      <label className="block text-sm font-medium">Email<input className="field mt-1 bg-slate-50" value={vendor.email} readOnly /></label>
-      <div className="grid gap-5 sm:grid-cols-2"><label className="block text-sm font-medium">Tax ID<input className="field mt-1" name="taxId" defaultValue={vendor.taxId ?? ''} /></label><label className="block text-sm font-medium">Phone<input className="field mt-1" name="phone" defaultValue={vendor.phone ?? ''} /></label></div>
-      <label className="block text-sm font-medium">Address<textarea className="field mt-1" name="address" defaultValue={vendor.address ?? ''} /></label>
-      <button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
-    </form>
+    <PageHeader eyebrow="Vendor portal" title="Company profile" description="Keep your company details current for procurement teams and compliance review." />
+    <Card className="mb-5 bg-gradient-to-r from-indigo-50 via-white to-cyan-50"><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Account status</p><p className="mt-1 font-semibold text-slate-900">{status}</p></div><Badge variant={vendor.status === 'APPROVED' && vendor.active && !vendor.blacklisted ? 'success' : 'secondary'}>{vendor.status.replaceAll('_', ' ')}</Badge><div className="min-w-0 flex-1 basis-full text-sm text-slate-600"><span className="font-medium text-slate-800">Categories:</span> {vendor.categories.map(item => item.category.name).join(', ') || 'None assigned'}</div></CardContent></Card>
+    <Card className="max-w-3xl"><CardContent className="p-5 sm:p-6"><form onSubmit={submit} className="space-y-5">
+      <FormField id="vendor-name" label="Company name" required><Input id="vendor-name" name="name" required minLength={2} defaultValue={vendor.name} /></FormField>
+      <FormField id="vendor-email" label="Account email" hint="Contact support to change the account email."><Input id="vendor-email" value={vendor.email} readOnly aria-readonly="true" /></FormField>
+      <div className="grid gap-5 sm:grid-cols-2"><FormField id="vendor-tax-id" label="Tax ID"><Input id="vendor-tax-id" name="taxId" defaultValue={vendor.taxId ?? ''} /></FormField><FormField id="vendor-phone" label="Phone"><Input id="vendor-phone" name="phone" type="tel" defaultValue={vendor.phone ?? ''} /></FormField></div>
+      <FormField id="vendor-address" label="Address"><Textarea id="vendor-address" name="address" rows={4} defaultValue={vendor.address ?? ''} /></FormField>
+      <div className="flex justify-end border-t pt-4"><Button disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</Button></div>
+    </form></CardContent></Card>
     <DocumentPanel target={{ vendorId: vendor.id }} editable onUploaded={async () => setVendor(await api<Vendor>('/operations/vendors/me'))} />
   </>;
 }

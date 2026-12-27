@@ -8,6 +8,12 @@ import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { DocumentPanel } from '@/components/document-panel';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { MultiSelect } from '@/components/ui/multi-select';
+import { PageHeader } from '@/components/ui/page-header';
+import { Textarea } from '@/components/ui/textarea';
 
 type Category = { id: string; name: string };
 type Vendor = {
@@ -89,13 +95,8 @@ export default function VendorDetailPage() {
 
   const canReview = ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(role);
   const canUpload = ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(role);
-  if (error)
-    return (
-      <div role="alert" className="card p-6 text-red-600">
-        {error}
-      </div>
-    );
-  if (!vendor || !id) return <div className="card h-48 animate-pulse bg-slate-100" />;
+  if (error) return <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">{error}</div>;
+  if (!vendor || !id) return <div className="space-y-4" role="status" aria-label="Loading vendor"><div className="skeleton h-24" /><div className="skeleton h-64" /></div>;
 
   return (
     <>
@@ -116,29 +117,16 @@ export default function VendorDetailPage() {
           void update(action.changes, action.message);
         }}
       />
-      <Link className="text-sm text-teal-700" href="/vendors">
-        ← Vendors
-      </Link>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">
-            Vendor review
-          </p>
-          <h1 className="mt-1 text-3xl font-bold">{vendor.name}</h1>
-          <p className="mt-2 text-slate-500">{vendor.email}</p>
-        </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">
-          {!vendor.active
+      <Link className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800" href="/vendors">← Vendors</Link>
+      <PageHeader eyebrow="Vendor profile and review" title={vendor.name} description={vendor.email} actions={<Badge variant={!vendor.active || vendor.blacklisted || vendor.status === 'REJECTED' ? 'destructive' : vendor.status === 'APPROVED' && vendor.eligible ? 'success' : 'warning'}>{!vendor.active
             ? 'Inactive'
             : vendor.blacklisted
             ? 'Blacklisted'
             : vendor.status === 'APPROVED' && !vendor.eligible
               ? 'Not eligible: renew documents'
-              : vendor.status.replaceAll('_', ' ')}
-        </span>
-      </div>
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="card p-6">
+              : vendor.status.replaceAll('_', ' ')}</Badge>} />
+      <div className="mt-5 grid gap-4 xl:grid-cols-2">
+        <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold">Company details</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
@@ -154,78 +142,41 @@ export default function VendorDetailPage() {
               <dd>{vendor.address || 'Not provided'}</dd>
             </div>
           </dl>
-        </section>
-        <section className="card p-6">
+        </Card>
+        <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold">Categories and decision</h2>
-          <fieldset className="mt-4" disabled={!canReview || busy}>
-            <legend className="text-sm font-medium">Eligible categories</legend>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {categories.map((category) => (
-                <label key={category.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={categoryIds.includes(category.id)}
-                    onChange={(event) =>
-                      setCategoryIds((current) =>
-                        event.target.checked
-                          ? [...current, category.id]
-                          : current.filter((id) => id !== category.id)
-                      )
-                    }
-                  />
-                  {category.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <label className="mt-4 grid gap-2 text-sm font-medium">Eligible categories<MultiSelect options={categories.map(category => ({ value: category.id, label: category.name }))} value={categoryIds} onValueChange={setCategoryIds} disabled={!canReview || busy} placeholder="Choose eligible categories" searchPlaceholder="Search categories…" /></label>
           {canReview && (
             <>
-              <label className="mt-5 block text-sm font-medium">
-                Review note
-                <textarea
-                  className="field mt-1"
-                  value={reviewNote}
-                  onChange={(event) => setReviewNote(event.target.value)}
-                  placeholder="Required for approval, rejection or blacklisting"
-                />
-              </label>
+              <label className="mt-5 block text-sm font-medium">Review note<Textarea className="mt-1" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Required for approval, rejection or blacklisting" /></label>
               <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  className="btn"
+                <Button
                   disabled={busy}
                   onClick={() => void update({}, 'Categories saved')}
                 >
                   Save categories
-                </button>
-                <button
-                  className="btn"
+                </Button>
+                <Button
                   disabled={busy || vendor.blacklisted || reviewNote.trim().length < 3}
-                  onClick={() => void update({ status: 'APPROVED' }, 'Vendor approved')}
+                  onClick={() => setConfirmation({ title: 'Approve vendor?', description: 'The vendor will be eligible for sourcing if its verified documents and categories are current.', changes: { status: 'APPROVED' }, message: 'Vendor approved' })}
                 >
                   Approve
-                </button>
-                <button
-                  className="rounded-xl border px-4 py-2 disabled:opacity-50"
+                </Button>
+                <Button variant="outline"
                   disabled={busy || reviewNote.trim().length < 3}
-                  onClick={() => void update({ status: 'REJECTED' }, 'Vendor rejected')}
+                  onClick={() => setConfirmation({ title: 'Reject vendor?', description: 'The vendor profile will be marked as rejected. Record a clear review note before continuing.', changes: { status: 'REJECTED' }, message: 'Vendor rejected' })}
                 >
                   Reject
-                </button>
-                <button
-                  className="rounded-xl border border-red-200 px-4 py-2 text-red-700 disabled:opacity-50"
+                </Button>
+                <Button variant="outline"
+                  className="border-rose-200 text-rose-700 hover:bg-rose-50"
                   disabled={busy || (!vendor.blacklisted && reviewNote.trim().length < 3)}
-                  onClick={() =>
-                    void update(
-                      { blacklisted: !vendor.blacklisted },
-                      vendor.blacklisted ? 'Blacklist removed' : 'Vendor blacklisted'
-                    )
-                  }
+                  onClick={() => setConfirmation({ title: vendor.blacklisted ? 'Remove vendor blacklist?' : 'Blacklist vendor?', description: vendor.blacklisted ? 'This vendor may become eligible again after approval and document checks.' : 'This vendor will be blocked from sourcing opportunities. Record the reason in the review note.', changes: { blacklisted: !vendor.blacklisted }, message: vendor.blacklisted ? 'Blacklist removed' : 'Vendor blacklisted' })}
                 >
                   {vendor.blacklisted ? 'Remove blacklist' : 'Blacklist'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
+                </Button>
+                <Button type="button"
+                  variant="secondary"
                   disabled={busy || reviewNote.trim().length < 3}
                   onClick={() => setConfirmation({
                     title: vendor.active ? 'Deactivate vendor?' : 'Reactivate vendor?',
@@ -233,7 +184,7 @@ export default function VendorDetailPage() {
                     changes: { active: !vendor.active },
                     message: vendor.active ? 'Vendor deactivated' : 'Vendor reactivated',
                   })}
-                >{vendor.active ? 'Deactivate' : 'Reactivate'}</button>
+                >{vendor.active ? 'Deactivate' : 'Reactivate'}</Button>
               </div>
               <p className="mt-3 text-xs text-slate-500">
                 Approval requires a category and at least one current, verified legal, tax or license
@@ -241,10 +192,10 @@ export default function VendorDetailPage() {
               </p>
             </>
           )}
-        </section>
+        </Card>
       </div>
       <DocumentPanel target={{ vendorId: vendor.id }} editable={canUpload} vendorReview={canUpload} onUploaded={reload} />
-      <section className="card mt-6 overflow-hidden">
+      <Card className="mt-4 overflow-hidden">
         <h2 className="border-b p-5 text-lg font-semibold">Recent transactions</h2>
         <ul className="divide-y">
           {vendor.records.length ? (
@@ -259,18 +210,18 @@ export default function VendorDetailPage() {
                 >
                   {record.number}
                 </Link>
-                <span>{record.status.replaceAll('_', ' ')}</span>
+                <Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' ? 'success' : record.status === 'REJECTED' ? 'destructive' : 'secondary'}>{record.status.replaceAll('_', ' ')}</Badge>
               </li>
             ))
           ) : (
             <li className="p-5 text-sm text-slate-500">No transactions yet.</li>
           )}
         </ul>
-      </section>
-      <section className="card mt-6 p-6">
+      </Card>
+      <Card className="mt-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Vendor history</h2>
         {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ol>}
-      </section>
+      </Card>
     </>
   );
 }

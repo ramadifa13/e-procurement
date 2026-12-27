@@ -1,0 +1,3 @@
+import type { LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+export function EmptyState({ icon: Icon, title, description, action, className }: { icon?: LucideIcon; title: string; description?: string; action?: React.ReactNode; className?: string }) { return <div className={cn('flex min-h-56 flex-col items-center justify-center px-5 py-10 text-center', className)}><span className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-teal-50 text-teal-700">{Icon && <Icon size={21} />}</span><h3 className="font-semibold text-slate-900">{title}</h3>{description && <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-slate-500">{description}</p>}{action && <div className="mt-5">{action}</div>}</div>; }

@@ -1,0 +1,4 @@
+'use client';
+import { DateField } from './date-field';
+import { cn } from '@/lib/utils';
+export function DateRangeField({ from, to, onFromChange, onToChange, className, fromLabel = 'From date', toLabel = 'To date' }: { from?: string; to?: string; onFromChange: (value: string) => void; onToChange: (value: string) => void; className?: string; fromLabel?: string; toLabel?: string }) { return <div className={cn('grid gap-3 sm:grid-cols-2', className)}><label className="grid gap-2 text-sm font-medium text-slate-700">{fromLabel}<DateField aria-label={fromLabel} value={from ?? ''} max={to || undefined} onChange={(event) => onFromChange(event.target.value)} /></label><label className="grid gap-2 text-sm font-medium text-slate-700">{toLabel}<DateField aria-label={toLabel} value={to ?? ''} min={from || undefined} onChange={(event) => onToChange(event.target.value)} /></label></div>; }

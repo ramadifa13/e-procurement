@@ -3,23 +3,49 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { BadgeCheck, Scale } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { BidComparisonTable } from '@/components/bid-comparison-table';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type Bid = { id: string; amount: string; vendor: { name: string } };
 export default function EvaluatePage() {
-  const params = useParams<{ module: string; id: string }>()!; const router = useRouter();
-  const [bids, setBids] = useState<Bid[]>([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!['rfqs', 'tenders'].includes(params.module)) return; api<Bid[]>(`/workflow/${params.module}/${params.id}/bids`).then(setBids).catch(e => setError(e.message)); }, [params.module, params.id]);
+  const params = useParams<{ module: string; id: string }>()!;
+  const router = useRouter();
+  const [bids, setBids] = useState<Bid[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (!['rfqs', 'tenders'].includes(params.module)) { setLoading(false); return; }
+    setLoading(true);
+    api<Bid[]>(`/workflow/${params.module}/${params.id}/bids`).then(result => { if (active) setBids(result); }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load bids'); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [params.module, params.id]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget); setBusy(true); setError('');
     const weights = { administrative: Number(data.get('administrativeWeight')), technical: Number(data.get('technicalWeight')), price: Number(data.get('priceWeight')) };
-    if (weights.administrative + weights.technical + weights.price !== 100) { setError('Weights must total 100'); setBusy(false); return; }
-    const scores = bids.map(bid => ({ bidId: bid.id, administrative: Number(data.get(`admin-${bid.id}`)), technical: Number(data.get(`technical-${bid.id}`)) }));
-    try { const result = await api<{ id: string }>(`/workflow/${params.module}/${params.id}/evaluate`, { method: 'POST', body: JSON.stringify({ weights, scores, minutes: String(data.get('minutes')).trim() }) }); toast.success('Evaluation submitted for approval'); router.push(`/modules/evaluations/${result.id}`); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to submit evaluation'); }
+    if (weights.administrative + weights.technical + weights.price !== 100) { setError('Scoring weights must add up to exactly 100%.'); setBusy(false); return; }
+    const scores = bids.map((bid) => ({ bidId: bid.id, administrative: Number(data.get(`admin-${bid.id}`)), technical: Number(data.get(`technical-${bid.id}`)) }));
+    if (scores.some((score) => !Number.isFinite(score.administrative) || !Number.isFinite(score.technical) || score.administrative < 0 || score.administrative > 100 || score.technical < 0 || score.technical > 100)) { setError('Each administrative and technical score must be between 0 and 100.'); setBusy(false); return; }
+    const minutes = String(data.get('minutes') ?? '').trim();
+    if (minutes.length < 10) { setError('Evaluation minutes must contain at least 10 characters.'); setBusy(false); return; }
+    try { const result = await api<{ id: string }>(`/workflow/${params.module}/${params.id}/evaluate`, { method: 'POST', body: JSON.stringify({ weights, scores, minutes }) }); toast.success('Evaluation submitted for approval'); router.push(`/modules/evaluations/${result.id}`); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to submit evaluation'); }
     finally { setBusy(false); }
   }
-  if (!['rfqs', 'tenders'].includes(params.module)) return <div className="card p-8">Evaluation is available for sourcing opportunities.</div>;
-  return <><Link href={`/modules/${params.module}/${params.id}`} className="text-sm text-teal-700">← Back to opportunity</Link><h1 className="mb-8 mt-4 text-3xl font-bold">Bid evaluation</h1><form onSubmit={submit} className="space-y-6"><section className="card p-6"><h2 className="text-lg font-semibold">Scoring weights</h2><p className="mt-1 text-sm text-slate-500">The weights must total 100. Price score is calculated from the lowest bid.</p><div className="mt-5 grid gap-4 sm:grid-cols-3"><label className="text-sm font-medium">Administrative %<input className="field mt-1" type="number" name="administrativeWeight" min="0" max="100" defaultValue="20" required /></label><label className="text-sm font-medium">Technical %<input className="field mt-1" type="number" name="technicalWeight" min="0" max="100" defaultValue="50" required /></label><label className="text-sm font-medium">Price %<input className="field mt-1" type="number" name="priceWeight" min="0" max="100" defaultValue="30" required /></label></div></section><section className="card overflow-hidden"><h2 className="border-b p-6 text-lg font-semibold">Participants</h2>{bids.length === 0 ? <p className="p-8 text-slate-500">No bids available for evaluation.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50"><tr><th className="p-4">Vendor</th><th className="p-4">Bid amount</th><th className="p-4">Administrative score</th><th className="p-4">Technical score</th></tr></thead><tbody className="divide-y">{bids.map(bid => <tr key={bid.id}><td className="p-4 font-medium">{bid.vendor.name}</td><td className="p-4">{Number(bid.amount).toLocaleString('id-ID')} IDR</td><td className="p-4"><input className="field" aria-label={`Administrative score for ${bid.vendor.name}`} type="number" name={`admin-${bid.id}`} min="0" max="100" required /></td><td className="p-4"><input className="field" aria-label={`Technical score for ${bid.vendor.name}`} type="number" name={`technical-${bid.id}`} min="0" max="100" required /></td></tr>)}</tbody></table></div>}</section><section className="card p-6"><label className="block text-sm font-medium">Evaluation minutes<textarea className="field mt-2" name="minutes" rows={6} minLength={10} maxLength={10000} required placeholder="Record the administrative, technical and price assessment, clarifications, and recommendation." /></label><p className="mt-2 text-xs text-slate-500">Supporting files can be uploaded from the evaluation detail before approval.</p></section>{error && <p role="alert" className="text-red-600">{error}</p>}<div className="flex justify-end"><button className="btn" disabled={busy || bids.length === 0}>{busy ? 'Submitting…' : 'Submit evaluation'}</button></div></form></>;
+  if (!['rfqs', 'tenders'].includes(params.module)) return <Card className="p-8 text-sm text-slate-600">Evaluation is available for sourcing opportunities.</Card>;
+  if (loading) return <div className="space-y-4" role="status" aria-label="Loading evaluation"><Skeleton className="h-20" /><Skeleton className="h-80" /></div>;
+  if (error && bids.length === 0) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  return <><Link href={`/modules/${params.module}/${params.id}`} className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800">← Back to opportunity</Link><PageHeader eyebrow="Tender committee" title="Bid evaluation" description="Apply transparent scoring weights, review each offer, and document the committee recommendation." actions={<span className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700"><Scale size={14} />Scoring workspace</span>} /><form onSubmit={submit} className="space-y-4"><Card className="p-5 sm:p-6"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Scale size={18} /></span><div><h2 className="font-semibold text-slate-900">Scoring weights</h2><p className="text-sm text-slate-500">All three weights must total 100%. Price score is calculated from the lowest bid.</p></div></div><div className="mt-5 grid gap-4 sm:grid-cols-3"><FormField id="admin-weight" label="Administrative weight (%)" required><Input id="admin-weight" type="number" name="administrativeWeight" min="0" max="100" defaultValue="20" required /></FormField><FormField id="technical-weight" label="Technical weight (%)" required><Input id="technical-weight" type="number" name="technicalWeight" min="0" max="100" defaultValue="50" required /></FormField><FormField id="price-weight" label="Price weight (%)" required><Input id="price-weight" type="number" name="priceWeight" min="0" max="100" defaultValue="30" required /></FormField></div></Card>{bids.length === 0 ? <Card><EmptyState icon={BadgeCheck} title="No bids to evaluate" description="Submitted vendor bids will appear here after the opportunity closes." /></Card> : <BidComparisonTable bids={bids} />}<Card className="p-5 sm:p-6"><FormField id="evaluation-minutes" label="Evaluation minutes" required hint="Record the assessment, clarifications, and the committee recommendation. Supporting files can be added to the evaluation record before approval."><Textarea id="evaluation-minutes" name="minutes" rows={6} minLength={10} maxLength={10000} required placeholder="Document how the committee assessed each offer and explain its recommendation…" /></FormField></Card>{error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</div>}<div className="flex justify-end"><Button type="submit" disabled={busy || bids.length === 0}>{busy ? 'Submitting evaluation…' : 'Submit for approval'}</Button></div></form></>;
 }

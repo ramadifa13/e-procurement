@@ -2,13 +2,34 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { z } from 'zod';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 const dimensions = [{ key: 'quality', label: 'Quality' }, { key: 'timeliness', label: 'Timeliness' }, { key: 'price', label: 'Price alignment' }, { key: 'compliance', label: 'Contract compliance' }, { key: 'service', label: 'Service' }] as const;
 type Policy = Record<(typeof dimensions)[number]['key'], string> & { continueMin: string; improveMin: string };
+const policySchema = z.object({ quality: z.number().min(0).max(100), timeliness: z.number().min(0).max(100), price: z.number().min(0).max(100), compliance: z.number().min(0).max(100), service: z.number().min(0).max(100), continueMin: z.number().min(0).max(100), improveMin: z.number().min(0).max(100) });
 export default function PerformanceWeightsPage() {
-  const [policy, setPolicy] = useState<Policy | null>(null); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { api<Policy | null>('/performance/weights').then(setPolicy).catch(e => setError(e.message)); }, []);
-  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget); const body = { ...Object.fromEntries(dimensions.map(item => [item.key, Number(data.get(item.key))])), continueMin: Number(data.get('continueMin')), improveMin: Number(data.get('improveMin')) }; try { const saved = await api<Policy>('/performance/weights', { method: 'POST', body: JSON.stringify(body) }); setPolicy(saved); toast.success('Scoring policy saved'); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save policy'); } finally { setBusy(false); } }
-  return <><Link href="/modules/performance" className="text-sm text-teal-700">← Vendor performance</Link><h1 className="mb-3 mt-4 text-3xl font-bold">Scoring policy</h1><p className="mb-8 text-slate-500">Weights must total 100%. Recommendations use the thresholds below.</p><form key={policy ? JSON.stringify(policy) : 'new'} onSubmit={submit} className="card max-w-2xl space-y-5 p-6"><div className="grid gap-4 sm:grid-cols-2">{dimensions.map(item => <label className="block text-sm font-medium" key={item.key}>{item.label} weight %<input className="field mt-1" type="number" name={item.key} min="0" max="100" step="0.01" defaultValue={policy?.[item.key] ?? ''} required /></label>)}</div><div className="grid gap-4 border-t pt-5 sm:grid-cols-2"><label className="block text-sm font-medium">Continue cooperation at score ≥<input className="field mt-1" type="number" name="continueMin" min="0" max="100" step="0.01" defaultValue={policy?.continueMin ?? ''} required /></label><label className="block text-sm font-medium">Improvement plan at score ≥<input className="field mt-1" type="number" name="improveMin" min="0" max="100" step="0.01" defaultValue={policy?.improveMin ?? ''} required /></label></div>{error && <p role="alert" className="text-sm text-red-600">{error}</p>}<div className="flex justify-end"><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save policy'}</button></div></form></>;
+  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api<Policy | null>('/performance/weights').then(setPolicy).catch((cause) => setError(cause instanceof Error ? cause.message : 'Unable to load scoring policy')); }, []);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    const parsed = policySchema.safeParse(Object.fromEntries([...dimensions.map((item) => [item.key, Number(data.get(item.key))] as const), ['continueMin', Number(data.get('continueMin'))] as const, ['improveMin', Number(data.get('improveMin'))] as const]));
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Review the scoring policy.'); return; }
+    const total = dimensions.reduce((sum, item) => sum + parsed.data[item.key], 0);
+    if (Math.abs(total - 100) > 0.0001) { setError('Scoring weights must add up to exactly 100%.'); return; }
+    if (parsed.data.improveMin > parsed.data.continueMin) { setError('The improvement threshold must not exceed the continue-cooperation threshold.'); return; }
+    setBusy(true); setError('');
+    try { const saved = await api<Policy>('/performance/weights', { method: 'POST', body: JSON.stringify(parsed.data) }); setPolicy(saved); toast.success('Scoring policy saved'); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save policy'); }
+    finally { setBusy(false); }
+  }
+  return <><Link href="/modules/performance" className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800">← Vendor performance</Link><PageHeader eyebrow="Supplier assurance" title="Scoring policy" description="Set dimension weights and score thresholds used by vendor recommendations." /><form key={policy ? JSON.stringify(policy) : 'new'} onSubmit={submit} className="max-w-3xl"><Card className="space-y-5 p-5 sm:p-6"><div><h2 className="font-semibold text-slate-900">Performance dimensions</h2><p className="mt-1 text-sm text-slate-500">The five dimension weights must total exactly 100%.</p></div><div className="grid gap-4 sm:grid-cols-2">{dimensions.map((item) => <FormField key={item.key} id={`weight-${item.key}`} label={`${item.label} weight (%)`} required><Input id={`weight-${item.key}`} type="number" name={item.key} min="0" max="100" step="0.01" defaultValue={policy?.[item.key] ?? ''} required /></FormField>)}</div><div className="grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2"><FormField id="continue-min" label="Continue cooperation at score ≥" required><Input id="continue-min" type="number" name="continueMin" min="0" max="100" step="0.01" defaultValue={policy?.continueMin ?? ''} required /></FormField><FormField id="improve-min" label="Improvement plan at score ≥" required><Input id="improve-min" type="number" name="improveMin" min="0" max="100" step="0.01" defaultValue={policy?.improveMin ?? ''} required /></FormField></div>{error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}<div className="flex justify-end border-t border-slate-100 pt-5"><Button type="submit" disabled={busy}>{busy ? 'Saving policy…' : 'Save scoring policy'}</Button></div></Card></form></>;
 }

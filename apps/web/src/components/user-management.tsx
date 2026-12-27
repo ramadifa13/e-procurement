@@ -5,6 +5,13 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { ConfirmationDialog } from './confirmation-dialog';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import { Card } from './ui/card';
+import { FormField } from './ui/form-field';
+import { Input } from './ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
+import { NativeSelect } from './ui/native-select';
 
 type User = { id: string; name: string; email: string; role: string; active: boolean; divisionId?: string | null };
 type Division = { id: string; name: string };
@@ -44,14 +51,14 @@ export function UserManagement({ users, divisions, onChanged }: { users: User[];
     <ConfirmationDialog open={Boolean(pending)} title={`${pending?.active ? 'Deactivate' : 'Activate'} user?`} description={`${pending?.name ?? 'This user'} will ${pending?.active ? 'lose access to' : 'regain access to'} the workspace.`} confirmLabel={pending?.active ? 'Deactivate' : 'Activate'} danger={Boolean(pending?.active)} busy={busy} onCancel={() => setPending(null)} onConfirm={() => void toggle()} />
     <ConfirmationDialog open={Boolean(editing)} title="Edit user access" description="Changes to role and division take effect on the user's next API request." confirmLabel="Save changes" busy={busy} confirmDisabled={name.trim().length < 2 || (role === 'REQUESTER' && !divisionId)} onCancel={() => setEditing(null)} onConfirm={() => void save()}>
       <div className="mt-4 space-y-3">
-        <label className="block text-sm font-medium">Name<input className="field mt-1" value={name} onChange={event => setName(event.target.value)} minLength={2} required /></label>
-        <label className="block text-sm font-medium">Role<select className="field mt-1" value={role} onChange={event => setRole(event.target.value)}>{staffRoles.map(item => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</select></label>
-        <label className="block text-sm font-medium">Division {role === 'REQUESTER' ? '*' : '(optional)'}<select className="field mt-1" value={divisionId} onChange={event => setDivisionId(event.target.value)} required={role === 'REQUESTER'}><option value="">No division</option>{divisions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <FormField id="user-name" label="Name" required><Input id="user-name" value={name} onChange={event => setName(event.target.value)} minLength={2} required /></FormField>
+        <FormField id="user-role" label="Role" required><NativeSelect id="user-role" value={role} onChange={event => setRole(event.target.value)}>{staffRoles.map(item => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</NativeSelect></FormField>
+        <FormField id="user-division" label="Division" required={role === 'REQUESTER'} hint={role === 'REQUESTER' ? 'Requesters must belong to a division.' : 'Optional for this role.'}><NativeSelect id="user-division" value={divisionId} onChange={event => setDivisionId(event.target.value)} required={role === 'REQUESTER'}><option value="">No division</option>{divisions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect></FormField>
       </div>
     </ConfirmationDialog>
-    <section className="card mt-6 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5"><h2 className="text-lg font-semibold">User access</h2><Link className="btn text-sm" href="/admin/users/new">Invite user</Link></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50"><tr>{['Name', 'Email', 'Role', 'Division', 'Status', 'Actions'].map(label => <th key={label} className="p-4">{label}</th>)}</tr></thead><tbody className="divide-y">{users.length === 0 ? <tr><td colSpan={6} className="p-5 text-slate-500">No users yet.</td></tr> : users.map(user => <tr key={user.id}><td className="p-4 font-medium">{user.name}</td><td className="p-4">{user.email}</td><td className="p-4">{user.role.replaceAll('_', ' ')}</td><td className="p-4">{divisions.find(item => item.id === user.divisionId)?.name ?? '—'}</td><td className="p-4">{user.active ? 'Active' : 'Inactive'}</td><td className="p-4"><div className="flex gap-2">{staffRoles.includes(user.role) && <button type="button" className="btn-secondary text-sm" disabled={busy} onClick={() => edit(user)}>Edit</button>}<button type="button" className="btn-secondary text-sm" disabled={busy || user.role === 'SUPER_ADMIN'} onClick={() => setPending(user)}>{user.active ? 'Deactivate' : 'Activate'}</button></div></td></tr>)}</tbody></table></div>
-    </section>
+    <Card className="mt-6 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5"><div><h2 className="text-lg font-semibold">User access</h2><p className="mt-1 text-sm text-slate-500">Manage workspace roles and account access.</p></div><Button asChild size="sm"><Link href="/admin/users/new">Invite user</Link></Button></div>
+      <div className="overflow-x-auto"><Table className="min-w-[720px]"><TableHeader><TableRow>{['Name', 'Email', 'Role', 'Division', 'Status', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{users.length === 0 ? <TableRow><TableCell colSpan={6} className="text-slate-500">No users yet.</TableCell></TableRow> : users.map(user => <TableRow key={user.id}><TableCell className="font-medium">{user.name}</TableCell><TableCell>{user.email}</TableCell><TableCell>{user.role.replaceAll('_', ' ')}</TableCell><TableCell>{divisions.find(item => item.id === user.divisionId)?.name ?? '—'}</TableCell><TableCell><Badge variant={user.active ? 'success' : 'secondary'}>{user.active ? 'Active' : 'Inactive'}</Badge></TableCell><TableCell><div className="flex gap-2">{staffRoles.includes(user.role) && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => edit(user)}>Edit</Button>}<Button type="button" variant={user.active ? 'ghost' : 'outline'} size="sm" disabled={busy || user.role === 'SUPER_ADMIN'} onClick={() => setPending(user)}>{user.active ? 'Deactivate' : 'Activate'}</Button></div></TableCell></TableRow>)}</TableBody></Table></div>
+    </Card>
   </>;
 }

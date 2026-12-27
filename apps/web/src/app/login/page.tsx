@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRight, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { api, supabase } from '@/lib/api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -55,10 +59,10 @@ export default function LoginPage() {
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-ink">Welcome back</h1>
           <p className="mt-2 text-slate-500">Sign in to your procurement workspace.</p>
           <form onSubmit={submit} className="mt-9 space-y-5">
-            <label className="block text-sm font-medium text-slate-700">Email<input className="field mt-2" name="email" type="email" autoComplete="email" placeholder="you@company.com" required /></label>
-            <label className="block text-sm font-medium text-slate-700">Password<input className="field mt-2" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" required /></label>
-            {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-            <button className="btn w-full py-3" disabled={loading}>{loading ? 'Signing in…' : <>Sign in <ArrowRight size={17} /></>}</button>
+            <FormField id="login-email" label="Email" required><Input id="login-email" name="email" type="email" autoComplete="email" placeholder="you@company.com" required /></FormField>
+            <FormField id="login-password" label="Password" required><Input id="login-password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" required /></FormField>
+            {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+            <Button className="w-full py-3" disabled={loading}>{loading ? 'Signing in…' : <>Sign in <ArrowRight size={17} /></>}</Button>
           </form>
           <p className="mt-7 text-center text-sm text-slate-500">New vendor? <Link className="font-medium text-teal-700 hover:underline" href="/register">Register your company</Link></p>
         </section>

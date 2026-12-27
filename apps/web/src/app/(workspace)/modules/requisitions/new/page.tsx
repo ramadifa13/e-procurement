@@ -4,19 +4,73 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFieldArray, useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { LineItemEditor, type LineItemDraft } from '@/components/line-item-editor';
+import { DateField } from '@/components/ui/date-field';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+
 type Plan = { id: string; number: string; title: string; amount: string | null; status: string; categoryId: string | null };
 type CatalogItem = { id: string; code: string; name: string; unit: string; categoryId: string };
-type Item = { catalogItemId?: string; description: string; unit: string; quantity: number; unitPrice: number; taxRate: number; discount: number };
+type Item = LineItemDraft;
 type Values = { title: string; description: string; parentId: string; priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'; dueAt: string; lines: Item[] };
+const requisitionSchema = z.object({
+  title: z.string().trim().min(3, 'Title must contain at least 3 characters.').max(200),
+  description: z.string().max(10000),
+  parentId: z.string().uuid('Select an approved procurement plan.'),
+  priority: z.enum(['LOW', 'NORMAL', 'HIGH', 'URGENT']),
+  dueAt: z.string(),
+  lines: z.array(z.object({ catalogItemId: z.string().optional(), description: z.string().trim().min(1, 'Each item needs a specification.'), unit: z.string().trim().min(1), quantity: z.number().positive('Quantity must be greater than zero.'), unitPrice: z.number().nonnegative(), taxRate: z.number().min(0).max(100), discount: z.number().nonnegative() })).min(1, 'Add at least one requested item.'),
+});
+
 export default function NewRequisitionPage() {
-  const router = useRouter(); const [plans, setPlans] = useState<Plan[]>([]); const [catalog, setCatalog] = useState<CatalogItem[]>([]); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const { register, handleSubmit, control, watch, setValue } = useForm<Values>({ defaultValues: { title: '', description: '', parentId: '', priority: 'NORMAL', dueAt: '', lines: [{ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 }] } });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
-  useEffect(() => { Promise.all([api<{ items: Plan[] }>('/records/planning?status=APPROVED&pageSize=100'), api<CatalogItem[]>('/admin/items')]).then(([result, items]) => { setPlans(result.items); setCatalog(items); }).catch(e => setError(e.message)); }, []);
-  const lines = watch('lines'); const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0) * (1 + Number(line.taxRate || 0) / 100) - Number(line.discount || 0), 0);
-  const selectedPlan = plans.find(plan => plan.id === watch('parentId'));
-  async function submit(values: Values) { setBusy(true); setError(''); try { const record = await api<{ id: string }>('/records/requisitions', { method: 'POST', body: JSON.stringify({ ...values, amount: total, dueAt: values.dueAt ? new Date(values.dueAt).toISOString() : undefined }) }); toast.success('Requisition created'); router.push(`/modules/requisitions/${record.id}`); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to create requisition'); } finally { setBusy(false); } }
-  return <><Link href="/modules/requisitions" className="text-sm text-teal-700">← Requisitions</Link><h1 className="mb-8 mt-4 text-3xl font-bold">New purchase requisition</h1><form onSubmit={handleSubmit(submit)} className="space-y-6"><section className="card max-w-4xl space-y-5 p-6"><label className="block text-sm font-medium">Approved procurement plan<select className="field mt-1" {...register('parentId')} required><option value="">Select plan</option>{plans.map(plan => <option key={plan.id} value={plan.id}>{plan.number} · {plan.title} · {Number(plan.amount ?? 0).toLocaleString('id-ID')} IDR</option>)}</select></label><label className="block text-sm font-medium">Title<input className="field mt-1" {...register('title')} minLength={3} required /></label><label className="block text-sm font-medium">Specifications and purpose<textarea className="field mt-1" {...register('description')} /></label><div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium">Priority<select className="field mt-1" {...register('priority')}><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></label><label className="block text-sm font-medium">Required by<input className="field mt-1" type="date" {...register('dueAt')} /></label></div></section><section className="card max-w-4xl p-6"><div className="flex justify-between gap-3"><h2 className="text-lg font-semibold">Requested items</h2><button className="rounded-lg border px-3 py-2 text-sm" type="button" onClick={() => append({ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 })}>Add item</button></div><div className="mt-5 space-y-4">{fields.map((field, index) => <div className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-6" key={field.id}><label className="text-xs font-medium lg:col-span-6">Catalog item (optional)<select className="field mt-1" value={lines[index]?.catalogItemId ?? ''} onChange={event => { const item = catalog.find(entry => entry.id === event.target.value); setValue(`lines.${index}.catalogItemId`, item?.id || undefined); if (item) { setValue(`lines.${index}.description`, item.name); setValue(`lines.${index}.unit`, item.unit); } }}><option value="">Custom item</option>{catalog.filter(item => item.categoryId === selectedPlan?.categoryId).map(item => <option key={item.id} value={item.id}>{item.code} · {item.name}</option>)}</select></label><label className="text-xs font-medium lg:col-span-2">Specification<input className="field mt-1" {...register(`lines.${index}.description`)} required /></label><label className="text-xs font-medium">Unit<input className="field mt-1" {...register(`lines.${index}.unit`)} readOnly={Boolean(lines[index]?.catalogItemId)} required /></label><label className="text-xs font-medium">Quantity<input className="field mt-1" type="number" min="0.001" step="0.001" {...register(`lines.${index}.quantity`, { valueAsNumber: true })} required /></label><label className="text-xs font-medium">Est. unit price<input className="field mt-1" type="number" min="0" step="0.01" {...register(`lines.${index}.unitPrice`, { valueAsNumber: true })} required /></label><label className="text-xs font-medium">Tax %<input className="field mt-1" type="number" min="0" max="100" step="0.01" {...register(`lines.${index}.taxRate`, { valueAsNumber: true })} required /></label><label className="text-xs font-medium">Discount<input className="field mt-1" type="number" min="0" step="0.01" {...register(`lines.${index}.discount`, { valueAsNumber: true })} required /></label><button type="button" className="self-end rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700" onClick={() => remove(index)}>Remove</button></div>)}</div><p className="mt-5 border-t pt-5 text-right font-semibold">Estimated total: {total.toLocaleString('id-ID')} IDR</p></section>{error && <p role="alert" className="text-red-600">{error}</p>}<div className="flex max-w-4xl justify-end gap-3"><Link href="/modules/requisitions" className="rounded-xl border px-4 py-2">Cancel</Link><button className="btn" disabled={busy || plans.length === 0 || total <= 0}>{busy ? 'Saving…' : 'Create requisition'}</button></div></form></>;
+  useEffect(() => { Promise.all([api<{ items: Plan[] }>('/records/planning?status=APPROVED&pageSize=100'), api<CatalogItem[]>('/admin/items')]).then(([result, items]) => { setPlans(result.items); setCatalog(items); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Unable to load procurement options')); }, []);
+  const lines = watch('lines');
+  const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0) * (1 + Number(line.taxRate || 0) / 100) - Number(line.discount || 0), 0);
+  const selectedPlan = plans.find((plan) => plan.id === watch('parentId'));
+  const eligibleCatalog = catalog.filter((item) => !selectedPlan?.categoryId || item.categoryId === selectedPlan.categoryId);
+  async function submit(values: Values) {
+    const parsed = requisitionSchema.safeParse(values);
+    if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Review the form fields.'); return; }
+    setBusy(true); setError('');
+    try {
+      const record = await api<{ id: string }>('/records/requisitions', { method: 'POST', body: JSON.stringify({ ...parsed.data, amount: total, dueAt: values.dueAt ? new Date(values.dueAt).toISOString() : undefined }) });
+      toast.success('Requisition created'); router.push(`/modules/requisitions/${record.id}`);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to create requisition'); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <Link href="/modules/requisitions" className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-800">← Requisitions</Link>
+    <PageHeader eyebrow="Procurement request" title="New purchase requisition" description="Describe what your team needs, add estimated line items, and route the request for approval." />
+    <form onSubmit={handleSubmit(submit)} className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]">
+      <div className="space-y-4">
+        <Card className="space-y-5 p-5 sm:p-6">
+          <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-50 text-sm font-bold text-teal-700">01</span><div><h2 className="font-semibold text-slate-900">Request details</h2><p className="text-xs text-slate-500">Choose the approved plan and explain the purpose.</p></div></div>
+          <FormField id="approved-plan" label="Approved procurement plan" required><Select value={watch('parentId') || undefined} onValueChange={(value) => setValue('parentId', value, { shouldValidate: true })}><SelectTrigger id="approved-plan"><SelectValue placeholder="Choose a procurement plan" /></SelectTrigger><SelectContent>{plans.map((plan) => <SelectItem key={plan.id} value={plan.id}>{plan.number} · {plan.title} · {Number(plan.amount ?? 0).toLocaleString('id-ID')} IDR</SelectItem>)}</SelectContent></Select></FormField>
+          <FormField id="request-title" label="Request title" required><Input id="request-title" {...register('title')} minLength={3} maxLength={200} placeholder="Example: Workstation equipment for finance team" /></FormField>
+          <FormField id="request-description" label="Specifications and purpose" hint="Add context that helps approvers and procurement understand this request."><Textarea id="request-description" {...register('description')} maxLength={10000} rows={4} placeholder="What is needed, why it is needed, and any constraints…" /></FormField>
+          <div className="grid gap-4 sm:grid-cols-2"><FormField id="request-priority" label="Priority"><Select value={watch('priority')} onValueChange={(value) => setValue('priority', value as Values['priority'])}><SelectTrigger id="request-priority"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="LOW">Low</SelectItem><SelectItem value="NORMAL">Normal</SelectItem><SelectItem value="HIGH">High</SelectItem><SelectItem value="URGENT">Urgent</SelectItem></SelectContent></Select></FormField><FormField id="request-due-date" label="Required by"><DateField id="request-due-date" {...register('dueAt')} /></FormField></div>
+        </Card>
+        <Card className="p-5 sm:p-6"><div className="mb-5 flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-50 text-sm font-bold text-indigo-700">02</span><div><h2 className="font-semibold text-slate-900">Requested items</h2><p className="text-xs text-slate-500">Add specifications and estimated costs.</p></div></div>
+          <LineItemEditor lines={lines} catalog={eligibleCatalog} onAdd={() => append({ description: '', unit: 'PCS', quantity: 1, unitPrice: 0, taxRate: 0, discount: 0 })} onRemove={remove} onChange={(index, patch) => { const next = lines.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line) as LineItemDraft[]; setValue('lines', next, { shouldDirty: true, shouldValidate: true }); }} />
+          <div className="mt-5 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3"><span className="text-sm font-medium text-slate-500">Estimated total</span><strong className="text-lg text-slate-950">{total.toLocaleString('id-ID')} IDR</strong></div>
+        </Card>
+      </div>
+      <aside className="h-fit xl:sticky xl:top-24"><Card className="overflow-hidden"><div className="bg-gradient-to-br from-teal-700 via-teal-700 to-cyan-700 p-5 text-white"><p className="text-xs font-semibold uppercase tracking-[.16em] text-teal-100">Review before submit</p><h2 className="mt-2 text-lg font-semibold">Request summary</h2><p className="mt-1 text-sm text-teal-50/80">This request will enter the configured approval workflow.</p></div><div className="space-y-4 p-5 text-sm"><div><p className="text-xs text-slate-400">Procurement plan</p><p className="mt-1 font-medium text-slate-800">{selectedPlan ? `${selectedPlan.number} · ${selectedPlan.title}` : 'Select a plan'}</p></div><div className="flex justify-between border-t border-slate-100 pt-3"><span className="text-slate-500">Line items</span><span className="font-medium">{fields.length}</span></div><div className="flex justify-between border-t border-slate-100 pt-3"><span className="text-slate-500">Priority</span><span className="font-medium">{watch('priority')}</span></div><div className="flex justify-between border-t border-slate-100 pt-3"><span className="text-slate-500">Estimated total</span><span className="font-semibold text-slate-900">{total.toLocaleString('id-ID')} IDR</span></div></div>{error && <p role="alert" className="mx-5 mb-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}<div className="flex flex-col gap-2 border-t border-slate-100 p-4"><Button type="submit" disabled={busy || plans.length === 0 || total <= 0}>{busy ? 'Saving request…' : 'Create requisition'}</Button><Button type="button" variant="ghost" asChild><Link href="/modules/requisitions">Cancel</Link></Button></div></Card></aside>
+    </form>
+  </>;
 }

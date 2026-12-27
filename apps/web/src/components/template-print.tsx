@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Button } from './ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from './ui/dialog';
 
 type Template = { name: string; content: string };
 type Kind = 'PO' | 'CONTRACT' | 'BAST';
@@ -22,7 +24,7 @@ export function TemplatePrint({ kind, values, label }: { kind: Kind; values: Rec
   }
   const rendered = template?.content.replace(/\{\{\s*(number|title|vendor|amount|deadline|description)\s*\}\}/g, (_, field: string) => values[field] ?? '—') ?? '';
   return <>
-    <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => void show()}>{busy ? 'Loading…' : label}</button>
-    {open && template && <div role="dialog" aria-modal="true" aria-label="Document print preview" className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 p-4"><div className="mx-auto max-w-3xl rounded-xl bg-white p-6 shadow-xl"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">{template.name}</h2><div className="flex gap-2"><button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Close</button><button type="button" className="btn" onClick={() => window.print()}>Print</button></div></div><pre className="print-template whitespace-pre-wrap break-words font-sans text-sm leading-7 text-slate-900">{rendered}</pre></div></div>}
+    <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => void show()}>{busy ? 'Loading…' : label}</Button>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-3xl"><DialogHeader><DialogTitle>{template?.name ?? 'Document print preview'}</DialogTitle></DialogHeader><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setOpen(false)}>Close</Button><Button type="button" onClick={() => window.print()}>Print</Button></div><pre className="print-template max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-5 font-sans text-sm leading-7 text-slate-900">{rendered}</pre></DialogContent></Dialog>
   </>;
 }

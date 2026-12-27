@@ -2,9 +2,18 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { Download, FileCheck2, FileText, FileX2 } from 'lucide-react';
 import { api, supabase } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { ConfirmationDialog } from './confirmation-dialog';
+import { Card } from './ui/card';
+import { DateField } from './ui/date-field';
+import { FileDropzone } from './ui/file-dropzone';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Textarea } from './ui/textarea';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import { EmptyState } from './ui/empty-state';
 
 type Document = { id: string; name: string; size: number; purpose: string | null; createdAt: string; expiresAt: string | null; verifiedAt: string | null; rejectedAt: string | null; verificationNote: string | null };
 type Target = { recordId: string; vendorId?: never; invoiceId?: never; bidId?: never } | { vendorId: string; recordId?: never; invoiceId?: never; bidId?: never } | { invoiceId: string; recordId?: never; vendorId?: never; bidId?: never } | { bidId: string; recordId?: never; vendorId?: never; invoiceId?: never };
@@ -13,6 +22,7 @@ export function DocumentPanel({ target, editable, purpose, onUploaded, contractD
   const [items, setItems] = useState<Document[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [expiresOn, setExpiresOn] = useState('');
   const [vendorPurpose, setVendorPurpose] = useState<'LEGAL' | 'TAX' | 'LICENSE'>('LEGAL');
   const [review, setReview] = useState<{ id: string; decision: 'VERIFIED' | 'REJECTED' } | null>(null);
@@ -58,19 +68,16 @@ export function DocumentPanel({ target, editable, purpose, onUploaded, contractD
     finally { setBusy(false); }
   }
 
-  return <section className="card mt-6 p-6">
-    <ConfirmationDialog open={Boolean(review)} title={review?.decision === 'VERIFIED' ? 'Verify document?' : 'Reject document?'} description="Record the review reason for the audit trail." confirmLabel={review?.decision === 'VERIFIED' ? 'Verify' : 'Reject'} danger={review?.decision === 'REJECTED'} busy={busy} confirmDisabled={reviewNote.trim().length < 3} onCancel={() => { setReview(null); setReviewNote(''); }} onConfirm={() => void submitReview()}><label className="mt-4 block text-sm font-medium">Review note<textarea className="field mt-1" value={reviewNote} onChange={event => setReviewNote(event.target.value)} minLength={3} maxLength={2000} required /></label></ConfirmationDialog>
+  return <Card className="mt-6 p-5 sm:p-6">
+    <ConfirmationDialog open={Boolean(review)} title={review?.decision === 'VERIFIED' ? 'Verify document?' : 'Reject document?'} description="Record the review reason for the audit trail." confirmLabel={review?.decision === 'VERIFIED' ? 'Verify' : 'Reject'} danger={review?.decision === 'REJECTED'} busy={busy} confirmDisabled={reviewNote.trim().length < 3} onCancel={() => { setReview(null); setReviewNote(''); }} onConfirm={() => void submitReview()}><label className="mt-4 block text-sm font-medium">Review note<Textarea className="mt-1" value={reviewNote} onChange={event => setReviewNote(event.target.value)} minLength={3} maxLength={2000} required /></label></ConfirmationDialog>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <h2 className="text-lg font-semibold">{heading}</h2>
-      {editable && <div className="flex flex-wrap items-end gap-3">
-        {target.vendorId && <><label className="text-sm">Document type<select aria-label="Vendor document type" className="field mt-1" value={vendorPurpose} onChange={event => setVendorPurpose(event.target.value as 'LEGAL' | 'TAX' | 'LICENSE')}><option value="LEGAL">Legal</option><option value="TAX">Tax</option><option value="LICENSE">License</option></select></label><label className="text-sm">Expiry date (optional)<input aria-label="Document expiry date" className="field mt-1" type="date" value={expiresOn} onChange={event => setExpiresOn(event.target.value)} /></label></>}
-        <label className={`btn cursor-pointer text-sm ${busy ? 'opacity-50' : ''}`}>Upload document<input className="sr-only" type="file" disabled={busy} accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx" onChange={event => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ''; }} /></label>
-      </div>}
+      {editable && <div className="mt-4 grid gap-3 sm:grid-cols-2">{target.vendorId && <><label className="grid gap-2 text-sm font-medium text-slate-700">Document type<Select value={vendorPurpose} onValueChange={value => setVendorPurpose(value as 'LEGAL' | 'TAX' | 'LICENSE')}><SelectTrigger aria-label="Vendor document type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="LEGAL">Legal</SelectItem><SelectItem value="TAX">Tax</SelectItem><SelectItem value="LICENSE">License</SelectItem></SelectContent></Select></label><label className="grid gap-2 text-sm font-medium text-slate-700">Expiry date (optional)<DateField aria-label="Document expiry date" value={expiresOn} onChange={event => setExpiresOn(event.target.value)} /></label></>}<FileDropzone className={target.vendorId ? 'sm:col-span-2' : 'sm:col-span-2'} files={selectedFiles} onFilesChange={files => { setSelectedFiles(files); const file = files.at(-1); if (file) void upload(file).finally(() => setSelectedFiles([])); }} accept={['.pdf', '.jpg', '.jpeg', '.png', '.docx', '.xlsx']} multiple={false} busy={busy} /></div>}
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
-    <ul className="mt-4 divide-y">{items.length === 0 ? <li className="py-5 text-sm text-slate-500">No documents uploaded.</li> : items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-      <div><p className="font-medium">{item.name}</p><p className="text-slate-500">{item.purpose ? `${item.purpose} · ` : ''}{Math.round(item.size / 1024)} KB · {formatDate(item.createdAt)}{item.expiresAt ? ` · Expires ${formatDate(item.expiresAt)}` : ''}{item.expiresAt && new Date(item.expiresAt) <= new Date() ? ' · Expired' : ''}</p>{(contractDocument || target.vendorId) && <p className="mt-1 text-xs text-slate-600">{item.verifiedAt ? 'Verified' : item.rejectedAt ? 'Rejected' : 'Pending review'}{item.verificationNote ? ` · ${item.verificationNote}` : ''}</p>}</div>
-      <div className="flex flex-wrap gap-3"><button type="button" className="text-teal-700 hover:underline" onClick={() => void download(item.id)}>Download</button>{(contractReview || vendorReview) && <><button type="button" className="text-teal-700 hover:underline" onClick={() => setReview({ id: item.id, decision: 'VERIFIED' })}>Verify</button><button type="button" className="text-red-700 hover:underline" onClick={() => setReview({ id: item.id, decision: 'REJECTED' })}>Reject</button></>}</div>
-    </li>)}</ul>
-  </section>;
+    {items.length === 0 ? <EmptyState className="min-h-36" icon={FileText} title="No documents uploaded" description="Add a supporting document when one is available." /> : <ul className="mt-4 grid gap-2">{items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm transition hover:border-slate-300">
+      <div className="flex min-w-0 items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><FileText size={16} /></span><div className="min-w-0"><p className="truncate font-semibold text-slate-800">{item.name}</p><p className="mt-1 text-xs text-slate-500">{item.purpose ? `${item.purpose} · ` : ''}{Math.round(item.size / 1024)} KB · {formatDate(item.createdAt)}{item.expiresAt ? ` · Expires ${formatDate(item.expiresAt)}` : ''}{item.expiresAt && new Date(item.expiresAt) <= new Date() ? ' · Expired' : ''}</p>{(contractDocument || target.vendorId) && <div className="mt-2 flex flex-wrap items-center gap-2"><Badge variant={item.verifiedAt ? 'success' : item.rejectedAt ? 'destructive' : 'warning'}>{item.verifiedAt ? <><FileCheck2 size={12} className="mr-1" />Verified</> : item.rejectedAt ? <><FileX2 size={12} className="mr-1" />Rejected</> : 'Pending review'}</Badge>{item.verificationNote && <span className="text-xs text-slate-500">{item.verificationNote}</span>}</div>}</div></div>
+      <div className="flex flex-wrap gap-1"><Button type="button" variant="ghost" size="sm" onClick={() => void download(item.id)}><Download size={14} />Download</Button>{(contractReview || vendorReview) && <><Button type="button" variant="ghost" size="sm" className="text-emerald-700 hover:bg-emerald-50" onClick={() => setReview({ id: item.id, decision: 'VERIFIED' })}>Verify</Button><Button type="button" variant="ghost" size="sm" className="text-rose-700 hover:bg-rose-50" onClick={() => setReview({ id: item.id, decision: 'REJECTED' })}>Reject</Button></>}</div>
+    </li>)}</ul>}
+  </Card>;
 }

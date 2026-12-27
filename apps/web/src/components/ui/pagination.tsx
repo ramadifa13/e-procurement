@@ -1,0 +1,13 @@
+import * as React from 'react';
+import { ChevronLeft, ChevronRight, MoreHorizontal } from 'lucide-react';
+import { cn } from '@/lib/utils';
+export const Pagination = ({ className, ...props }: React.ComponentProps<'nav'>) => <nav role="navigation" aria-label="pagination" className={cn('mx-auto flex w-full justify-center', className)} {...props} />;
+export const PaginationContent = React.forwardRef<HTMLUListElement, React.ComponentProps<'ul'>>(({ className, ...props }, ref) => <ul ref={ref} className={cn('flex flex-row items-center gap-1', className)} {...props} />);
+PaginationContent.displayName = 'PaginationContent';
+export const PaginationItem = React.forwardRef<HTMLLIElement, React.ComponentProps<'li'>>(({ className, ...props }, ref) => <li ref={ref} className={cn('', className)} {...props} />);
+PaginationItem.displayName = 'PaginationItem';
+type PageLinkProps = React.ComponentProps<'button'> & { isActive?: boolean };
+export const PaginationLink = ({ className, isActive, size = 'icon', ...props }: PageLinkProps & { size?: 'default' | 'sm' | 'icon' }) => <button aria-current={isActive ? 'page' : undefined} className={cn('grid h-9 min-w-9 place-items-center rounded-lg border text-sm font-medium transition', isActive ? 'border-teal-700 bg-teal-700 text-white' : 'border-transparent text-slate-600 hover:border-slate-200 hover:bg-white', size === 'sm' && 'h-8 min-w-8 px-2', className)} {...props} />;
+export const PaginationPrevious = ({ className, ...props }: React.ComponentProps<'button'>) => <button aria-label="Go to previous page" className={cn('inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-white disabled:opacity-40', className)} {...props}><ChevronLeft className="h-4 w-4" /><span>Previous</span></button>;
+export const PaginationNext = ({ className, ...props }: React.ComponentProps<'button'>) => <button aria-label="Go to next page" className={cn('inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-sm text-slate-600 hover:bg-white disabled:opacity-40', className)} {...props}><span>Next</span><ChevronRight className="h-4 w-4" /></button>;
+export const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<'span'>) => <span aria-hidden="true" className={cn('grid h-9 w-9 place-items-center text-slate-400', className)} {...props}><MoreHorizontal className="h-4 w-4" /><span className="sr-only">More pages</span></span>;

@@ -7,6 +7,12 @@ import { api } from '@/lib/api';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { DocumentPanel } from '@/components/document-panel';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 type Invoice = {
   id: string;
   number: string;
@@ -64,11 +70,11 @@ export default function InvoicePage() {
   }
   if (error)
     return (
-      <div role="alert" className="card p-8 text-red-600">
+      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-rose-700">
         {error}
       </div>
     );
-  if (!invoice) return <div className="card h-52 animate-pulse bg-slate-100" />;
+  if (!invoice) return <div className="space-y-4" role="status" aria-label="Loading invoice"><div className="skeleton h-24" /><div className="skeleton h-64" /></div>;
   const finance = ['SUPER_ADMIN', 'FINANCE'].includes(role);
   const approver = finance || role === 'MANAGEMENT';
   const purpose =
@@ -79,22 +85,12 @@ export default function InvoicePage() {
         : undefined;
   return (
     <>
-      <Link href="/modules/invoices" className="text-sm text-teal-700">
-        ← Invoices
-      </Link>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-teal-700">{invoice.number}</p>
-          <h1 className="mt-1 text-3xl font-bold">Invoice details</h1>
-        </div>
-        <span className="rounded-full bg-teal-50 px-4 py-2 text-sm text-teal-700">
-          {invoice.status.replaceAll('_', ' ')}
-        </span>
-      </div>
-      <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <section className="card p-6 lg:col-span-2">
-          <h2 className="text-lg font-semibold">Invoice</h2>
-          <dl className="mt-5 grid gap-5 sm:grid-cols-2">
+      <Link href="/modules/invoices" className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800">← Invoices</Link>
+      <PageHeader eyebrow={invoice.number} title="Invoice details" description={`Due ${formatDate(invoice.dueAt)} · Purchase order ${invoice.record.number}`} actions={<Badge variant={invoice.status === 'PAID' || invoice.status === 'APPROVED' ? 'success' : invoice.status === 'REJECTED' ? 'destructive' : invoice.status === 'IN_REVIEW' || invoice.status === 'SUBMITTED' ? 'warning' : 'secondary'}>{invoice.status.replaceAll('_', ' ')}</Badge>} />
+      <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,.8fr)]">
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-lg font-semibold">Invoice summary</h2>
+          <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <dt className="text-sm text-slate-500">Purchase order</dt>
               <dd>
@@ -121,32 +117,33 @@ export default function InvoicePage() {
               <dd>{invoice.paymentReference ?? '—'}</dd>
             </div>
           </dl>
-        </section>
-        <section className="card space-y-3 p-6">
-          <h2 className="mb-4 text-lg font-semibold">Actions</h2>
+        </Card>
+        <Card className="h-fit space-y-3 p-5 sm:p-6 xl:sticky xl:top-24">
+          <h2 className="mb-4 text-lg font-semibold">Available actions</h2>
           {invoice.status === 'SUBMITTED' && finance && (
-            <button className="btn w-full" disabled={busy} onClick={() => void action('verify')}>
+            <Button className="w-full" disabled={busy} onClick={() => void action('verify')}>
               Verify three-way match
-            </button>
+            </Button>
           )}
           {invoice.status === 'IN_REVIEW' && approver && (
-            <button className="btn w-full" disabled={busy} onClick={() => void action('approve')}>
+            <Button className="w-full" disabled={busy} onClick={() => void action('approve')}>
               Approve invoice
-            </button>
+            </Button>
           )}
           {invoice.status === 'APPROVED' && finance && (
-            <button className="btn w-full" disabled={busy} onClick={() => setConfirmPaid(true)}>
+            <Button className="w-full" disabled={busy} onClick={() => setConfirmPaid(true)}>
               Mark paid
-            </button>
+            </Button>
           )}
-        </section>
+          {!((invoice.status === 'SUBMITTED' && finance) || (invoice.status === 'IN_REVIEW' && approver) || (invoice.status === 'APPROVED' && finance)) && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">No actions are available for your role and this invoice status.</p>}
+        </Card>
       </div>
-      <section className="card mt-6 p-6">
+      <Card className="mt-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Payment and verification history</h2>
         <ul className="mt-4 divide-y text-sm">
           {invoice.history.length === 0 ? <li className="py-3 text-slate-500">No history yet.</li> : invoice.history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3"><span>{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}
         </ul>
-      </section>
+      </Card>
       <DocumentPanel target={{ invoiceId: id }} editable={!!purpose} purpose={purpose} />
       <ConfirmationDialog
         open={confirmPaid}
@@ -157,15 +154,7 @@ export default function InvoicePage() {
         onCancel={() => setConfirmPaid(false)}
         onConfirm={() => void action('paid')}
       >
-        <label className="mt-5 block text-sm font-medium">
-          Payment reference
-          <input
-            className="field mt-2"
-            value={paymentReference}
-            onChange={(event) => setPaymentReference(event.target.value)}
-            required
-          />
-        </label>
+        <FormField id="payment-reference" label="Payment reference" required><Input id="payment-reference" value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} required /></FormField>
       </ConfirmationDialog>
     </>
   );

@@ -5,6 +5,14 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { DateField } from '@/components/ui/date-field';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Textarea } from '@/components/ui/textarea';
 
 type Plan = { id: string; title: string; description: string | null; amount: string | null; startsAt: string | null; dueAt: string | null; status: string };
 const dateValue = (value: string | null) => value ? value.slice(0, 10) : '';
@@ -45,23 +53,25 @@ export default function EditPlanPage() {
     finally { setBusy(false); }
   }
 
-  if (error && !plan) return <p className="card p-6 text-red-700" role="alert">{error}</p>;
-  if (!plan) return <div className="card h-52 animate-pulse bg-slate-100" role="status" aria-label="Loading plan" />;
-  if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(plan.status)) return <p className="card p-6 text-slate-700">This plan is not editable. <Link className="text-teal-700 underline" href={`/modules/planning/${id}`}>View plan</Link></p>;
+  if (error && !plan) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (!plan) return <div className="skeleton h-52" role="status" aria-label="Loading plan" />;
+  if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(plan.status)) return <Card className="p-6 text-slate-700">This plan is not editable. <Link className="text-teal-700 underline" href={`/modules/planning/${id}`}>View plan</Link></Card>;
 
   return <>
-    <Link href={`/modules/planning/${id}`} className="text-sm text-teal-700">← Back to plan</Link>
-    <h1 className="mb-6 mt-4 text-3xl font-bold">Edit procurement plan</h1>
-    <form onSubmit={event => void save(event)} className="card max-w-3xl space-y-5 p-6">
-      <label className="block text-sm font-medium">Title<input className="field mt-1" name="title" defaultValue={plan.title} minLength={3} maxLength={200} required /></label>
-      <label className="block text-sm font-medium">Description<textarea className="field mt-1" name="description" defaultValue={plan.description ?? ''} maxLength={10000} /></label>
-      <label className="block text-sm font-medium">Estimated value (IDR)<input className="field mt-1" name="amount" type="number" min="0.01" step="0.01" defaultValue={plan.amount ?? ''} required /></label>
+    <Link href={`/modules/planning/${id}`} className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800">← Back to plan</Link>
+    <PageHeader eyebrow={plan.status.replaceAll('_', ' ')} title="Edit procurement plan" description="Update the schedule, estimate, and scope before submitting the plan again." />
+    <form onSubmit={event => void save(event)} className="max-w-3xl">
+      <Card className="space-y-5 p-5 sm:p-6">
+      <FormField id="edit-plan-title" label="Title" required><Input id="edit-plan-title" name="title" defaultValue={plan.title} minLength={3} maxLength={200} required /></FormField>
+      <FormField id="edit-plan-description" label="Description"><Textarea id="edit-plan-description" name="description" defaultValue={plan.description ?? ''} maxLength={10000} rows={4} /></FormField>
+      <FormField id="edit-plan-amount" label="Estimated value (IDR)" required><Input id="edit-plan-amount" name="amount" type="number" min="0.01" step="0.01" defaultValue={plan.amount ?? ''} required /></FormField>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-medium">Planned start<input className="field mt-1" name="startsAt" type="date" defaultValue={dateValue(plan.startsAt)} required /></label>
-        <label className="block text-sm font-medium">Planned completion<input className="field mt-1" name="dueAt" type="date" defaultValue={dateValue(plan.dueAt)} required /></label>
+        <FormField id="edit-plan-start" label="Planned start" required><DateField id="edit-plan-start" name="startsAt" defaultValue={dateValue(plan.startsAt)} required /></FormField>
+        <FormField id="edit-plan-due" label="Planned completion" required><DateField id="edit-plan-due" name="dueAt" defaultValue={dateValue(plan.dueAt)} min={dateValue(plan.startsAt)} required /></FormField>
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <div className="flex justify-end gap-3 border-t pt-5"><Link className="btn-secondary" href={`/modules/planning/${id}`}>Cancel</Link><button className="btn" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <div className="flex justify-end gap-3 border-t border-slate-100 pt-5"><Button type="button" variant="outline" asChild><Link href={`/modules/planning/${id}`}>Cancel</Link></Button><Button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</Button></div>
+      </Card>
     </form>
   </>;
 }

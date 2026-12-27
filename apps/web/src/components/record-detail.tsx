@@ -10,6 +10,17 @@ import { formatDate, formatDateTime } from '@/lib/format';
 import { DocumentPanel } from './document-panel';
 import { ConfirmationDialog } from './confirmation-dialog';
 import { TemplatePrint } from './template-print';
+import { Badge } from './ui/badge';
+import { Button } from './ui/button';
+import { Card } from './ui/card';
+import { PageHeader } from './ui/page-header';
+import { Textarea } from './ui/textarea';
+import { Alert, AlertDescription } from './ui/alert';
+import { DateField } from './ui/date-field';
+import { FormField } from './ui/form-field';
+import { Input } from './ui/input';
+import { Skeleton } from './ui/skeleton';
+import { NativeSelect } from './ui/native-select';
 
 type Approval = {
   id: string;
@@ -76,6 +87,7 @@ export function RecordDetail({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [awardOpen, setAwardOpen] = useState(false);
   const [delegateOpen, setDelegateOpen] = useState(false);
   const [delegateCandidates, setDelegateCandidates] = useState<ApproverCandidate[]>([]);
   const [delegateId, setDelegateId] = useState('');
@@ -181,11 +193,9 @@ export function RecordDetail({
 
   if (error)
     return (
-      <div role="alert" className="card p-8 text-red-600">
-        {error}
-      </div>
+      <Alert className="mt-6" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
     );
-  if (!record || !profile) return <div className="card h-64 animate-pulse bg-slate-100" />;
+  if (!record || !profile) return <div className="space-y-4" role="status" aria-label="Loading record"><Skeleton className="h-24" /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-80 lg:col-span-2" /><Skeleton className="h-80" /></div></div>;
   const pending = record.approvals
     ?.filter((a) => a.status === 'IN_REVIEW')
     .sort((a, b) => a.step - b.step || a.id.localeCompare(b.id))[0];
@@ -262,36 +272,24 @@ export function RecordDetail({
   return (
     <>
       <ConfirmationDialog open={Boolean(decision)} title={decision === 'BID' ? 'Submit bid' : `${decision?.replaceAll('_', ' ')} record`} description="Provide the required details before continuing this workflow action." confirmLabel="Continue" busy={busy} confirmDisabled={decision === 'BID' ? Number(bidAmount) <= 0 : decisionNote.trim().length < 3} onCancel={() => setDecision(null)} onConfirm={() => void confirmDecision()}>
-        {decision === 'BID' ? <label className="mt-4 block text-sm font-medium">Bid amount (IDR)<input className="field mt-1" type="number" min="0.01" value={bidAmount} onChange={event => setBidAmount(event.target.value)} required /></label> : <label className="mt-4 block text-sm font-medium">Note<textarea className="field mt-1" value={decisionNote} onChange={event => setDecisionNote(event.target.value)} minLength={3} required /></label>}
+        {decision === 'BID' ? <FormField id="record-bid-amount" className="mt-4" label="Bid amount (IDR)" required><Input id="record-bid-amount" type="number" min="0.01" value={bidAmount} onChange={event => setBidAmount(event.target.value)} required /></FormField> : <FormField id="record-decision-note" className="mt-4" label="Note" required><Textarea id="record-decision-note" value={decisionNote} onChange={event => setDecisionNote(event.target.value)} minLength={3} required /></FormField>}
       </ConfirmationDialog>
       <ConfirmationDialog open={delegateOpen} title="Delegate approval" description="Choose an active user with the required approver role. The assignment will be audited and the delegate notified." confirmLabel="Delegate" busy={busy} confirmDisabled={!delegateId} onCancel={() => setDelegateOpen(false)} onConfirm={() => void delegate()}>
-        <label className="mt-4 block text-sm font-medium">Approver<select className="field mt-1" value={delegateId} onChange={event => setDelegateId(event.target.value)}><option value="">Select a user</option>{delegateCandidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}</select></label>
+        <FormField id="record-delegate" className="mt-4" label="Approver" required><NativeSelect id="record-delegate" value={delegateId} onChange={event => setDelegateId(event.target.value)}><option value="">Select a user</option>{delegateCandidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</option>)}</NativeSelect></FormField>
         {delegateCandidates.length === 0 && <p className="mt-2 text-sm text-slate-600">No other active user has this role.</p>}
       </ConfirmationDialog>
-      <Link href={`/modules/${module}`} className="text-sm text-teal-700">
-        ← Back to {title}
-      </Link>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-teal-700">{record.number}</p>
-          <h1 className="mt-1 text-3xl font-bold">{record.title}</h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Created {formatDate(record.createdAt)}
-          </p>
-        </div>
-        <span className="rounded-full bg-teal-50 px-4 py-2 text-sm font-medium text-teal-700">
-          {record.status.replaceAll('_', ' ')}
-        </span>
-      </div>
-      <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <section className="card p-6 lg:col-span-2">
-          <h2 className="text-lg font-semibold">Details</h2>
+      <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { setAwardOpen(false); void action('award'); }} />
+      <Link href={`/modules/${module}`} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-800">← Back to {title}</Link>
+      <PageHeader eyebrow={record.number} title={record.title} description={`Created ${formatDate(record.createdAt)}`} actions={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
+      <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-lg font-semibold tracking-tight">Record details</h2>
           <p className="mt-4 whitespace-pre-wrap text-slate-600">
             {record.description || 'No description provided.'}
           </p>
           {sourcing && record.status === 'AWARDED' && <div role="status" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><p className="font-semibold">Award announced{record.closedAt ? ` · ${formatDateTime(record.closedAt)}` : ''}</p><p className="mt-1">{profile.role === 'VENDOR' ? record.vendorId === profile.vendorId ? 'Your company was selected.' : 'Another vendor was selected.' : `Selected vendor: ${record.vendor?.name ?? 'Unavailable'}`}</p></div>}
           {module === 'evaluations' && record.data?.minutes && <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="font-semibold">Evaluation minutes</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{record.data.minutes}</p></section>}
-          <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+          <dl className="mt-6 grid gap-4 rounded-2xl bg-slate-50/80 p-4 sm:grid-cols-2">
             <div>
               <dt className="text-sm text-slate-500">Amount</dt>
               <dd className="font-medium">
@@ -356,80 +354,80 @@ export function RecordDetail({
             </div>
             {mayMessage && <div className="mt-4 space-y-2">
               <div className="flex flex-wrap gap-2">
-                <select aria-label="Message type" className="field w-auto" value={messageKind} onChange={event => setMessageKind(event.target.value as 'CLARIFICATION' | 'NEGOTIATION' | 'MINUTES' | 'AANWIJZING')}><option value="CLARIFICATION">Clarification</option><option value="NEGOTIATION">Negotiation</option>{module === 'tenders' && profile.role !== 'VENDOR' && <><option value="MINUTES">Tender minutes</option><option value="AANWIJZING">Aanwijzing</option></>}</select>
-                {profile.role !== 'VENDOR' && !['MINUTES', 'AANWIJZING'].includes(messageKind) && <select aria-label="Message recipient" className="field w-auto" value={messageVendorId} onChange={event => setMessageVendorId(event.target.value)}><option value="">All participants</option>{record.invitations?.map(invitation => <option key={invitation.vendorId} value={invitation.vendorId}>{invitation.vendor?.name ?? invitation.vendorId}</option>)}</select>}
-                <button className="btn" disabled={busy || messageBody.trim().length < 3 || (messageKind === 'AANWIJZING' && !meetingAt)} onClick={() => void sendMessage()}>Post message</button>
+                <NativeSelect aria-label="Message type" className="w-auto" value={messageKind} onChange={event => setMessageKind(event.target.value as 'CLARIFICATION' | 'NEGOTIATION' | 'MINUTES' | 'AANWIJZING')}><option value="CLARIFICATION">Clarification</option><option value="NEGOTIATION">Negotiation</option>{module === 'tenders' && profile.role !== 'VENDOR' && <><option value="MINUTES">Tender minutes</option><option value="AANWIJZING">Aanwijzing</option></>}</NativeSelect>
+                {profile.role !== 'VENDOR' && !['MINUTES', 'AANWIJZING'].includes(messageKind) && <NativeSelect aria-label="Message recipient" className="w-auto" value={messageVendorId} onChange={event => setMessageVendorId(event.target.value)}><option value="">All participants</option>{record.invitations?.map(invitation => <option key={invitation.vendorId} value={invitation.vendorId}>{invitation.vendor?.name ?? invitation.vendorId}</option>)}</NativeSelect>}
+                <Button disabled={busy || messageBody.trim().length < 3 || (messageKind === 'AANWIJZING' && !meetingAt)} onClick={() => void sendMessage()}>Post message</Button>
               </div>
-              {['MINUTES', 'AANWIJZING'].includes(messageKind) && <div className="grid gap-2 sm:grid-cols-3"><label className="text-sm">Meeting time<input aria-label="Meeting time" className="field mt-1" type="datetime-local" value={meetingAt} onChange={event => setMeetingAt(event.target.value)} /></label><label className="text-sm">Location<input aria-label="Meeting location" className="field mt-1" value={meetingLocation} onChange={event => setMeetingLocation(event.target.value)} /></label><label className="text-sm">Attendees<input aria-label="Meeting attendees" className="field mt-1" placeholder="Comma separated" value={attendees} onChange={event => setAttendees(event.target.value)} /></label></div>}
-              <textarea aria-label="Sourcing message" className="field" rows={3} placeholder="Ask a clarification or record a negotiation point" value={messageBody} onChange={event => setMessageBody(event.target.value)} />
+              {['MINUTES', 'AANWIJZING'].includes(messageKind) && <div className="grid gap-2 sm:grid-cols-3"><FormField id="meeting-time" label="Meeting time"><DateField id="meeting-time" aria-label="Meeting time" type="datetime-local" value={meetingAt} onChange={event => setMeetingAt(event.target.value)} /></FormField><FormField id="meeting-location" label="Location"><Input id="meeting-location" aria-label="Meeting location" value={meetingLocation} onChange={event => setMeetingLocation(event.target.value)} /></FormField><FormField id="meeting-attendees" label="Attendees"><Input id="meeting-attendees" aria-label="Meeting attendees" placeholder="Comma separated" value={attendees} onChange={event => setAttendees(event.target.value)} /></FormField></div>}
+              <Textarea aria-label="Sourcing message" rows={3} placeholder="Ask a clarification or record a negotiation point" value={messageBody} onChange={event => setMessageBody(event.target.value)} />
             </div>}
           </section>}
-        </section>
-        <section className="card p-6">
-          <h2 className="text-lg font-semibold">Workflow</h2>
+        </Card>
+        <Card className="h-fit p-5 sm:p-6 xl:sticky xl:top-24">
+          <div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-semibold tracking-tight">Workflow</h2><span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-800">Actions</span></div>
           <div className="mt-5 space-y-3">
             {maySubmit && (
-              <button className="btn w-full" disabled={busy} onClick={() => action('submit')}>
+              <Button className="w-full" disabled={busy} onClick={() => action('submit')}>
                 Submit for approval
-              </button>
+              </Button>
             )}
             {mayApprove && (
               <>
-                <button
-                  className="btn w-full"
+                <Button
+                  className="w-full"
                   disabled={busy}
                   onClick={() => {
                     setDecision('APPROVED');
                   }}
                 >
                   Approve
-                </button>
-                <button
-                  className="w-full rounded-xl border border-red-200 px-4 py-2 text-red-700"
+                </Button>
+                <Button variant="outline"
+                  className="w-full border-rose-200 text-rose-700 hover:bg-rose-50"
                   disabled={busy}
                   onClick={() => {
                     setDecision('REJECTED');
                   }}
                 >
                   Reject
-                </button>
-                <button
-                  className="w-full rounded-xl border px-4 py-2"
+                </Button>
+                <Button variant="outline"
+                  className="w-full"
                   disabled={busy}
                   onClick={() => {
                     setDecision('REVISION_REQUIRED');
                   }}
                 >
                   Request revision
-                </button>
-                <button type="button" className="btn-secondary w-full" disabled={busy} onClick={() => { if (pending) void openDelegate(pending.role); }}>Delegate approval</button>
+                </Button>
+                <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={() => { if (pending) void openDelegate(pending.role); }}>Delegate approval</Button>
               </>
             )}
             {mayPublish && (
-              <button className="btn w-full" disabled={busy} onClick={() => action('publish')}>
+                  <Button className="w-full" disabled={busy} onClick={() => action('publish')}>
                 Publish opportunity
-              </button>
+              </Button>
             )}
             {mayBid && (
-              <button
-                className="btn w-full"
+              <Button
+                className="w-full"
                 disabled={busy}
                 onClick={() => {
                   setDecision('BID');
                 }}
               >
                 Submit bid
-              </button>
+              </Button>
             )}
             {mayRegister && (
-              <button className="btn w-full" disabled={busy} onClick={() => action('register')}>
+              <Button className="w-full" disabled={busy} onClick={() => action('register')}>
                 Register for tender
-              </button>
+              </Button>
             )}
             {mayEvaluate && (
-              <Link className="btn w-full" href={`/modules/${module}/${id}/evaluate`}>
+              <Button asChild className="w-full"><Link href={`/modules/${module}/${id}/evaluate`}>
                 Evaluate bids
-              </Link>
+              </Link></Button>
             )}
             {evaluation && (
               <Link
@@ -440,26 +438,23 @@ export function RecordDetail({
               </Link>
             )}
             {mayAward && (
-              <button
-                className="btn w-full"
+              <Button
+                className="w-full"
                 disabled={busy}
-                onClick={() => {
-                  if (confirm('Award this opportunity to the approved vendor?'))
-                    void action('award');
-                }}
+                onClick={() => setAwardOpen(true)}
               >
                 Award winner
-              </button>
+              </Button>
             )}
-            {mayConvert && <button className="btn w-full" disabled={busy} onClick={convert}>Create purchase order</button>}
+            {mayConvert && <Button className="w-full" disabled={busy} onClick={convert}>Create purchase order</Button>}
             {sourcing && record.children?.map(child => <Link key={child.id} className="block text-center text-sm text-teal-700" href={`/modules/orders/${child.id}`}>Purchase order: {child.number}</Link>)}
-            {module === 'planning' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <Link className="btn w-full" href={`/modules/planning/${id}/edit`}>Edit plan</Link>}
-            {module === 'requisitions' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && (profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && record.ownerId === profile.id)) && <Link className="btn w-full" href={`/modules/requisitions/${id}/edit`}>Edit requisition</Link>}
-            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Link className="btn w-full" href={`/modules/orders/${id}/edit`}>Edit purchase order</Link>}
-            {module === 'orders' && record.status === 'APPROVED' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <button type="button" className="btn w-full" disabled={busy} onClick={() => setDispatchOpen(true)}>Send purchase order to vendor</button>}
-            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <button type="button" className="w-full rounded-xl border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel purchase order</button>}
+            {module === 'planning' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <Button asChild className="w-full"><Link href={`/modules/planning/${id}/edit`}>Edit plan</Link></Button>}
+            {module === 'requisitions' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && (profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && record.ownerId === profile.id)) && <Button asChild className="w-full"><Link href={`/modules/requisitions/${id}/edit`}>Edit requisition</Link></Button>}
+            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Button asChild className="w-full"><Link href={`/modules/orders/${id}/edit`}>Edit purchase order</Link></Button>}
+            {module === 'orders' && record.status === 'APPROVED' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Button type="button" className="w-full" disabled={busy} onClick={() => setDispatchOpen(true)}>Send purchase order to vendor</Button>}
+            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <Button type="button" variant="outline" className="w-full border-rose-200 text-rose-700 hover:bg-rose-50" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel purchase order</Button>}
             {module === 'orders' && <TemplatePrint kind="PO" label="Print purchase order" values={{ number: record.number, title: record.title, vendor: record.vendor?.name ?? '—', amount: `${Number(record.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: record.dueAt ? formatDateTime(record.dueAt) : '—', description: record.description ?? '—' }} />}
-            {module === 'orders' && <button type="button" className="btn-secondary w-full" onClick={() => void downloadApi(`/workflow/orders/${id}/export`, `${record.number}.pdf`).catch(cause => toast.error(cause instanceof Error ? cause.message : 'Unable to export order'))}>Export PO as PDF</button>}
+            {module === 'orders' && <Button type="button" variant="outline" className="w-full" onClick={() => void downloadApi(`/workflow/orders/${id}/export`, `${record.number}.pdf`).catch(cause => toast.error(cause instanceof Error ? cause.message : 'Unable to export order'))}>Export PO as PDF</Button>}
           </div>
           {record.approvals && (
             <ol className="mt-6 space-y-3 text-sm">
@@ -474,9 +469,9 @@ export function RecordDetail({
               ))}
             </ol>
           )}
-        </section>
+        </Card>
       </div>
-      <ConfirmationDialog open={cancelOpen} title="Cancel purchase order?" description="The order commitment will be returned to its source requisition. Orders with receipts, invoices or an active contract cannot be cancelled." confirmLabel="Cancel order" danger busy={busy} confirmDisabled={cancelReason.trim().length < 3} onCancel={() => { setCancelOpen(false); setCancelReason(''); }} onConfirm={() => void cancelOrder()}><label className="mt-4 block text-sm font-medium">Reason<textarea className="field mt-1" value={cancelReason} onChange={event => setCancelReason(event.target.value)} minLength={3} maxLength={2000} required /></label></ConfirmationDialog>
+      <ConfirmationDialog open={cancelOpen} title="Cancel purchase order?" description="The order commitment will be returned to its source requisition. Orders with receipts, invoices or an active contract cannot be cancelled." confirmLabel="Cancel order" danger busy={busy} confirmDisabled={cancelReason.trim().length < 3} onCancel={() => { setCancelOpen(false); setCancelReason(''); }} onConfirm={() => void cancelOrder()}><label className="mt-4 block text-sm font-medium">Reason<Textarea className="mt-1" value={cancelReason} onChange={event => setCancelReason(event.target.value)} minLength={3} maxLength={2000} required /></label></ConfirmationDialog>
       <ConfirmationDialog open={dispatchOpen} title="Send purchase order?" description="The approved order will become active and the vendor will be notified in the portal." confirmLabel="Send order" busy={busy} onCancel={() => setDispatchOpen(false)} onConfirm={() => void dispatchOrder()} />
       <DocumentPanel
         target={{ recordId: id }}

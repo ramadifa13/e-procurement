@@ -143,38 +143,37 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 ### A. Redesign objective and boundaries
 
-- [ ] Redesign the product experience end to end. This requires changing page structure, information hierarchy, navigation, content grouping, layouts, interaction patterns, and responsive behavior; color and CSS-only changes do not satisfy this requirement.
-- [ ] Audit existing screens and user journeys for all roles before redesigning them. Simplify workflows, improve discoverability, reduce unnecessary steps, and make primary and secondary actions clear.
-- [ ] Use a modern, interactive, responsive, colorful visual direction. Use a coherent brand palette with accessible contrast and purposeful status/category colors; keep motion useful and respect reduced-motion preferences.
-- [ ] Preserve all Phase 1 business logic, APIs, data, permissions, and workflows. Implement the redesign in the product, not as a mockup or parallel demo.
+- [~] The product-wide redesign is underway in source: shared app navigation and hierarchy, dashboard composition, record lists/details, and dedicated planning, requisition, sourcing, contract, invoice, and evaluation forms now use revised layouts and interactions. Remaining role-specific screens and responsive review are open.
+- [~] Shared routes and existing workflows have been reviewed while refactoring; a full screen-by-screen journey review for all roles remains open.
+- [~] A colorful teal/indigo visual direction, semantic status colors, accessible focus states, and reduced-motion styles are in the shared design foundation. Consistent application to every page remains open.
+- [~] The current redesign preserves existing API calls, capability checks, and business actions in the refactored shared components. Remote build and full regression review remain open.
 
 ### B. First Phase 2 implementation task — Vercel Analytics
 
-- [ ] Add the `@vercel/analytics` dependency and wire it into the Next.js App Router root layout with one `import { Analytics } from "@vercel/analytics/next"` and one `<Analytics />` render.
-- [ ] Enable Vercel Web Analytics for the project and verify that deployed page visits appear in the Vercel dashboard. Keep collection to the analytics needed to understand visits; do not add personally identifying custom properties.
+- [~] Added `@vercel/analytics` and one App Router root-layout import/render. Deployment and live visit data are still pending for this source revision.
+- [~] Vercel Web Analytics is enabled for the project. A deployed visit appearing in the dashboard has not yet been verified.
 
 ### C. Design system, shadcn/ui, and reusable components
 
-- [x] Shared Tailwind base styles, field, button, card, and enterprise color tokens exist.
-- [x] Responsive workspace layout and mobile navigation exist.
-- [x] Collapsible desktop sidebar with active state and icon titles.
-- [ ] Adopt shadcn/ui as the shared primitive layer. Add components through the shadcn workflow and compose them into product components instead of building competing one-off primitives or applying only a new skin.
-- [ ] Complete design tokens for color, typography, spacing, sizing, radius, border, elevation, focus, and status. Apply the tokens consistently across every role and page.
-- [ ] Build reusable form primitives: labeled text/number/email/password/search fields, textarea, select, multi-select, checkbox, radio group, switch, autocomplete/combobox, date picker, date-range picker, and upload/dropzone with progress and validation states. Use React Hook Form and Zod patterns consistently.
-- [ ] Build reusable layout and navigation primitives: page header, breadcrumb, tabs, responsive app shell/sidebar, dropdown/menu, command menu, and mobile sheet/drawer.
-- [ ] Build reusable content and feedback primitives: card, badge/status badge, table/data table, pagination, filter toolbar, dialog, alert dialog, modal, tooltip, skeleton, alert, empty/error states, toast, and confirmation pattern.
-- [ ] Build procurement composites from those primitives: line-item editor and total summary, approval stepper/timeline, document panel, vendor selector/eligibility state, bid comparison/evaluation table, and record activity/history panel.
+- [~] Reworked Tailwind base styles, semantic color/status tokens, focus states, reduced motion, and legacy field/button/card compatibility. Remaining pages still need to adopt the tokens consistently.
+- [~] Responsive workspace layout and mobile navigation are being restyled; full narrow-width and keyboard review is open.
+- [~] Collapsible desktop sidebar now has a new visual hierarchy, accessible active states, capability-filtered links, module icons, breadcrumbs, and keyboard-search navigation. Remote visual review is pending.
+- [~] Added shadcn configuration and a shared Radix-backed primitive layer; applied it to shared list/detail and several create flows. Full page adoption and current remote build remain open.
+- [~] Design tokens cover semantic color, status, radius, border, elevation, focus, and reduced motion. Typography and spacing use shared conventions but are not yet normalized across all screens.
+- [~] Added reusable button, input, textarea, label/form-field, select, multi-select, checkbox, radio, switch, combobox/autocomplete, date/date-range, and file dropzone components. Some complex forms still use legacy controls; upload progress is exposed as a component state but not all upload workflows use it.
+- [~] Added page header, breadcrumb, tabs, dropdown menu, command, dialog/alert-dialog, sheet, tooltip, table, pagination, card, badge, skeleton, alert, empty state, and confirmation primitives. Not all are adopted across all routes yet.
+- [~] Shared document panel now uses the dropzone and shared date/select controls; record details expose a reusable approval/action area and history. Reusable line-item editing, eligible-vendor selection, and bid comparison/scoring components are now in source; final adoption and review remain open.
 
 ### D. Pages to redesign and review
 
 - [x] Login page redesigned with enterprise split layout, branding, benefits, validation, loading, and error states.
 - [x] Register page redesigned with supplier-focused enterprise layout, validation, loading, and confirmation states.
 - [x] Vendor onboarding redesigned with company-profile layout, validation, loading, error, and responsive states.
-- [~] Dashboard and charts redesigned with monthly/yearly analytics; final visual review remains open.
-- [~] Workspace shell includes responsive navigation, collapsible desktop sidebar, active states, top-bar notifications, and permission loading. Mobile navigation now retains full width and labels after a desktop collapse, with `aria-current` for the active route; final visual review remains open.
-- [ ] Redesign and review all 16 module list pages using shared table, filter, search, pagination, status, and action patterns.
-- [ ] Redesign all module create/edit forms and complex workflows, including planning, requisitions, sourcing/tender, evaluation, purchase orders, contracts, receipts, invoices, vendors, and administration.
-- [ ] Redesign all detail, evaluation, contract, receipt, invoice, vendor portal, report, and administration pages, including their tabs, cards, dialogs, menus, and document/activity views.
+- [~] Dashboard cards, budget summary, charts, status distribution, recent activity, loading, and error retry now use the shared visual system. Remote visual review remains open.
+- [~] Workspace shell includes responsive navigation, collapsible desktop sidebar, active states, top-bar notifications, capability loading, breadcrumbs, role identity, and navigation search. Mobile and desktop visual review remains open.
+- [~] Shared module lists now use TanStack Table, shared status badges, dropdown actions, search, filters, pagination controls, skeleton, and empty/error states. Other role-specific lists remain open.
+- [~] Planning, requisition, sourcing/tender, contract, invoice, and bid-evaluation creation flows use the shared form/layout patterns; planning, requisition, and purchase-order editing also use shared field and validation patterns. Responsive review and final shared-control adoption remain open.
+- [~] Generic record detail, invoice and receipt details, BAST, contract extension workflows, approval rules, budgets, catalog, document templates, user access, vendor profile, and administration forms now use shared headers/cards/fields and/or accessible dialogs. A few specialized controls and layouts still retain legacy presentation and need review.
 
 ### E. Interaction and accessibility
 
@@ -183,9 +182,9 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [~] Loading skeleton, loading animation, empty state, error state, and toast notification exist. Shared API now renders Zod field/form errors as readable messages, and document download avoids asynchronous pop-up blocking; remaining page-level interaction review remains open.
 - [~] Confirmation dialogs now cover sign-out, vendor decisions, receipt returns, invoice payment, record approval/rejection/revision/bid actions, and contract termination/obligation/addendum decisions (`0147ee1`, `326ead8`, `c994e0f`, `167468a`); remaining destructive actions still need audit.
 - [~] Icon-only navigation, notifications, search-clear and record action controls have accessible labels and native title tooltips; remaining icon controls and visual review are open.
-- [ ] Make hover, focus, disabled, active, selected, and validation states clear and consistent for every interactive control.
+- [~] Shared primitives define hover, focus, disabled, selected, and validation states. Consistent adoption across every existing control remains open.
 - [~] Shared date formatter uses dd MMMM yyyy, HH:mm:ss; record, document, invoice, receipt, vendor, and admin views now use it. Remaining date displays and deployed visual review are open.
-- [ ] Review accessible labels, keyboard use, focus order, contrast, screen-reader names, and ARIA states across shared components and every redesigned page.
+- [~] Shared controls have keyboard/focus and ARIA behavior from Radix primitives; repository-wide screen-reader and contrast review remains open.
 
 ### F. Responsive and visual verification
 
@@ -208,21 +207,23 @@ The evidence below is inherited from the original checklist and has not been ind
 
 1. Review source document, current repository, and deployment errors; plan logical source batches.
 2. Close Phase 1 implementation gaps, including required database migrations, permissions, and workflows.
-3. At the beginning of Phase 2, add `@vercel/analytics` to the Next.js root layout, enable Vercel Web Analytics, deploy, and confirm visit data appears in the Vercel dashboard.
+3. At the beginning of Phase 2, add `@vercel/analytics` to the Next.js root layout and enable Vercel Web Analytics; verify visit data after the user deploys the completed source.
 4. Audit journeys and page structure, establish the shadcn/ui design system and reusable components, then fully redesign every page in source. Commit and push logical batches while preserving Phase 1 workflows and permissions.
 5. Review desktop, tablet, and mobile layouts and accessibility; resolve regressions and mark only items supported by source and available deployment evidence [x].
 
 ### Gap-based roadmap from the current checklist
 
-1. Resolve any current-revision Vercel build failure from the pending automatic deployment and record its evidence; do not run local build or tests.
-2. Keep authenticated workflow behavior, Supabase production readiness, and responsive/visual review explicitly open until directly verified. Do not infer them from a successful build or source inspection.
-3. Continue Phase 2 only after the user resumes that phase; the current active request is Phase 1 source audit.
+1. Continue applying the shared shadcn-based design system to remaining Phase 2 routes and specialized workflows; preserve Phase 1 permission and API behavior.
+2. Complete source review for all 16 modules, all role-specific navigation paths, all create/edit/detail forms, and responsive/accessibility states.
+3. Keep remote build, deployed analytics visit evidence, authenticated workflow regression review, and desktop/tablet/mobile visual review open until the completed source revision has matching evidence. Unit and Playwright E2E execution remain excluded by the latest user instruction.
 
 ## Verification ledger (append at each checkpoint)
 
 Record: source batch, commit SHA, environment/URL, Vercel build and migration results, pending items, and blockers. Never record secrets. Historical CI evidence remains below and does not imply current test coverage.
 
 ### Current execution ledger
+
+- Current Phase 2 working source (not committed yet): added Vercel Analytics integration and a shared Radix/shadcn primitive layer; redesigned workspace shell, dashboard, shared module table/detail, reports, vendor/invoice/receipt/performance scorecard, vendor review/profile, invoice/receipt details, BAST, contract milestone/obligation/addendum/renewal dialogs, administration tabs/user access/resource forms, approval rules, budgets, catalog, document templates, login/register/vendor onboarding, sourcing/planning/contract/invoice create flows, reusable requisition line-item editor shared by create/edit, eligible-vendor selector, bid comparison/scoring table, planning/requisition/PO edit flows, and document dropzone/panel. Remote build/deployment and full remaining-page visual review are pending; no local build, lint, typecheck, test, or browser run was performed.
 
 - Latest user scope change: stop GitHub Actions, unit test execution, and Playwright E2E execution; focus on completing source functionality. `.github/workflows/ci.yml` is removed in the current source batch. Historical test results below remain historical only.
 - RFQ detail incident: Vercel runtime logs for `/api/records/rfqs/525e4a72-6cf0-4722-98ed-a4e570a46e51` showed Prisma `P2022` because `Receipt.returned` was missing. On the user-confirmed isolated Supabase test project, remote `prisma migrate status` found three pending migrations; remote `prisma migrate deploy` applied `20261226010000_receipt_returns`, `20261226020000_receipt_certificate`, and `20261226030000_receipt_delivery_tracking`. A subsequent authenticated, read-only GET to that exact deployed RFQ API returned HTTP 200. Migration credentials were not recorded in the repository.
