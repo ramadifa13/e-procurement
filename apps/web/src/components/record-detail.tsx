@@ -160,10 +160,13 @@ export function RecordDetail({
       toast.success('Action completed');
       await reload();
       if (path === 'bids') {
-        setBids(await api<Bid[]>(`/workflow/${module}/${id}/bids`));
+        try { setBids(await api<Bid[]>(`/workflow/${module}/${id}/bids`)); setBidsError(''); }
+        catch (cause) { setBidsError(cause instanceof Error ? cause.message : 'Unable to refresh bids'); }
       }
+      return true;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Action failed');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -259,10 +262,11 @@ export function RecordDetail({
   const mayMessage = profile.role === 'VENDOR' || ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) || (module === 'tenders' && profile.role === 'TENDER_COMMITTEE');
   async function confirmDecision() {
     if (!decision) return;
-    const current = decision; setDecision(null);
-    if (current === 'BID') await action('bids', { amount: Number(bidAmount) });
-    else await action('approval', { decision: current, note: decisionNote.trim() });
-    setDecisionNote(''); setBidAmount('');
+    const current = decision;
+    const completed = current === 'BID'
+      ? await action('bids', { amount: Number(bidAmount) })
+      : await action('approval', { decision: current, note: decisionNote.trim() });
+    if (completed) { setDecision(null); setDecisionNote(''); setBidAmount(''); }
   }
 
   async function openDelegate(role: string) {
@@ -294,8 +298,8 @@ export function RecordDetail({
         <FormField id="record-delegate" className="mt-4" label="Approver" required><Select value={delegateId || 'none'} onValueChange={value => setDelegateId(value === 'none' ? '' : value)}><SelectTrigger id="record-delegate"><SelectValue placeholder="Select a user" /></SelectTrigger><SelectContent><SelectItem value="none">Select a user</SelectItem>{delegateCandidates.map(candidate => <SelectItem key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}</SelectItem>)}</SelectContent></Select></FormField>
         {delegateCandidates.length === 0 && <p className="mt-2 text-sm text-slate-600">No other active user has this role.</p>}
       </ConfirmationDialog>
-      <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { setAwardOpen(false); void action('award'); }} />
-      <ConfirmationDialog open={Boolean(workflowAction)} title={workflowAction === 'submit' ? 'Submit this record for approval?' : workflowAction === 'publish' ? 'Publish this opportunity?' : 'Register for this tender?'} description={workflowAction === 'publish' ? 'Eligible vendors will be able to view the opportunity after publication.' : workflowAction === 'register' ? 'Your company will be registered for this tender.' : 'The configured approvers will be notified and the record will enter review.'} confirmLabel={workflowAction === 'submit' ? 'Submit' : workflowAction === 'publish' ? 'Publish' : 'Register'} busy={busy} onCancel={() => setWorkflowAction(null)} onConfirm={() => { const current = workflowAction; setWorkflowAction(null); if (current) void action(current); }} />
+      <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { void action('award').then(completed => { if (completed) setAwardOpen(false); }); }} />
+      <ConfirmationDialog open={Boolean(workflowAction)} title={workflowAction === 'submit' ? 'Submit this record for approval?' : workflowAction === 'publish' ? 'Publish this opportunity?' : 'Register for this tender?'} description={workflowAction === 'publish' ? 'Eligible vendors will be able to view the opportunity after publication.' : workflowAction === 'register' ? 'Your company will be registered for this tender.' : 'The configured approvers will be notified and the record will enter review.'} confirmLabel={workflowAction === 'submit' ? 'Submit' : workflowAction === 'publish' ? 'Publish' : 'Register'} busy={busy} onCancel={() => setWorkflowAction(null)} onConfirm={() => { if (workflowAction) void action(workflowAction).then(completed => { if (completed) setWorkflowAction(null); }); }} />
       <DetailHeader backHref={`/modules/${module}`} backLabel={`Back to ${title}`} eyebrow={`${title} · ${record.number}`} title={record.title} description={`Created ${formatDate(record.createdAt)}${record.vendor?.name ? ` · ${record.vendor.name}` : ''}`} status={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
       {sourcing && (bidsError || messagesError || evaluationError) && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span>Some sourcing information could not load: {[bidsError, messagesError, evaluationError].filter(Boolean).join('; ')}</span><Button type="button" variant="outline" size="sm" onClick={() => setSourcingRetryKey(value => value + 1)}>Retry details</Button></div>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
