@@ -62,6 +62,15 @@ export function SourcingForm({ module }: { module: Module }) {
   );
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!requisitions.some((item) => item.id === selected)) {
+      setError('Select an approved requisition before continuing.');
+      document.getElementById('requisition')?.focus();
+      return;
+    }
+    if (mode === 'RESTRICTED' && vendorIds.length === 0) {
+      setError('Select at least one eligible vendor for a restricted opportunity.');
+      return;
+    }
     setBusy(true);
     setError('');
     const data = new FormData(event.currentTarget);
@@ -94,7 +103,7 @@ export function SourcingForm({ module }: { module: Module }) {
       <form onSubmit={submit} className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
         <div className="min-w-0 space-y-5">
         <Card className="space-y-5 p-5 sm:p-6">
-        <FormField id="requisition" label="Approved requisition" required hint="Only approved requisitions can start a sourcing process."><Combobox id="requisition" options={requisitions.map((item) => ({ value: item.id, label: `${item.number} · ${item.title} · ${Number(item.amount ?? 0).toLocaleString('id-ID')} IDR` }))} value={selected} onValueChange={(value) => { setSelected(value); setVendorIds([]); }} placeholder="Select a requisition" searchPlaceholder="Find a requisition…" emptyText="No approved requisitions found." /></FormField>
+        <FormField id="requisition" label="Approved requisition" required hint="Only approved requisitions can start a sourcing process."><Combobox id="requisition" required options={requisitions.map((item) => ({ value: item.id, label: `${item.number} · ${item.title} · ${Number(item.amount ?? 0).toLocaleString('id-ID')} IDR` }))} value={selected} onValueChange={(value) => { setSelected(value); setVendorIds([]); }} placeholder="Select a requisition" searchPlaceholder="Find a requisition…" emptyText="No approved requisitions found." /></FormField>
         <div className="grid gap-5 sm:grid-cols-2"><FormField id="opportunity-title" label="Opportunity title" required><Input id="opportunity-title" name="title" minLength={3} maxLength={200} required placeholder="Enter a clear, descriptive title" /></FormField>
         {module === 'tenders' && (
           <FormField id="tender-mode" label="Tender type"><Select value={mode} onValueChange={(value) => setMode(value as 'OPEN' | 'RESTRICTED')}><SelectTrigger id="tender-mode"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="OPEN">Open to all eligible vendors</SelectItem><SelectItem value="RESTRICTED">Invite selected vendors</SelectItem></SelectContent></Select></FormField>

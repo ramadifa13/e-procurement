@@ -66,25 +66,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
-    void supabase()
-      .auth.getSession()
-      .then(async ({ data }) => {
+    let active = true;
+    let timedOut = false;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      if (active) setError('Workspace loading timed out. Check your connection and retry.');
+    }, 20000);
+    void (async () => {
+      try {
+        const { data, error: sessionError } = await supabase().auth.getSession();
+        if (sessionError) throw sessionError;
         if (!data.session) {
           router.replace('/login');
           return;
         }
-        try {
-          const profile = await api<{ role: string }>('/operations/me');
-          const permissions = await api<Record<string, { read: boolean; write: boolean }>>(
-            '/operations/capabilities'
-          );
-          setRole(profile.role);
-          setCapabilities(permissions);
-          setReady(true);
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Unable to load workspace');
-        }
-      });
+        const [profile, permissions] = await Promise.all([
+          api<{ role: string }>('/operations/me', { signal: controller.signal }),
+          api<Record<string, { read: boolean; write: boolean }>>('/operations/capabilities', { signal: controller.signal }),
+        ]);
+        if (!active) return;
+        setRole(profile.role);
+        setCapabilities(permissions);
+        setReady(true);
+      } catch (err) {
+        if (!active) return;
+        setError(timedOut ? 'Workspace loading timed out. Check your connection and retry.' : err instanceof Error ? err.message : 'Unable to load workspace. Please retry.');
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    })();
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [router]);
   useEffect(() => {
     if (!ready) return;
@@ -118,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6" role="status" aria-live="polite">
         <Card className="flex w-full max-w-sm flex-col items-center gap-4 p-10 text-center">
-          <span className="rounded-2xl bg-teal-50 p-4 text-teal-700"><LoaderCircle className="animate-spin" size={28} /></span>
+          <span className="rounded-2xl bg-teal-50 p-4 text-teal-700"><LoaderCircle className="motion-safe:animate-spin" size={28} /></span>
           <div><p className="font-semibold text-slate-800">Preparing your workspace</p><p className="mt-1 text-sm text-slate-500">Loading permissions and navigation…</p></div>
         </Card>
       </div>
