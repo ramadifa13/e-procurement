@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
@@ -177,9 +176,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className={`min-h-screen transition-[padding] ${collapsed ? 'lg:pl-20' : 'lg:pl-72'}`}>
       <aside id="workspace-sidebar" aria-label="Workspace navigation" className={`${open ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 w-[288px] ${collapsed ? 'lg:w-[76px]' : 'lg:w-[288px]'} overflow-y-auto border-r border-slate-200/80 bg-white px-3 py-5 text-slate-600 shadow-[8px_0_32px_-26px_rgba(15,23,42,.3)] transition-all duration-300 lg:translate-x-0`}>
         <div className={`flex items-center justify-between px-3 ${collapsed ? 'lg:flex-col lg:gap-2 lg:px-0' : ''}`}>
-          <Link href="/dashboard" className={`flex items-center gap-3 text-base font-bold text-slate-900 ${collapsed ? 'lg:justify-center' : ''}`} title="E-Procurement">
+          <a href="/dashboard" className={`flex items-center gap-3 text-base font-bold text-slate-900 ${collapsed ? 'lg:justify-center' : ''}`} title="E-Procurement">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-teal-500 via-teal-600 to-cyan-700 text-sm font-black text-white shadow-lg shadow-teal-700/20">EP</span><span className={collapsed ? 'lg:hidden' : ''}>E-Procurement<span className="block text-[10px] font-medium uppercase tracking-[.18em] text-slate-400">Workspace</span></span>
-          </Link>
+          </a>
           <Button type="button" variant="ghost" size="icon" className="hidden h-9 w-9 shrink-0 text-slate-400 hover:text-slate-800 lg:inline-flex" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</Button>
           <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-slate-400 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu" title="Close menu">
             <X />
@@ -260,15 +259,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Breadcrumb className="hidden min-w-0 sm:block"><BreadcrumbList className="flex-nowrap"><BreadcrumbItem><BreadcrumbLink href="/dashboard">Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate">{pageLabel}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
         <div className="relative ml-auto hidden w-full max-w-xs md:block">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <Input aria-label="Search workspace navigation" placeholder="Search workspace…" value={search} onFocus={() => setSearchOpen(true)} onChange={(event) => { setSearch(event.target.value); setSearchOpen(true); }} onKeyDown={(event) => { if (event.key === 'Escape') { setSearchOpen(false); setSearch(''); } if (event.key === 'Enter' && availableSearch[0]) { router.push(availableSearch[0].href); setSearchOpen(false); setSearch(''); } }} className="h-9 rounded-xl bg-slate-50 pl-9 pr-12 text-xs focus:bg-white" />
+          <Input aria-label="Search workspace navigation" placeholder="Search workspace…" value={search} onFocus={() => setSearchOpen(true)} onChange={(event) => { setSearch(event.target.value); setSearchOpen(true); }} onKeyDown={(event) => { if (event.key === 'Escape') { setSearchOpen(false); setSearch(''); } if (event.key === 'Enter' && availableSearch[0]) window.location.assign(availableSearch[0].href); }} className="h-9 rounded-xl bg-slate-50 pl-9 pr-12 text-xs focus:bg-white" />
           <span className="pointer-events-none absolute right-2 top-1/2 flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] text-slate-400"><Command size={10} /> K</span>
-          {searchOpen && search && <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }} role="group" aria-label="Navigation results">{availableSearch.length ? availableSearch.slice(0, 6).map((item) => <Link key={item.href} href={item.href} onClick={() => { setSearchOpen(false); setSearch(''); }} className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-teal-50 hover:text-teal-900">{item.label}</Link>) : <p className="px-3 py-2 text-xs text-slate-500">No matching sections</p>}</div>}
+          {searchOpen && search && <div className="absolute left-0 right-0 top-11 z-50 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }} role="group" aria-label="Navigation results">{availableSearch.length ? availableSearch.slice(0, 6).map((item) => <a key={item.href} href={item.href} className="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-teal-50 hover:text-teal-900">{item.label}</a>) : <p className="px-3 py-2 text-xs text-slate-500">No matching sections</p>}</div>}
         </div>
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <Link href="/notifications" aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`} title="Notifications" className="relative grid h-10 w-10 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
+          <a href="/notifications" aria-label={`Notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`} title="Notifications" className="relative grid h-10 w-10 place-items-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
             <Bell size={19} />
             {unreadNotifications > 0 && <span className="absolute right-1 top-1 min-w-[17px] rounded-full bg-rose-500 px-1 text-center text-[9px] font-bold leading-[17px] text-white ring-2 ring-white">{unreadNotifications > 99 ? '99+' : unreadNotifications}</span>}
-          </Link>
+          </a>
           <div className="hidden items-center gap-2 border-l border-slate-200 pl-3 sm:flex"><span className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-indigo-100 to-teal-100 text-teal-800"><UserRound size={17} /></span><div className="hidden xl:block"><p className="max-w-36 truncate text-xs font-semibold text-slate-800">{formattedRole || 'Workspace user'}</p><p className="text-[10px] text-slate-400">Active session</p></div></div>
           <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-500" onClick={() => setSignOutOpen(true)} aria-label="Sign out" title="Sign out"><LogOut size={17} /></Button>
         </div>
