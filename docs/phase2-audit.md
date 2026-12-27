@@ -23,6 +23,7 @@ This report records what has been inspected and what remains unverified. The act
 | Audit history | Administration searched only the latest 100 audit events and loaded them with unrelated admin resources | Current source batch: independently loaded server-side search, date sort and pagination over all audit events | Vercel build, auditor/admin role and high-volume interaction |
 | Invoices and item catalog | API silently stopped after 100 invoices or 500 catalog items while the UI presented those lists as complete | Current source batch: remove the hard caps and add stable ordering | Vercel build and large-data performance |
 | Receipt handover | A failed BAST load showed an error without retry and could retain data from an earlier order | Current source batch: reset prior order data and add a retryable load error | Vercel build and receipt/BAST interaction |
+| Vendor detail navigation | Data and history from a previous vendor could remain visible until the next request completed | Current source batch: clear prior vendor, role, history and errors when the ID changes | Vercel build and navigation review |
 
 ## Open audit work
 

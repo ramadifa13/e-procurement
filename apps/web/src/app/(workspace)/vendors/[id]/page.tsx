@@ -75,6 +75,12 @@ export default function VendorDetailPage() {
   useEffect(() => {
     if (!id) return;
     let active = true;
+    setError('');
+    setVendor(null);
+    setRole('');
+    setHistory([]);
+    setHistoryError('');
+    setHistoryLoading(true);
     void Promise.all([
       api<Vendor>(`/operations/vendors/${id}`),
       api<Category[]>('/operations/categories'),
