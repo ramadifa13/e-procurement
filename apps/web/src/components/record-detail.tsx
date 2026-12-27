@@ -339,16 +339,16 @@ export function RecordDetail({
           </p>
           {sourcing && record.status === 'AWARDED' && <div role="status" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><p className="font-semibold">Award announced{record.closedAt ? ` · ${formatDateTime(record.closedAt)}` : ''}</p><p className="mt-1">{profile.role === 'VENDOR' ? record.vendorId === profile.vendorId ? 'Your company was selected.' : 'Another vendor was selected.' : `Selected vendor: ${record.vendor?.name ?? 'Unavailable'}`}</p></div>}
           {module === 'evaluations' && record.data?.minutes && <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="font-semibold">Evaluation minutes</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{record.data.minutes}</p></section>}
-          <section aria-label="Record key information" className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <DetailStat icon={Banknote} label="Amount" value={record.amount ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(Number(record.amount)) : 'Not set'} tone="teal" />
-            <DetailStat icon={Flag} label="Priority" value={record.priority ?? 'Not set'} tone="amber" />
-            <DetailStat icon={CalendarDays} label="Deadline" value={record.dueAt ? formatDateTime(record.dueAt) : 'Not set'} tone="sky" />
+          {(record.amount !== null || record.priority || record.dueAt || module === 'tenders') && <section aria-label="Record key information" className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {record.amount !== null && <DetailStat icon={Banknote} label="Amount" value={new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(Number(record.amount))} tone="teal" />}
+            {record.priority && <DetailStat icon={Flag} label="Priority" value={record.priority.replaceAll('_', ' ')} tone="amber" />}
+            {record.dueAt && <DetailStat icon={CalendarDays} label="Deadline" value={formatDateTime(record.dueAt)} tone="sky" />}
             {module === 'tenders' && <>
               <DetailStat icon={Gavel} label="Tender type" value={record.data?.mode === 'RESTRICTED' ? 'Restricted' : 'Open'} tone="indigo" />
-              <DetailStat icon={Clock3} label="Registration opens" value={record.startsAt ? formatDateTime(record.startsAt) : 'Not set'} tone="sky" />
+              {record.startsAt && <DetailStat icon={Clock3} label="Registration opens" value={formatDateTime(record.startsAt)} tone="sky" />}
               {record.data?.publishedAt && <DetailStat icon={CalendarDays} label="Published" value={formatDateTime(record.data.publishedAt)} tone="teal" />}
             </>}
-          </section>
+          </section>}
           {record.lines.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Items</h3>

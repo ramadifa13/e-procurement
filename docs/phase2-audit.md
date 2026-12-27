@@ -25,6 +25,7 @@ This report records what has been inspected and what remains unverified. The act
 | Receipt handover | A failed BAST load showed an error without retry and could retain data from an earlier order | Current source batch: reset prior order data and add a retryable load error | Vercel build and receipt/BAST interaction |
 | Vendor detail navigation | Data and history from a previous vendor could remain visible until the next request completed | Current source batch: clear prior vendor, role, history and errors when the ID changes | Vercel build and navigation review |
 | Record and vendor timelines | Detail views stopped at the latest 100 audit entries without an older-entry action | Current source batch: scoped history endpoints and incremental older-entry loading | Vercel build, role scope and long-history interaction |
+| Shared record detail | Key-figure cards displayed "Not set" for fields irrelevant to a module, including the blank priority shown in the earlier RFQ screenshot | Current source batch: render amount, priority and schedule figures only when present | Vercel build and visual hierarchy review |
 
 ## Open audit work
 
