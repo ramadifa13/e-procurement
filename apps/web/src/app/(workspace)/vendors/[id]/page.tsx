@@ -117,34 +117,36 @@ export default function VendorDetailPage() {
           void update(action.changes, action.message);
         }}
       />
-      <Link className="mb-4 inline-flex text-sm font-medium text-slate-500 hover:text-teal-800" href="/vendors">← Vendors</Link>
-      <PageHeader eyebrow="Vendor profile and review" title={vendor.name} description={vendor.email} actions={<Badge variant={!vendor.active || vendor.blacklisted || vendor.status === 'REJECTED' ? 'destructive' : vendor.status === 'APPROVED' && vendor.eligible ? 'success' : 'warning'}>{!vendor.active
+      <section className="mb-6 rounded-3xl border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-4 shadow-sm sm:p-6">
+      <Link className="mb-4 inline-flex min-h-9 items-center rounded-xl px-3 text-sm font-medium text-slate-500 hover:bg-white hover:text-teal-800" href="/vendors">← Vendors</Link>
+      <PageHeader className="mb-0" eyebrow="Supplier workspace · Vendor profile and review" title={vendor.name} description={vendor.email} actions={<Badge variant={!vendor.active || vendor.blacklisted || vendor.status === 'REJECTED' ? 'destructive' : vendor.status === 'APPROVED' && vendor.eligible ? 'success' : 'warning'}>{!vendor.active
             ? 'Inactive'
             : vendor.blacklisted
             ? 'Blacklisted'
             : vendor.status === 'APPROVED' && !vendor.eligible
               ? 'Not eligible: renew documents'
               : vendor.status.replaceAll('_', ' ')}</Badge>} />
-      <div className="mt-5 grid gap-4 xl:grid-cols-2">
-        <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Company details</h2>
-          <dl className="mt-4 grid gap-3 text-sm">
-            <div>
-              <dt className="text-slate-500">Tax ID</dt>
-              <dd>{vendor.taxId || 'Not provided'}</dd>
+      </section>
+      <div className="grid items-start gap-5 xl:grid-cols-2">
+        <Card className="overflow-hidden p-0">
+          <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6"><h2 className="text-lg font-semibold">Company details</h2><p className="mt-1 text-sm text-slate-500">Registration and contact information</p></div>
+          <dl className="grid gap-3 p-5 text-sm sm:grid-cols-2 sm:p-6">
+            <div className="rounded-2xl border border-slate-100 bg-white p-4">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tax ID</dt>
+              <dd className="mt-1 break-words font-medium text-slate-800">{vendor.taxId || 'Not provided'}</dd>
             </div>
-            <div>
-              <dt className="text-slate-500">Phone</dt>
-              <dd>{vendor.phone || 'Not provided'}</dd>
+            <div className="rounded-2xl border border-slate-100 bg-white p-4">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phone</dt>
+              <dd className="mt-1 font-medium text-slate-800">{vendor.phone || 'Not provided'}</dd>
             </div>
-            <div>
-              <dt className="text-slate-500">Address</dt>
-              <dd>{vendor.address || 'Not provided'}</dd>
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 sm:col-span-2">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Address</dt>
+              <dd className="mt-1 whitespace-pre-wrap font-medium text-slate-800">{vendor.address || 'Not provided'}</dd>
             </div>
           </dl>
         </Card>
         <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Categories and decision</h2>
+          <p className="text-[10px] font-bold uppercase tracking-[.16em] text-teal-700">Vendor review</p><h2 className="mt-1 text-lg font-semibold">Categories and decision</h2>
           <label className="mt-4 grid gap-2 text-sm font-medium">Eligible categories<MultiSelect options={categories.map(category => ({ value: category.id, label: category.name }))} value={categoryIds} onValueChange={setCategoryIds} disabled={!canReview || busy} placeholder="Choose eligible categories" searchPlaceholder="Search categories…" /></label>
           {canReview && (
             <>

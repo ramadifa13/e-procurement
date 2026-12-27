@@ -174,6 +174,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [~] Shared module lists now use TanStack Table, shared status badges, dropdown actions, search, filters, pagination controls, skeleton, and empty/error states. Other role-specific lists remain open.
 - [~] Planning, requisition, sourcing/tender, contract, invoice, and bid-evaluation creation flows use the shared form/layout patterns; planning, requisition, and purchase-order editing also use shared field and validation patterns. Responsive review and final shared-control adoption remain open.
 - [~] Generic record detail, invoice and receipt details, BAST, contract extension workflows, approval rules, budgets, catalog, document templates, user access, vendor profile, and administration forms now use shared headers/cards/fields and/or accessible dialogs. A few specialized controls and layouts still retain legacy presentation and need review.
+- [~] Detail page hierarchy and responsive cards were refreshed across the shared module detail route (planning, requisitions, RFQs/tenders, evaluations, orders, and contracts) plus invoice, receipt, vendor profile, vendor performance, and contract operations. Actions and existing data/API flows were preserved in source; current Vercel build and desktop/tablet/mobile review remain pending.
 
 ### E. Interaction and accessibility
 

@@ -279,20 +279,23 @@ export function RecordDetail({
         {delegateCandidates.length === 0 && <p className="mt-2 text-sm text-slate-600">No other active user has this role.</p>}
       </ConfirmationDialog>
       <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { setAwardOpen(false); void action('award'); }} />
-      <Link href={`/modules/${module}`} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-800">← Back to {title}</Link>
-      <PageHeader eyebrow={record.number} title={record.title} description={`Created ${formatDate(record.createdAt)}`} actions={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
-      <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
-        <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold tracking-tight">Record details</h2>
-          <p className="mt-4 whitespace-pre-wrap text-slate-600">
+      <section className="mb-6 rounded-3xl border border-teal-100 bg-gradient-to-br from-white via-white to-teal-50/70 p-4 shadow-sm sm:p-6">
+        <Link href={`/modules/${module}`} className="mb-4 inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-500 transition hover:bg-white hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">← Back to {title}</Link>
+        <PageHeader className="mb-0" eyebrow={`${title} · ${record.number}`} title={record.title} description={`Created ${formatDate(record.createdAt)}${record.vendor?.name ? ` · ${record.vendor.name}` : ''}`} actions={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
+      </section>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
+        <Card className="overflow-hidden p-0">
+          <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50/90 to-white px-5 py-4 sm:px-6"><h2 className="text-lg font-semibold tracking-tight">Record overview</h2><p className="mt-1 text-sm text-slate-500">Description, key figures, and related activity</p></div>
+          <div className="p-5 sm:p-6">
+          <p className="whitespace-pre-wrap leading-relaxed text-slate-600">
             {record.description || 'No description provided.'}
           </p>
           {sourcing && record.status === 'AWARDED' && <div role="status" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><p className="font-semibold">Award announced{record.closedAt ? ` · ${formatDateTime(record.closedAt)}` : ''}</p><p className="mt-1">{profile.role === 'VENDOR' ? record.vendorId === profile.vendorId ? 'Your company was selected.' : 'Another vendor was selected.' : `Selected vendor: ${record.vendor?.name ?? 'Unavailable'}`}</p></div>}
           {module === 'evaluations' && record.data?.minutes && <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="font-semibold">Evaluation minutes</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{record.data.minutes}</p></section>}
-          <dl className="mt-6 grid gap-4 rounded-2xl bg-slate-50/80 p-4 sm:grid-cols-2">
-            <div>
-              <dt className="text-sm text-slate-500">Amount</dt>
-              <dd className="font-medium">
+          <dl className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</dt>
+              <dd className="mt-1 font-semibold text-slate-900">
                 {record.amount
                   ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(
                       Number(record.amount)
@@ -300,26 +303,26 @@ export function RecordDetail({
                   : '—'}
               </dd>
             </div>
-            <div>
-              <dt className="text-sm text-slate-500">Priority</dt>
-              <dd className="font-medium">{record.priority ?? '—'}</dd>
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Priority</dt>
+              <dd className="mt-1 font-semibold text-slate-900">{record.priority ?? '—'}</dd>
             </div>
-            <div>
-              <dt className="text-sm text-slate-500">Deadline</dt>
-              <dd className="font-medium">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Deadline</dt>
+              <dd className="mt-1 font-semibold text-slate-900">
                 {record.dueAt ? formatDateTime(record.dueAt) : '—'}
               </dd>
             </div>
-            {module === 'tenders' && <><div><dt className="text-sm text-slate-500">Tender type</dt><dd className="font-medium">{record.data?.mode === 'RESTRICTED' ? 'Restricted' : 'Open'}</dd></div><div><dt className="text-sm text-slate-500">Registration and bidding opens</dt><dd className="font-medium">{record.startsAt ? formatDateTime(record.startsAt) : '—'}</dd></div>{record.data?.publishedAt && <div><dt className="text-sm text-slate-500">Published</dt><dd className="font-medium">{formatDateTime(record.data.publishedAt)}</dd></div>}</>}
+            {module === 'tenders' && <><div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tender type</dt><dd className="mt-1 font-semibold text-slate-900">{record.data?.mode === 'RESTRICTED' ? 'Restricted' : 'Open'}</dd></div><div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registration opens</dt><dd className="mt-1 font-semibold text-slate-900">{record.startsAt ? formatDateTime(record.startsAt) : '—'}</dd></div>{record.data?.publishedAt && <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Published</dt><dd className="mt-1 font-semibold text-slate-900">{formatDateTime(record.data.publishedAt)}</dd></div>}</>}
           </dl>
           {record.lines.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Items</h3>
               <ul className="mt-3 divide-y">
                 {record.lines.map((line) => (
-                  <li className="flex justify-between py-3 text-sm" key={line.id}>
-                    <span>{line.description}</span>
-                    <span>
+                  <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white px-3 py-3 text-sm" key={line.id}>
+                    <span className="min-w-0 flex-1 font-medium text-slate-700">{line.description}</span>
+                    <span className="shrink-0 rounded-lg bg-teal-50 px-2.5 py-1 font-semibold text-teal-800">
                       {line.quantity} {line.unit}
                     </span>
                   </li>
@@ -362,9 +365,10 @@ export function RecordDetail({
               <Textarea aria-label="Sourcing message" rows={3} placeholder="Ask a clarification or record a negotiation point" value={messageBody} onChange={event => setMessageBody(event.target.value)} />
             </div>}
           </section>}
+          </div>
         </Card>
-        <Card className="h-fit p-5 sm:p-6 xl:sticky xl:top-24">
-          <div className="mb-5 flex items-center justify-between"><h2 className="text-lg font-semibold tracking-tight">Workflow</h2><span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-800">Actions</span></div>
+        <Card className="h-fit border-teal-100/80 p-5 shadow-[0_12px_36px_-28px_rgba(15,118,110,.5)] sm:p-6 xl:sticky xl:top-24">
+          <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-teal-700">Next steps</p><h2 className="mt-1 text-lg font-semibold tracking-tight">Workflow</h2></div><span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-800">Actions</span></div>
           <div className="mt-5 space-y-3">
             {maySubmit && (
               <Button className="w-full" disabled={busy} onClick={() => action('submit')}>
@@ -456,8 +460,8 @@ export function RecordDetail({
             {module === 'orders' && <TemplatePrint kind="PO" label="Print purchase order" values={{ number: record.number, title: record.title, vendor: record.vendor?.name ?? '—', amount: `${Number(record.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: record.dueAt ? formatDateTime(record.dueAt) : '—', description: record.description ?? '—' }} />}
             {module === 'orders' && <Button type="button" variant="outline" className="w-full" onClick={() => void downloadApi(`/workflow/orders/${id}/export`, `${record.number}.pdf`).catch(cause => toast.error(cause instanceof Error ? cause.message : 'Unable to export order'))}>Export PO as PDF</Button>}
           </div>
-          {record.approvals && (
-            <ol className="mt-6 space-y-3 text-sm">
+            {record.approvals && (
+            <ol className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-sm">
               {record.approvals.map((step) => (
                 <li key={step.id} className="rounded-xl bg-slate-50 p-3">
                   <strong>
