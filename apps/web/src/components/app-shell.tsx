@@ -303,7 +303,7 @@ function NavLink({
   collapsed?: boolean;
 }) {
   return (
-    <Link
+    <a
       href={href}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
@@ -312,6 +312,6 @@ function NavLink({
     >
       <Icon size={17} className={active ? 'text-teal-700' : 'text-slate-400 transition-colors group-hover:text-teal-600'} />
       <span className={collapsed ? 'lg:hidden' : ''}>{label}</span>
-    </Link>
+    </a>
   );
 }

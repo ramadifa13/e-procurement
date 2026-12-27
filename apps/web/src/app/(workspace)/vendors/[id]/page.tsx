@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MultiSelect } from '@/components/ui/multi-select';
 import { DetailHeader } from '@/components/ui/detail-header';
+import { LoadError } from '@/components/ui/load-error';
 import { Textarea } from '@/components/ui/textarea';
 
 type Category = { id: string; name: string };
@@ -94,7 +95,7 @@ export default function VendorDetailPage() {
 
   const canReview = ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(role);
   const canUpload = ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(role);
-  if (error) return <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">{error}</div>;
+  if (error) return <LoadError title="Vendor details could not load" message={error} backHref="/vendors" backLabel="Vendors" />;
   if (!vendor || !id) return <div className="space-y-4" role="status" aria-label="Loading vendor"><div className="skeleton h-24" /><div className="skeleton h-64" /></div>;
 
   return (

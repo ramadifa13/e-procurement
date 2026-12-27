@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { CalendarDays, Clock3, Flag, Gavel, Banknote } from 'lucide-react';
 import { api, downloadApi } from '@/lib/api';
 import type { ModuleSlug } from '@/lib/modules';
 import { formatDate, formatDateTime } from '@/lib/format';
@@ -13,8 +14,9 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
 import { DetailHeader } from './ui/detail-header';
+import { DetailStat } from './ui/detail-stat';
 import { Textarea } from './ui/textarea';
-import { Alert, AlertDescription } from './ui/alert';
+import { LoadError } from './ui/load-error';
 import { DateField } from './ui/date-field';
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
@@ -190,10 +192,7 @@ export function RecordDetail({
     } finally { setBusy(false); }
   }
 
-  if (error)
-    return (
-      <Alert className="mt-6" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>
-    );
+  if (error) return <LoadError title={`${title} details could not load`} message={error} backHref={`/modules/${module}`} backLabel={`Back to ${title}`} />;
   if (!record || !profile) return <div className="space-y-4" role="status" aria-label="Loading record"><Skeleton className="h-24" /><div className="grid gap-4 lg:grid-cols-3"><Skeleton className="h-80 lg:col-span-2" /><Skeleton className="h-80" /></div></div>;
   const pending = record.approvals
     ?.filter((a) => a.status === 'IN_REVIEW')
@@ -288,29 +287,16 @@ export function RecordDetail({
           </p>
           {sourcing && record.status === 'AWARDED' && <div role="status" className="mt-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"><p className="font-semibold">Award announced{record.closedAt ? ` · ${formatDateTime(record.closedAt)}` : ''}</p><p className="mt-1">{profile.role === 'VENDOR' ? record.vendorId === profile.vendorId ? 'Your company was selected.' : 'Another vendor was selected.' : `Selected vendor: ${record.vendor?.name ?? 'Unavailable'}`}</p></div>}
           {module === 'evaluations' && record.data?.minutes && <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4"><h3 className="font-semibold">Evaluation minutes</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{record.data.minutes}</p></section>}
-          <dl className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Amount</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {record.amount
-                  ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(
-                      Number(record.amount)
-                    )
-                  : '—'}
-              </dd>
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Priority</dt>
-              <dd className="mt-1 font-semibold text-slate-900">{record.priority ?? '—'}</dd>
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Deadline</dt>
-              <dd className="mt-1 font-semibold text-slate-900">
-                {record.dueAt ? formatDateTime(record.dueAt) : '—'}
-              </dd>
-            </div>
-            {module === 'tenders' && <><div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tender type</dt><dd className="mt-1 font-semibold text-slate-900">{record.data?.mode === 'RESTRICTED' ? 'Restricted' : 'Open'}</dd></div><div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registration opens</dt><dd className="mt-1 font-semibold text-slate-900">{record.startsAt ? formatDateTime(record.startsAt) : '—'}</dd></div>{record.data?.publishedAt && <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Published</dt><dd className="mt-1 font-semibold text-slate-900">{formatDateTime(record.data.publishedAt)}</dd></div>}</>}
-          </dl>
+          <section aria-label="Record key information" className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <DetailStat icon={Banknote} label="Amount" value={record.amount ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(Number(record.amount)) : 'Not set'} tone="teal" />
+            <DetailStat icon={Flag} label="Priority" value={record.priority ?? 'Not set'} tone="amber" />
+            <DetailStat icon={CalendarDays} label="Deadline" value={record.dueAt ? formatDateTime(record.dueAt) : 'Not set'} tone="sky" />
+            {module === 'tenders' && <>
+              <DetailStat icon={Gavel} label="Tender type" value={record.data?.mode === 'RESTRICTED' ? 'Restricted' : 'Open'} tone="indigo" />
+              <DetailStat icon={Clock3} label="Registration opens" value={record.startsAt ? formatDateTime(record.startsAt) : 'Not set'} tone="sky" />
+              {record.data?.publishedAt && <DetailStat icon={CalendarDays} label="Published" value={formatDateTime(record.data.publishedAt)} tone="teal" />}
+            </>}
+          </section>
           {record.lines.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Items</h3>

@@ -43,7 +43,13 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const error = await response.json().catch(() => ({}));
     throw new Error(responseError(error, response.status));
   }
-  return response.json() as Promise<T>;
+  const payload = await response.text();
+  if (!payload.trim()) return null as T;
+  try {
+    return JSON.parse(payload) as T;
+  } catch {
+    throw new Error('The server returned an invalid response. Please try again.');
+  }
 }
 
 export async function downloadApi(path: string, filename: string) {
