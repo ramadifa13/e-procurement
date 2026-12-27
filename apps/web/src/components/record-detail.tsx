@@ -88,6 +88,7 @@ export function RecordDetail({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [decision, setDecision] = useState<'APPROVED' | 'REJECTED' | 'REVISION_REQUIRED' | 'BID' | null>(null);
+  const [workflowAction, setWorkflowAction] = useState<'submit' | 'publish' | 'register' | null>(null);
   const [decisionNote, setDecisionNote] = useState('');
   const [bidAmount, setBidAmount] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -294,6 +295,7 @@ export function RecordDetail({
         {delegateCandidates.length === 0 && <p className="mt-2 text-sm text-slate-600">No other active user has this role.</p>}
       </ConfirmationDialog>
       <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { setAwardOpen(false); void action('award'); }} />
+      <ConfirmationDialog open={Boolean(workflowAction)} title={workflowAction === 'submit' ? 'Submit this record for approval?' : workflowAction === 'publish' ? 'Publish this opportunity?' : 'Register for this tender?'} description={workflowAction === 'publish' ? 'Eligible vendors will be able to view the opportunity after publication.' : workflowAction === 'register' ? 'Your company will be registered for this tender.' : 'The configured approvers will be notified and the record will enter review.'} confirmLabel={workflowAction === 'submit' ? 'Submit' : workflowAction === 'publish' ? 'Publish' : 'Register'} busy={busy} onCancel={() => setWorkflowAction(null)} onConfirm={() => { const current = workflowAction; setWorkflowAction(null); if (current) void action(current); }} />
       <DetailHeader backHref={`/modules/${module}`} backLabel={`Back to ${title}`} eyebrow={`${title} · ${record.number}`} title={record.title} description={`Created ${formatDate(record.createdAt)}${record.vendor?.name ? ` · ${record.vendor.name}` : ''}`} status={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
       {sourcing && (bidsError || messagesError || evaluationError) && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span>Some sourcing information could not load: {[bidsError, messagesError, evaluationError].filter(Boolean).join('; ')}</span><Button type="button" variant="outline" size="sm" onClick={() => setSourcingRetryKey(value => value + 1)}>Retry details</Button></div>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
@@ -372,7 +374,7 @@ export function RecordDetail({
           <div className="mb-5 flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-teal-700">Next steps</p><h2 className="mt-1 text-lg font-semibold tracking-tight">Workflow</h2></div><span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-teal-800">Actions</span></div>
           <div className="mt-5 space-y-3">
             {maySubmit && (
-              <Button className="w-full" disabled={busy} onClick={() => action('submit')}>
+              <Button className="w-full" disabled={busy} onClick={() => setWorkflowAction('submit')}>
                 Submit for approval
               </Button>
             )}
@@ -409,7 +411,7 @@ export function RecordDetail({
               </>
             )}
             {mayPublish && (
-                  <Button className="w-full" disabled={busy} onClick={() => action('publish')}>
+                  <Button className="w-full" disabled={busy} onClick={() => setWorkflowAction('publish')}>
                 Publish opportunity
               </Button>
             )}
@@ -425,7 +427,7 @@ export function RecordDetail({
               </Button>
             )}
             {mayRegister && (
-              <Button className="w-full" disabled={busy} onClick={() => action('register')}>
+              <Button className="w-full" disabled={busy} onClick={() => setWorkflowAction('register')}>
                 Register for tender
               </Button>
             )}

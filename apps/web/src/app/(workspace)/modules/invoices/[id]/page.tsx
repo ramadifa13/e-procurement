@@ -51,6 +51,7 @@ export default function InvoicePage() {
   const [busy, setBusy] = useState(false);
   const [paymentReference, setPaymentReference] = useState('');
   const [confirmPaid, setConfirmPaid] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'verify' | 'approve' | null>(null);
 
   async function loadPage() {
     setError('');
@@ -92,6 +93,7 @@ export default function InvoicePage() {
         body: kind === 'paid' ? JSON.stringify({ paymentReference: reference }) : undefined,
       });
       setConfirmPaid(false);
+      setPendingAction(null);
       toast.success('Invoice updated');
       await reloadInvoice();
     } catch (cause) {
@@ -177,8 +179,8 @@ export default function InvoicePage() {
             <CardDescription>Available actions depend on your role and the current invoice state.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-5">
-            {canVerify && <Button className="w-full" disabled={busy} onClick={() => void action('verify')}>{busy ? 'Verifying invoice…' : 'Verify three-way match'}</Button>}
-            {canApprove && <Button className="w-full" disabled={busy} onClick={() => void action('approve')}>{busy ? 'Approving invoice…' : 'Approve invoice'}</Button>}
+            {canVerify && <Button className="w-full" disabled={busy} onClick={() => setPendingAction('verify')}>{busy ? 'Verifying invoice…' : 'Verify three-way match'}</Button>}
+            {canApprove && <Button className="w-full" disabled={busy} onClick={() => setPendingAction('approve')}>{busy ? 'Approving invoice…' : 'Approve invoice'}</Button>}
             {canMarkPaid && <Button className="w-full" disabled={busy} onClick={() => setConfirmPaid(true)}>Mark as paid</Button>}
             {!canVerify && !canApprove && !canMarkPaid && <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-600">No action is available for your role at this stage. The invoice remains visible for review.</p>}
           </CardContent>
@@ -208,6 +210,7 @@ export default function InvoicePage() {
         <DocumentPanel target={{ invoiceId: id }} editable={!!purpose} purpose={purpose} />
       </div>
 
+      <ConfirmationDialog open={Boolean(pendingAction)} title={pendingAction === 'verify' ? 'Verify this invoice?' : 'Approve this invoice?'} description={pendingAction === 'verify' ? 'Confirm that the purchase order, accepted receipt, and invoice match.' : 'The invoice will advance to the payment stage and the decision will be audited.'} confirmLabel={pendingAction === 'verify' ? 'Verify invoice' : 'Approve invoice'} busy={busy} onCancel={() => setPendingAction(null)} onConfirm={() => { if (pendingAction) void action(pendingAction); }} />
       <ConfirmationDialog
         open={confirmPaid}
         title="Mark invoice as paid?"
