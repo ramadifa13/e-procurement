@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table';
+import { Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -20,6 +22,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 
 type Profile = { id: string; name: string; email: string; role: string; active: boolean };
 type Audit = { id: string; action: string; entity: string; entityId: string; createdAt: string };
@@ -80,4 +83,14 @@ export default function AdminPage() {
 }
 
 function AuditPanel({ audit }: { audit: Audit[] }) { return <Card className="overflow-hidden"><div className="border-b border-slate-100 p-5"><h2 className="text-lg font-semibold">Recent audit activity</h2><p className="mt-1 text-sm text-slate-500">Administrative actions recorded for accountability.</p></div>{audit.length === 0 ? <p className="p-5 text-sm text-slate-500">No audit activity is available.</p> : <ul className="divide-y divide-slate-100">{audit.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 p-4 text-sm"><span className="font-medium text-slate-800">{item.action} · {item.entity}</span><time className="text-xs text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ul>}</Card>; }
-function Resource({ title, href, action, columns, rows, onEdit }: { title: string; href?: string; action?: string; columns: string[]; rows: string[][]; onEdit?: (index: number) => void }) { return <Card className="overflow-hidden"><div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5"><h2 className="text-lg font-semibold">{title}</h2>{href && <Button asChild variant="outline" size="sm"><Link href={href}>{action}</Link></Button>}</div><div className="overflow-x-auto"><Table><TableHeader><TableRow className="hover:bg-transparent">{columns.map(column => <TableHead key={column}>{column}</TableHead>)}{onEdit && <TableHead>Action</TableHead>}</TableRow></TableHeader><TableBody>{rows.length === 0 ? <TableRow><TableCell colSpan={columns.length + (onEdit ? 1 : 0)} className="text-slate-500">No records yet.</TableCell></TableRow> : rows.map((row, index) => <TableRow key={index}>{row.map((cell, i) => <TableCell key={i}>{cell}</TableCell>)}{onEdit && <TableCell><Button type="button" variant="ghost" size="sm" onClick={() => onEdit(index)}>Edit</Button></TableCell>}</TableRow>)}</TableBody></Table></div></Card>; }
+function Resource({ title, href, action, columns, rows, onEdit }: { title: string; href?: string; action?: string; columns: string[]; rows: string[][]; onEdit?: (index: number) => void }) {
+  const [search, setSearch] = useState('');
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const tableColumns = useMemo<ColumnDef<string[]>[]>(() => {
+    const result: ColumnDef<string[]>[] = columns.map((label, index) => ({ id: `value-${index}`, accessorFn: row => row[index] ?? '', header: label }));
+    if (onEdit) result.push({ id: 'actions', header: 'Action', enableSorting: false, enableGlobalFilter: false, cell: context => <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(context.row.index)}>Edit</Button> });
+    return result;
+  }, [columns, onEdit]);
+  const table = useReactTable({ data: rows, columns: tableColumns, state: { sorting, globalFilter: search }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(), initialState: { pagination: { pageSize: 8 } } });
+  return <Card className="overflow-hidden"><div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5"><h2 className="text-lg font-semibold">{title}</h2>{href && <Button asChild variant="outline" size="sm"><Link href={href}>{action}</Link></Button>}</div><div className="border-b border-slate-100 p-3 sm:p-4"><label className="relative block"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><Input aria-label={`Search ${title.toLowerCase()}`} className="bg-white pl-9" placeholder={`Search ${title.toLowerCase()}…`} value={search} onChange={event => { setSearch(event.target.value); table.setPageIndex(0); }} /></label></div>{table.getFilteredRowModel().rows.length === 0 ? <p className="p-5 text-sm text-slate-500">{rows.length ? 'No records match this search.' : 'No records yet.'}</p> : <div className="overflow-x-auto"><Table className="min-w-[480px]"><TableHeader>{table.getHeaderGroups().map(group => <TableRow key={group.id}>{group.headers.map(header => <TableHead key={header.id}><button type="button" disabled={!header.column.getCanSort()} onClick={header.column.getToggleSortingHandler()} className="inline-flex items-center gap-1 disabled:cursor-default">{flexRender(header.column.columnDef.header, header.getContext())}{header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ''}</button></TableHead>)}</TableRow>)}</TableHeader><TableBody>{table.getRowModel().rows.map(row => <TableRow key={row.id}>{row.getVisibleCells().map(cell => <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>)}</TableRow>)}</TableBody></Table></div>}<div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 p-3 text-xs text-slate-500 sm:p-4"><span>{table.getFilteredRowModel().rows.length} records · Page {table.getState().pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}</span><Pagination className="mx-0 w-auto"><PaginationContent><PaginationItem><PaginationPrevious disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()} /></PaginationItem><PaginationItem><PaginationNext disabled={!table.getCanNextPage()} onClick={() => table.nextPage()} /></PaginationItem></PaginationContent></Pagination></div></Card>;
+}
