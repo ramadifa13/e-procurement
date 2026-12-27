@@ -162,7 +162,7 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 - [~] Design tokens cover semantic color, status, radius, border, elevation, focus, and reduced motion. Typography and spacing use shared conventions but are not yet normalized across all screens.
 - [~] Added reusable button, input, textarea, label/form-field, select, multi-select, checkbox, radio, switch, combobox/autocomplete, date/date-range, and file dropzone components. Some complex forms still use legacy controls; upload progress is exposed as a component state but not all upload workflows use it.
 - [~] Added page header, breadcrumb, tabs, dropdown menu, command, dialog/alert-dialog, sheet, tooltip, table, pagination, card, badge, skeleton, alert, empty state, and confirmation primitives. Not all are adopted across all routes yet.
-- [~] Shared document panel now uses the dropzone and shared date/select controls; record details expose a reusable approval/action area and history. Reusable line-item editing, eligible-vendor selection, and bid comparison/scoring components are now in source; final adoption and review remain open.
+- [~] Shared document panel now groups private file metadata, verification state, upload controls, and errors into a responsive section, using the shared dropzone/date/select controls. Record details expose a reusable approval/action area and history. Reusable line-item editing, eligible-vendor selection, and bid comparison/scoring components are now in source; final adoption and review remain open.
 
 ### D. Pages to redesign and review
 
