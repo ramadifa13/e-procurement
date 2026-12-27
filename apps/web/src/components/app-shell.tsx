@@ -152,11 +152,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={`min-h-screen transition-[padding] ${collapsed ? 'lg:pl-20' : 'lg:pl-72'}`}>
       <aside id="workspace-sidebar" aria-label="Workspace navigation" className={`${open ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 w-[288px] ${collapsed ? 'lg:w-[76px]' : 'lg:w-[288px]'} overflow-y-auto border-r border-slate-200/80 bg-white px-3 py-5 text-slate-600 shadow-[8px_0_32px_-26px_rgba(15,23,42,.3)] transition-all duration-300 lg:translate-x-0`}>
-        <div className="flex items-center justify-between px-3">
+        <div className={`flex items-center justify-between px-3 ${collapsed ? 'lg:flex-col lg:gap-2 lg:px-0' : ''}`}>
           <Link href="/dashboard" className={`flex items-center gap-3 text-base font-bold text-slate-900 ${collapsed ? 'lg:justify-center' : ''}`} title="E-Procurement">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-teal-500 via-teal-600 to-cyan-700 text-sm font-black text-white shadow-lg shadow-teal-700/20">EP</span><span className={collapsed ? 'lg:hidden' : ''}>E-Procurement<span className="block text-[10px] font-medium uppercase tracking-[.18em] text-slate-400">Workspace</span></span>
           </Link>
-          <Button type="button" variant="ghost" size="icon" className="hidden h-9 w-9 text-slate-400 hover:text-slate-800 lg:inline-flex" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</Button>
+          <Button type="button" variant="ghost" size="icon" className="hidden h-9 w-9 shrink-0 text-slate-400 hover:text-slate-800 lg:inline-flex" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</Button>
           <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-slate-400 lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu" title="Close menu">
             <X />
           </Button>
