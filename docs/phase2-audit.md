@@ -5,7 +5,7 @@ This report records what has been inspected and what remains unverified. The act
 ## Scope and evidence
 
 - Source inventory: 36 App Router `page.tsx` files, shared workspace navigation, dialogs, forms, lists and API helpers, plus the backend endpoints serving their selectors.
-- Deployment: `2030898`, `5507965`, `9d38109`, `b5020ab` and `d8aa4dc` reached Vercel READY. The invoice/catalog follow-up `8344c28` was still BUILDING at the latest check.
+- Deployment: `2030898`, `5507965`, `9d38109`, `b5020ab`, `d8aa4dc`, `8344c28`, `0a44ba2`, `ac33e6b`, `22eab44` and `b9c12d3` reached Vercel READY. The source-selector cancellation batch and later revisions await their own automatic deployment result.
 - Runtime aggregation over seven days returned one historical `@nestjs/core` module error group from an older deployment. This does not establish error-free behavior on the current revision.
 - Interactive/visual audit: blocked before navigation because the cloud browser returned `gaas-browser node_repl sandbox cannot be disabled`. No click, role, mobile or visual regression result is claimed.
 

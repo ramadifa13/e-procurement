@@ -25,7 +25,9 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   if (!data.session) throw new Error('Please sign in');
   const method = (options?.method ?? 'GET').toUpperCase();
   const timeout = AbortSignal.timeout(method === 'GET' ? 20_000 : 30_000);
-  const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  const signal = options?.signal && typeof AbortSignal.any === 'function'
+    ? AbortSignal.any([options.signal, timeout])
+    : options?.signal ?? timeout;
   const timeoutMessage = method === 'GET'
     ? 'The request took too long. Please try again.'
     : 'The request timed out. Its result may be unknown; refresh the page before retrying.';
