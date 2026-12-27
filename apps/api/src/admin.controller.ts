@@ -188,7 +188,7 @@ export class AdminController {
   @Get('items')
   items(@Req() request: AuthRequest) {
     if (!['SUPER_ADMIN', 'REQUESTER', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
-    return prisma.catalogItem.findMany({ where: request.profile.role === 'SUPER_ADMIN' || request.profile.role === 'AUDITOR' ? {} : { active: true }, include: { category: { select: { name: true } } }, orderBy: { code: 'asc' }, take: 500 });
+    return prisma.catalogItem.findMany({ where: request.profile.role === 'SUPER_ADMIN' || request.profile.role === 'AUDITOR' ? {} : { active: true }, include: { category: { select: { name: true } } }, orderBy: [{ code: 'asc' }, { id: 'asc' }] });
   }
 
   @Post('items')

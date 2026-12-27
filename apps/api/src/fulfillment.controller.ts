@@ -96,7 +96,7 @@ export class FulfillmentController {
   @Get('invoices')
   invoices(@Req() request: AuthRequest) {
     if (!can(request.profile.role, 'invoices', 'read')) throw new ForbiddenException();
-    return prisma.invoice.findMany({ where: request.profile.role === 'VENDOR' ? { record: { vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : {}, include: { record: { select: { number: true, title: true, vendorId: true } } }, orderBy: { createdAt: 'desc' }, take: 100 });
+    return prisma.invoice.findMany({ where: request.profile.role === 'VENDOR' ? { record: { vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : {}, include: { record: { select: { number: true, title: true, vendorId: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
   }
 
   @Post('invoices')

@@ -21,6 +21,7 @@ This report records what has been inspected and what remains unverified. The act
 | Downloads | Blob URL was revoked immediately after a detached link click | `9d38109`: attach link and delay URL release | Browser download behavior |
 | Notifications | Header badge counted only the first 50 rows; search and pagination covered only those rows | Current source batch: dedicated unread count and server-side search, filter, sort and pagination | Vercel build, role and high-volume interaction |
 | Audit history | Administration searched only the latest 100 audit events and loaded them with unrelated admin resources | Current source batch: independently loaded server-side search, date sort and pagination over all audit events | Vercel build, auditor/admin role and high-volume interaction |
+| Invoices and item catalog | API silently stopped after 100 invoices or 500 catalog items while the UI presented those lists as complete | Current source batch: remove the hard caps and add stable ordering | Vercel build and large-data performance |
 
 ## Open audit work
 
