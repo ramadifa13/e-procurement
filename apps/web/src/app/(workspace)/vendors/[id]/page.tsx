@@ -42,6 +42,8 @@ export default function VendorDetailPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<VendorHistory[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
   const [confirmation, setConfirmation] = useState<{
     title: string;
     description: string;
@@ -57,22 +59,40 @@ export default function VendorDetailPage() {
     setError('');
   }
 
+  async function reloadHistory() {
+    if (!id) return;
+    setHistoryLoading(true);
+    try {
+      setHistory(await api<VendorHistory[]>(`/operations/vendors/${id}/history`));
+      setHistoryError('');
+    } catch (cause) {
+      setHistoryError(cause instanceof Error ? cause.message : 'Unable to load vendor history');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (!id) return;
+    let active = true;
     void Promise.all([
       api<Vendor>(`/operations/vendors/${id}`),
       api<Category[]>('/operations/categories'),
       api<{ role: string }>('/operations/me'),
-      api<VendorHistory[]>(`/operations/vendors/${id}/history`),
     ])
-      .then(([vendorResult, categoryResult, profile, historyResult]) => {
+      .then(([vendorResult, categoryResult, profile]) => {
+        if (!active) return;
         setVendor(vendorResult);
         setCategoryIds(vendorResult.categories.map((item) => item.categoryId));
         setCategories(categoryResult);
         setRole(profile.role);
-        setHistory(historyResult);
       })
-      .catch((cause) => setError(cause.message));
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load vendor'); });
+    void api<VendorHistory[]>(`/operations/vendors/${id}/history`)
+      .then((items) => { if (active) { setHistory(items); setHistoryError(''); } })
+      .catch((cause) => { if (active) setHistoryError(cause instanceof Error ? cause.message : 'Unable to load vendor history'); })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
   }, [id]);
 
   async function update(changes: Record<string, unknown>, message: string) {
@@ -84,6 +104,7 @@ export default function VendorDetailPage() {
         body: JSON.stringify({ categoryIds, reviewNote: reviewNote || undefined, ...changes }),
       });
       await reload();
+      void reloadHistory();
       setReviewNote('');
       toast.success(message);
     } catch (cause) {
@@ -219,7 +240,7 @@ export default function VendorDetailPage() {
       </Card>
       <Card className="mt-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Vendor history</h2>
-        {history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ol>}
+        {historyLoading ? <div className="skeleton mt-4 h-16" role="status" aria-label="Loading vendor history" /> : historyError ? <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-rose-700" role="alert"><span>{historyError}</span><Button type="button" variant="outline" size="sm" onClick={() => void reloadHistory()}>Retry history</Button></div> : history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ol>}
       </Card>
     </>
   );
