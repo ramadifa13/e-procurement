@@ -62,6 +62,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   >({});
   const [error, setError] = useState('');
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -278,12 +280,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         description="Your current session will be closed and you will return to the sign-in page."
         confirmLabel="Sign out"
         danger
-        onCancel={() => setSignOutOpen(false)}
+        busy={signingOut}
+        onCancel={() => { setSignOutOpen(false); setSignOutError(''); }}
         onConfirm={async () => {
-          await supabase().auth.signOut();
-          router.replace('/login');
+          setSigningOut(true);
+          setSignOutError('');
+          try {
+            const { error } = await supabase().auth.signOut();
+            if (error) throw error;
+            window.location.assign('/login');
+          } catch (cause) {
+            setSignOutError(cause instanceof Error ? cause.message : 'Unable to sign out. Please try again.');
+            setSigningOut(false);
+          }
         }}
-      />
+      >{signOutError && <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{signOutError}</p>}</ConfirmationDialog>
     </div>
   );
 }
