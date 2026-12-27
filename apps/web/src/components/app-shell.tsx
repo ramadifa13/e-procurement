@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     if (!ready) return;
-    const refresh = () => void api<{ readAt: string | null }[]>('/operations/notifications').then(items => setUnreadNotifications(items.filter(item => !item.readAt).length)).catch(() => setUnreadNotifications(0));
+    const refresh = () => void api<{ count: number }>('/operations/notifications/unread-count').then(result => setUnreadNotifications(result.count)).catch(() => setUnreadNotifications(0));
     refresh();
     window.addEventListener('notifications:changed', refresh);
     return () => window.removeEventListener('notifications:changed', refresh);

@@ -117,7 +117,27 @@ export class OperationsController {
   }
 
   @Get('notifications')
-  notifications(@Req() request: AuthRequest) { return prisma.notification.findMany({ where: { userId: request.profile.id }, orderBy: { createdAt: 'desc' }, take: 50 }); }
+  async notifications(@Req() request: AuthRequest, @Query() query: { page?: string; pageSize?: string; search?: string; status?: string; sort?: string }) {
+    const page = query.page === undefined ? 1 : Number(query.page);
+    const pageSize = query.pageSize === undefined ? 10 : Number(query.pageSize);
+    if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) throw new BadRequestException('Invalid pagination');
+    if (query.status && !['all', 'READ', 'UNREAD'].includes(query.status)) throw new BadRequestException('Invalid notification status');
+    if (query.sort && !['newest', 'oldest', 'title'].includes(query.sort)) throw new BadRequestException('Invalid notification sort');
+    const search = query.search?.trim().slice(0, 200);
+    const where: Prisma.NotificationWhereInput = {
+      userId: request.profile.id,
+      ...(query.status === 'READ' ? { readAt: { not: null } } : query.status === 'UNREAD' ? { readAt: null } : {}),
+      ...(search ? { OR: [{ title: { contains: search, mode: Prisma.QueryMode.insensitive } }, { message: { contains: search, mode: Prisma.QueryMode.insensitive } }] } : {}),
+    };
+    const orderBy: Prisma.NotificationOrderByWithRelationInput[] = query.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }] : [{ createdAt: query.sort === 'oldest' ? 'asc' : 'desc' }, { id: 'asc' }];
+    const [items, total, unreadCount] = await prisma.$transaction([prisma.notification.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize }), prisma.notification.count({ where }), prisma.notification.count({ where: { userId: request.profile.id, readAt: null } })]);
+    return { items, total, unreadCount, page, pageSize };
+  }
+
+  @Get('notifications/unread-count')
+  async unreadNotificationCount(@Req() request: AuthRequest) {
+    return { count: await prisma.notification.count({ where: { userId: request.profile.id, readAt: null } }) };
+  }
 
   @Patch('notifications/:id/read')
   notificationRead(@Req() request: AuthRequest, @Param('id') id: string) { return prisma.notification.update({ where: { id, userId: request.profile.id }, data: { readAt: new Date() } }); }
