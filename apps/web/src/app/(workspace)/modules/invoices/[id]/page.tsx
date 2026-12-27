@@ -55,6 +55,8 @@ export default function InvoicePage() {
 
   async function loadPage() {
     setError('');
+    setInvoice(null);
+    setRole('');
     try {
       const [invoiceResult, profile] = await Promise.all([
         api<Invoice>(`/fulfillment/invoices/${id}`),
