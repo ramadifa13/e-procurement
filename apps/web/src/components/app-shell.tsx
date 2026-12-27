@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [router]);
+  }, []);
   useEffect(() => {
     if (!ready) return;
     const refresh = () => void api<{ readAt: string | null }[]>('/operations/notifications').then(items => setUnreadNotifications(items.filter(item => !item.readAt).length)).catch(() => setUnreadNotifications(0));
