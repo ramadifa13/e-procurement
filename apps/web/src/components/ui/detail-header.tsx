@@ -30,13 +30,13 @@ export function DetailHeader({
           <ArrowLeft size={16} aria-hidden="true" />
           {backLabel}
         </a>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[.2em] text-teal-700 sm:text-[11px]">{eyebrow}</p>
             <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{title}</h1>
             {description && <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-500 sm:text-[15px]">{description}</p>}
           </div>
-          {(status || actions) && <div className="flex shrink-0 flex-wrap items-center gap-2">{status}{actions}</div>}
+          {(status || actions) && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 lg:justify-end">{status}{actions}</div>}
         </div>
       </div>
     </section>

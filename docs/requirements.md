@@ -150,8 +150,8 @@ The user subsequently removed GitHub Actions, unit test execution, and Playwrigh
 
 ### B. First Phase 2 implementation task — Vercel Analytics
 
-- [~] Added `@vercel/analytics` and one App Router root-layout import/render. Deployment and live visit data are still pending for this source revision.
-- [~] Vercel Web Analytics is enabled for the project. A deployed visit appearing in the dashboard has not yet been verified.
+- [x] Added `@vercel/analytics` and one App Router root-layout import/render; production builds reached READY and Vercel Web Analytics reports live visits.
+- [x] Vercel Web Analytics is enabled for the project. The Vercel pageview query for 25–28 December 2026 returned 2 visitors and 105 pageviews (read-only connector result, checked after `15d59ec`).
 
 ### C. Design system, shadcn/ui, and reusable components
 
@@ -246,6 +246,7 @@ Record: source batch, commit SHA, environment/URL, Vercel build and migration re
 - Administration and missing-route source review: administration waits for its role-scoped data set before rendering controls; an incomplete load shows a retryable error instead of empty editable tables. A workspace 404 page now provides a dashboard return action. The `5023b01` Vercel production build reached READY; `8dd7e88` was still BUILDING at the latest check. Neither build proves authenticated interactions or desktop/tablet/mobile visual quality.
 - Workspace navigation source follow-up: logo, breadcrumb, notification entry, and navigation-search results now use native document navigation, consistent with sidebar and detail links. This removes the remaining AppShell client-route transitions that could carry a stale overlay into the next page; deployed click testing is still required to prove the freeze report is resolved.
 - Reporting accessibility follow-up: the spend-trend chart now has a readable value table, a meaningful empty state, and higher-contrast axis labels. Shared empty states no longer render an empty decorative icon when no icon was provided. Source review is complete for these controls; screen-reader, responsive, and deployed interaction checks remain open.
+- Shared header layout follow-up: page and detail headers now keep their actions below the heading until desktop width and allow long titles/actions to wrap within the viewport. Mobile/tablet visual inspection remains pending because the cloud browser did not initialize.
 
 - Latest user scope change: stop GitHub Actions, unit test execution, and Playwright E2E execution; focus on completing source functionality. `.github/workflows/ci.yml` is removed in the current source batch. Historical test results below remain historical only.
 - RFQ detail incident: Vercel runtime logs for `/api/records/rfqs/525e4a72-6cf0-4722-98ed-a4e570a46e51` showed Prisma `P2022` because `Receipt.returned` was missing. On the user-confirmed isolated Supabase test project, remote `prisma migrate status` found three pending migrations; remote `prisma migrate deploy` applied `20261226010000_receipt_returns`, `20261226020000_receipt_certificate`, and `20261226030000_receipt_delivery_tracking`. A subsequent authenticated, read-only GET to that exact deployed RFQ API returned HTTP 200. Migration credentials were not recorded in the repository.
