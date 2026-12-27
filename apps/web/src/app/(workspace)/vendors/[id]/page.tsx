@@ -42,7 +42,10 @@ export default function VendorDetailPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<VendorHistory[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPage, setHistoryPage] = useState(1);
   const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyMoreBusy, setHistoryMoreBusy] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [confirmation, setConfirmation] = useState<{
     title: string;
@@ -63,12 +66,31 @@ export default function VendorDetailPage() {
     if (!id) return;
     setHistoryLoading(true);
     try {
-      setHistory(await api<VendorHistory[]>(`/operations/vendors/${id}/history`));
+      const result = await api<{ items: VendorHistory[]; total: number }>(`/operations/vendors/${id}/history?page=1`);
+      setHistory(result.items);
+      setHistoryTotal(result.total);
+      setHistoryPage(1);
       setHistoryError('');
     } catch (cause) {
       setHistoryError(cause instanceof Error ? cause.message : 'Unable to load vendor history');
     } finally {
       setHistoryLoading(false);
+    }
+  }
+
+  async function loadMoreHistory() {
+    if (!id || historyMoreBusy) return;
+    setHistoryMoreBusy(true);
+    try {
+      const page = historyPage + 1;
+      const result = await api<{ items: VendorHistory[]; total: number }>(`/operations/vendors/${id}/history?page=${page}`);
+      setHistory(current => [...current, ...result.items.filter(item => !current.some(existing => existing.id === item.id))]);
+      setHistoryTotal(result.total);
+      setHistoryPage(page);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Unable to load older history');
+    } finally {
+      setHistoryMoreBusy(false);
     }
   }
 
@@ -79,6 +101,8 @@ export default function VendorDetailPage() {
     setVendor(null);
     setRole('');
     setHistory([]);
+    setHistoryTotal(0);
+    setHistoryPage(1);
     setHistoryError('');
     setHistoryLoading(true);
     void Promise.all([
@@ -94,8 +118,8 @@ export default function VendorDetailPage() {
         setRole(profile.role);
       })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load vendor'); });
-    void api<VendorHistory[]>(`/operations/vendors/${id}/history`)
-      .then((items) => { if (active) { setHistory(items); setHistoryError(''); } })
+    void api<{ items: VendorHistory[]; total: number }>(`/operations/vendors/${id}/history?page=1`)
+      .then((result) => { if (active) { setHistory(result.items); setHistoryTotal(result.total); setHistoryPage(1); setHistoryError(''); } })
       .catch((cause) => { if (active) setHistoryError(cause instanceof Error ? cause.message : 'Unable to load vendor history'); })
       .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
@@ -247,6 +271,7 @@ export default function VendorDetailPage() {
       <Card className="mt-4 p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Vendor history</h2>
         {historyLoading ? <div className="skeleton mt-4 h-16" role="status" aria-label="Loading vendor history" /> : historyError ? <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-rose-700" role="alert"><span>{historyError}</span><Button type="button" variant="outline" size="sm" onClick={() => void reloadHistory()}>Retry history</Button></div> : history.length === 0 ? <p className="mt-4 text-sm text-slate-500">No audit history yet.</p> : <ol className="mt-4 divide-y">{history.map(item => <li key={item.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span className="font-medium">{item.action.replaceAll('_', ' ')}</span><time className="text-slate-500">{formatDateTime(item.createdAt)}</time></li>)}</ol>}
+        {!historyLoading && !historyError && history.length > 0 && historyPage * 100 < historyTotal && <Button type="button" variant="outline" size="sm" className="mt-4" disabled={historyMoreBusy} onClick={() => void loadMoreHistory()}>{historyMoreBusy ? 'Loading…' : 'Load older history'}</Button>}
       </Card>
     </>
   );

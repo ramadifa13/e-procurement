@@ -52,8 +52,22 @@ export class RecordsService {
     const record = await prisma.procurementRecord.findFirst({ where: { AND: [this.scope(profile, module), { id }] }, include: { lines: true, vendor: profile.role === 'VENDOR' && !['orders', 'contracts'].includes(module) ? false : { select: { name: true } }, approvals: profile.role === 'VENDOR' ? false : true, children: profile.role === 'VENDOR' ? false : { where: { type: 'orders' }, select: { id: true, number: true } }, invitations: profile.role === 'VENDOR' ? { where: { vendorId: profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : { include: { vendor: true } } } });
     if (!record) throw new NotFoundException();
     if (profile.role === 'VENDOR') return ['rfqs', 'tenders'].includes(module) ? { ...record, vendorId: record.vendorId === profile.vendorId ? record.vendorId : null } : record;
-    const history = await prisma.auditLog.findMany({ where: { entity: module, entityId: id }, orderBy: { createdAt: 'desc' }, take: 100 });
+    const history = await prisma.auditLog.findMany({ where: { entity: module, entityId: id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 100 });
     return { ...record, history };
+  }
+
+  async history(profile: UserProfile, module: ModuleName, id: string, rawPage?: string) {
+    if (profile.role === 'VENDOR') throw new NotFoundException();
+    const page = rawPage === undefined ? 1 : Number(rawPage);
+    if (!Number.isSafeInteger(page) || page < 1) throw new BadRequestException('Invalid history page');
+    const record = await prisma.procurementRecord.findFirst({ where: { AND: [this.scope(profile, module), { id }] }, select: { id: true } });
+    if (!record) throw new NotFoundException();
+    const where = { entity: module, entityId: id };
+    const [items, total] = await prisma.$transaction([
+      prisma.auditLog.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 100, take: 100 }),
+      prisma.auditLog.count({ where }),
+    ]);
+    return { items, total, page };
   }
 
   async create(profile: UserProfile, module: ModuleName, body: unknown) {

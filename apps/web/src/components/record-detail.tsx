@@ -68,6 +68,9 @@ export function RecordDetail({
   title: string;
 }) {
   const [record, setRecord] = useState<RecordData | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState<number | null>(null);
+  const [historyBusy, setHistoryBusy] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [bids, setBids] = useState<Bid[]>([]);
   const [evaluation, setEvaluation] = useState<{ id: string; status: string } | null>(null);
@@ -101,14 +104,39 @@ export function RecordDetail({
   const sourcing = module === 'rfqs' || module === 'tenders';
   const reload = () =>
     api<RecordData>(`/records/${module}/${id}`)
-      .then(setRecord)
+      .then(result => { setRecord(result); setHistoryPage(1); setHistoryTotal(null); })
       .catch((e) => setError(e.message));
 
+  async function loadMoreHistory() {
+    if (historyBusy) return;
+    setHistoryBusy(true);
+    try {
+      const page = historyPage + 1;
+      const result = await api<{ items: HistoryEntry[]; total: number }>(`/records/${module}/${id}/history?page=${page}`);
+      setRecord(current => current ? { ...current, history: [...(current.history ?? []), ...result.items.filter(item => !current.history?.some(existing => existing.id === item.id))] } : current);
+      setHistoryPage(page);
+      setHistoryTotal(result.total);
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Unable to load older history');
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
+
   useEffect(() => {
-    void reload();
+    let active = true;
+    setRecord(null);
+    setProfile(null);
+    setError('');
+    setHistoryPage(1);
+    setHistoryTotal(null);
+    void api<RecordData>(`/records/${module}/${id}`)
+      .then(result => { if (active) setRecord(result); })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load record'); });
     void api<Profile>('/operations/me')
-      .then(setProfile)
-      .catch((e) => setError(e.message));
+      .then(result => { if (active) setProfile(result); })
+      .catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load profile'); });
+    return () => { active = false; };
   }, [module, id]);
   useEffect(() => {
     if (sourcing && profile) {
@@ -336,7 +364,7 @@ export function RecordDetail({
               </ul>
             </div>
           )}
-          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => { const before = entry.before as { version?: number } | null; const after = entry.after as { version?: number; reason?: string } | null; return <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span><span className="font-medium">{entry.action.replaceAll('_', ' ')}</span>{before?.version !== undefined && after?.version !== undefined && <span className="ml-2 text-xs text-slate-500">v{before.version} → v{after.version}</span>}{after?.reason && <span className="ml-2 text-slate-600">{after.reason}</span>}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>; })}</ol>}</section>}
+          {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => { const before = entry.before as { version?: number } | null; const after = entry.after as { version?: number; reason?: string } | null; return <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span><span className="font-medium">{entry.action.replaceAll('_', ' ')}</span>{before?.version !== undefined && after?.version !== undefined && <span className="ml-2 text-xs text-slate-500">v{before.version} → v{after.version}</span>}{after?.reason && <span className="ml-2 text-slate-600">{after.reason}</span>}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>; })}</ol>}{record.history.length >= 100 && (historyTotal === null || historyPage * 100 < historyTotal) && <Button type="button" variant="outline" size="sm" className="mt-4" disabled={historyBusy} onClick={() => void loadMoreHistory()}>{historyBusy ? 'Loading…' : 'Load older history'}</Button>}</section>}
           {sourcing && bidsLoading && <Skeleton className="mt-8 h-20" role="status" aria-label="Loading bids" />}
           {sourcing && !bidsLoading && bids.length > 0 && (
             <div className="mt-8">

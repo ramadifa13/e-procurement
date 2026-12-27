@@ -110,10 +110,17 @@ export class OperationsController {
   }
 
   @Get('vendors/:id/history')
-  async vendorHistory(@Req() request: AuthRequest, @Param('id') id: string) {
+  async vendorHistory(@Req() request: AuthRequest, @Param('id') id: string, @Query('page') rawPage?: string) {
     this.requireRole(request, ['PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'TENDER_COMMITTEE', 'MANAGEMENT', 'AUDITOR']);
     await prisma.vendor.findUniqueOrThrow({ where: { id }, select: { id: true } });
-    return prisma.auditLog.findMany({ where: { entity: 'vendor', entityId: id }, orderBy: { createdAt: 'desc' }, take: 100 });
+    const page = rawPage === undefined ? 1 : Number(rawPage);
+    if (!Number.isSafeInteger(page) || page < 1) throw new BadRequestException('Invalid history page');
+    const where = { entity: 'vendor', entityId: id };
+    const [items, total] = await prisma.$transaction([
+      prisma.auditLog.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 100, take: 100 }),
+      prisma.auditLog.count({ where }),
+    ]);
+    return { items, total, page };
   }
 
   @Get('notifications')

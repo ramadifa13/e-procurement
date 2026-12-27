@@ -29,6 +29,11 @@ export class RecordsController {
     return this.records.get(request.profile, this.check(request, module, 'read'), id);
   }
 
+  @Get(':module/:id/history')
+  history(@Req() request: AuthRequest, @Param('module') module: string, @Param('id') id: string, @Query('page') page?: string) {
+    return this.records.history(request.profile, this.check(request, module, 'read'), id, page);
+  }
+
   @Post(':module')
   create(@Req() request: AuthRequest, @Param('module') module: string, @Body() body: unknown) {
     return this.records.create(request.profile, this.check(request, module, 'write'), body);
