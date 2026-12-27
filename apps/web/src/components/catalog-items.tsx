@@ -11,7 +11,7 @@ import { Checkbox } from './ui/checkbox';
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { NativeSelect } from './ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 export type CatalogItem = { id: string; code: string; name: string; kind: 'GOODS' | 'SERVICE'; unit: string; categoryId: string; active: boolean; category: { name: string } };
 type Category = { id: string; name: string; kind: string };
@@ -40,9 +40,9 @@ export function CatalogItems({ items, categories, onChanged }: { items: CatalogI
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <FormField id="catalog-code" label="Code" required><Input id="catalog-code" value={draft?.code ?? ''} onChange={event => set('code', event.target.value.toUpperCase())} maxLength={40} required /></FormField>
         <FormField id="catalog-name" label="Name" required><Input id="catalog-name" value={draft?.name ?? ''} onChange={event => set('name', event.target.value)} maxLength={200} required /></FormField>
-        <FormField id="catalog-kind" label="Kind" required><NativeSelect id="catalog-kind" value={draft?.kind ?? 'GOODS'} onChange={event => setDraft(current => current ? { ...current, kind: event.target.value as Draft['kind'], categoryId: categories.find(category => category.kind === event.target.value)?.id ?? '' } : null)}><option value="GOODS">Goods</option><option value="SERVICE">Service</option></NativeSelect></FormField>
+        <FormField id="catalog-kind" label="Kind" required><Select value={draft?.kind ?? 'GOODS'} onValueChange={value => setDraft(current => current ? { ...current, kind: value as Draft['kind'], categoryId: categories.find(category => category.kind === value)?.id ?? '' } : null)}><SelectTrigger id="catalog-kind"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="GOODS">Goods</SelectItem><SelectItem value="SERVICE">Service</SelectItem></SelectContent></Select></FormField>
         <FormField id="catalog-unit" label="Unit" required><Input id="catalog-unit" value={draft?.unit ?? ''} onChange={event => set('unit', event.target.value)} maxLength={30} required /></FormField>
-        <FormField id="catalog-category" className="sm:col-span-2" label="Category" required><NativeSelect id="catalog-category" value={draft?.categoryId ?? ''} onChange={event => set('categoryId', event.target.value)} required><option value="">Select category</option>{matchingCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</NativeSelect></FormField>
+        <FormField id="catalog-category" className="sm:col-span-2" label="Category" required><Select value={draft?.categoryId || 'none'} onValueChange={value => set('categoryId', value === 'none' ? '' : value)} required><SelectTrigger id="catalog-category"><SelectValue placeholder="Select category" /></SelectTrigger><SelectContent><SelectItem value="none">Select category</SelectItem>{matchingCategories.map(category => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}</SelectContent></Select></FormField>
         <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><Checkbox checked={draft?.active ?? true} onCheckedChange={checked => set('active', checked === true)} />Active</label>
       </div>
     </ConfirmationDialog>

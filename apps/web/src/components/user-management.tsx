@@ -11,7 +11,7 @@ import { Card } from './ui/card';
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
-import { NativeSelect } from './ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 
 type User = { id: string; name: string; email: string; role: string; active: boolean; divisionId?: string | null };
 type Division = { id: string; name: string };
@@ -52,8 +52,8 @@ export function UserManagement({ users, divisions, onChanged }: { users: User[];
     <ConfirmationDialog open={Boolean(editing)} title="Edit user access" description="Changes to role and division take effect on the user's next API request." confirmLabel="Save changes" busy={busy} confirmDisabled={name.trim().length < 2 || (role === 'REQUESTER' && !divisionId)} onCancel={() => setEditing(null)} onConfirm={() => void save()}>
       <div className="mt-4 space-y-3">
         <FormField id="user-name" label="Name" required><Input id="user-name" value={name} onChange={event => setName(event.target.value)} minLength={2} required /></FormField>
-        <FormField id="user-role" label="Role" required><NativeSelect id="user-role" value={role} onChange={event => setRole(event.target.value)}>{staffRoles.map(item => <option key={item} value={item}>{item.replaceAll('_', ' ')}</option>)}</NativeSelect></FormField>
-        <FormField id="user-division" label="Division" required={role === 'REQUESTER'} hint={role === 'REQUESTER' ? 'Requesters must belong to a division.' : 'Optional for this role.'}><NativeSelect id="user-division" value={divisionId} onChange={event => setDivisionId(event.target.value)} required={role === 'REQUESTER'}><option value="">No division</option>{divisions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect></FormField>
+        <FormField id="user-role" label="Role" required><Select value={role} onValueChange={setRole}><SelectTrigger id="user-role"><SelectValue /></SelectTrigger><SelectContent>{staffRoles.map(item => <SelectItem key={item} value={item}>{item.replaceAll('_', ' ')}</SelectItem>)}</SelectContent></Select></FormField>
+        <FormField id="user-division" label="Division" required={role === 'REQUESTER'} hint={role === 'REQUESTER' ? 'Requesters must belong to a division.' : 'Optional for this role.'}><Select value={divisionId || 'none'} onValueChange={value => setDivisionId(value === 'none' ? '' : value)}><SelectTrigger id="user-division"><SelectValue placeholder="No division" /></SelectTrigger><SelectContent><SelectItem value="none">No division</SelectItem>{divisions.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></FormField>
       </div>
     </ConfirmationDialog>
     <Card className="mt-6 overflow-hidden">
