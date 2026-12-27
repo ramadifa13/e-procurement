@@ -24,7 +24,7 @@ export default function NewContractPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [retryKey, setRetryKey] = useState(0);
-  useEffect(() => { let active = true; setLoading(true); void apiAllRecordPages<Order>('/records/orders').then((result) => { if (active) { setOrders(result.filter((item) => ['APPROVED', 'ACTIVE'].includes(item.status))); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load purchase orders'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [retryKey]);
+  useEffect(() => { let active = true; const controller = new AbortController(); setLoading(true); void apiAllRecordPages<Order>('/records/orders', controller.signal).then((result) => { if (active) { setOrders(result.filter((item) => ['APPROVED', 'ACTIVE'].includes(item.status))); setLoadError(''); } }).catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load purchase orders'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; controller.abort(); }; }, [retryKey]);
   const selectedOrder = orders.find((order) => order.id === orderId);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

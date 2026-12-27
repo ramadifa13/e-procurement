@@ -26,6 +26,7 @@ This report records what has been inspected and what remains unverified. The act
 | Vendor detail navigation | Data and history from a previous vendor could remain visible until the next request completed | Current source batch: clear prior vendor, role, history and errors when the ID changes | Vercel build and navigation review |
 | Record and vendor timelines | Detail views stopped at the latest 100 audit entries without an older-entry action | Current source batch: scoped history endpoints and incremental older-entry loading | Vercel build, role scope and long-history interaction |
 | Shared record detail | Key-figure cards displayed "Not set" for fields irrelevant to a module, including the blank priority shown in the earlier RFQ screenshot | Current source batch: render amount, priority and schedule figures only when present | Vercel build and visual hierarchy review |
+| Paged selectors | The browser continued fetching every source-record page after leaving a creation form | Current source batch: abort remaining requests on unmount while retaining per-request timeouts | Vercel build and navigation under large data |
 
 ## Open audit work
 

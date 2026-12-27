@@ -24,7 +24,8 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
   const method = (options?.method ?? 'GET').toUpperCase();
-  const signal = options?.signal ?? AbortSignal.timeout(method === 'GET' ? 20_000 : 30_000);
+  const timeout = AbortSignal.timeout(method === 'GET' ? 20_000 : 30_000);
+  const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   const timeoutMessage = method === 'GET'
     ? 'The request took too long. Please try again.'
     : 'The request timed out. Its result may be unknown; refresh the page before retrying.';
@@ -62,13 +63,13 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   }
 }
 
-export async function apiAllRecordPages<T>(path: string): Promise<T[]> {
+export async function apiAllRecordPages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
   const records: T[] = [];
   let page = 1;
   let total = 0;
   do {
     const separator = path.includes('?') ? '&' : '?';
-    const result = await api<{ items: T[]; total: number }>(`${path}${separator}page=${page}&pageSize=100`);
+    const result = await api<{ items: T[]; total: number }>(`${path}${separator}page=${page}&pageSize=100`, { signal });
     records.push(...result.items);
     total = result.total;
     if (result.items.length === 0) break;

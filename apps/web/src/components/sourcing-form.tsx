@@ -48,9 +48,10 @@ export function SourcingForm({ module }: { module: Module }) {
   const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     void Promise.all([
-      apiAllRecordPages<Requisition>('/records/requisitions?status=APPROVED'),
+      apiAllRecordPages<Requisition>('/records/requisitions?status=APPROVED', controller.signal),
       api<Vendor[]>('/operations/vendors'),
     ])
       .then(([records, vendorRows]) => {
@@ -58,7 +59,7 @@ export function SourcingForm({ module }: { module: Module }) {
       })
       .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load sourcing options'); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; controller.abort(); };
   }, [retryKey]);
   const requisition = requisitions.find((item) => item.id === selected);
   const eligible = vendors.filter(
