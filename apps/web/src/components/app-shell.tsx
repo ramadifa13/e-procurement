@@ -283,13 +283,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onConfirm={async () => {
           setSigningOut(true);
           setSignOutError('');
+          let timeout: ReturnType<typeof setTimeout> | undefined;
           try {
-            const { error } = await supabase().auth.signOut();
+            const { error } = await Promise.race([
+              supabase().auth.signOut({ scope: 'local' }),
+              new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Sign out took too long. Please try again.')), 15000); }),
+            ]);
             if (error) throw error;
             window.location.assign('/login');
           } catch (cause) {
             setSignOutError(cause instanceof Error ? cause.message : 'Unable to sign out. Please try again.');
             setSigningOut(false);
+          } finally {
+            if (timeout) clearTimeout(timeout);
           }
         }}
       >{signOutError && <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{signOutError}</p>}</ConfirmationDialog>
