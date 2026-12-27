@@ -135,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6" role="status" aria-live="polite">
         <Card className="flex w-full max-w-sm flex-col items-center gap-4 p-10 text-center">
-          <span className="rounded-2xl bg-teal-50 p-4 text-teal-700"><LoaderCircle className="motion-safe:animate-spin" size={28} /></span>
+          <span className="rounded-2xl bg-teal-50 p-4 text-teal-700"><LoaderCircle className="workspace-loader-spin" size={28} /></span>
           <div><p className="font-semibold text-slate-800">Preparing your workspace</p><p className="mt-1 text-sm text-slate-500">Loading permissions and navigation…</p></div>
         </Card>
       </div>
