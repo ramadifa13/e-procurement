@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { DateField } from '@/components/ui/date-field';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -24,12 +25,13 @@ export default function EditPlanPage() {
   const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     Promise.all([api<Plan>(`/records/planning/${id}`), api<{ role: string }>('/operations/me')])
       .then(([item, profile]) => { setPlan(item); setAuthorized(['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role)); })
       .catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load plan'));
-  }, [id]);
+  }, [id, retryKey]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,7 +55,7 @@ export default function EditPlanPage() {
     finally { setBusy(false); }
   }
 
-  if (error && !plan) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (error && !plan) return <LoadError title="Plan could not load" message={error} backHref="/modules/planning" backLabel="Planning" onRetry={() => { setError(''); setRetryKey(value => value + 1); }} />;
   if (!plan) return <div className="skeleton h-52" role="status" aria-label="Loading plan" />;
   if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(plan.status)) return <Card className="p-6 text-slate-700">This plan is not editable. <Link className="text-teal-700 underline" href={`/modules/planning/${id}`}>View plan</Link></Card>;
 

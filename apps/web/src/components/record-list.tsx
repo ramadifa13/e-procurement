@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/format';
 import type { ModuleSlug } from '@/lib/modules';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
+import { LoadError } from './ui/load-error';
 import { Badge, type BadgeProps } from './ui/badge';
 import { Card } from './ui/card';
 import { EmptyState } from './ui/empty-state';
@@ -56,6 +57,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
   const [sort, setSort] = useState('created-desc');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   const [canWrite, setCanWrite] = useState(false);
   useEffect(() => {
     api<Record<string, { read: boolean; write: boolean }>>('/operations/capabilities')
@@ -84,7 +86,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
     return () => {
       active = false;
     };
-  }, [module, page, search, status, sort]);
+  }, [module, page, search, status, sort, retryKey]);
   const columns = useMemo<ColumnDef<RecordItem>[]>(() => [
     { accessorKey: 'number', header: 'Reference', cell: ({ row }) => <span className="font-semibold text-teal-800">{row.original.number}</span> },
     { accessorKey: 'title', header: 'Record', cell: ({ row }) => <div className="max-w-sm"><p className="truncate font-semibold text-slate-900">{row.original.title}</p><p className="mt-0.5 text-xs text-slate-400">Created {formatDateTime(row.original.createdAt)}</p></div> },
@@ -137,9 +139,7 @@ export function RecordList({ module, title }: { module: ModuleSlug; title: strin
             ))}
           </div>
         ) : error ? (
-          <div role="alert" className="m-4 rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
-            {error}
-          </div>
+          <LoadError title="Records could not load" message={error} onRetry={() => setRetryKey(value => value + 1)} />
         ) : items.length === 0 ? (
           <EmptyState icon={FileSearch2} title="No records found" description="Try changing the search or status filter to find what you need." action={(search || status) ? <Button variant="outline" size="sm" onClick={() => { setSearch(''); setStatus(''); setPage(1); }}>Clear filters</Button> : undefined} />
         ) : (

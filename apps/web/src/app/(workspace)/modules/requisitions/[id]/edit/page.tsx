@@ -14,6 +14,7 @@ import { LineItemEditor, type LineItemDraft } from '@/components/line-item-edito
 import { DateField } from '@/components/ui/date-field';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -32,6 +33,7 @@ export default function EditRequisitionPage() {
   const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
   const { register, handleSubmit, control, watch, reset, setValue } = useForm<Values>({ defaultValues: { title: '', description: '', priority: 'NORMAL', dueAt: '', lines: [] } });
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
 
@@ -43,7 +45,7 @@ export default function EditRequisitionPage() {
         setAuthorized(profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && item.ownerId === profile.id));
         reset({ title: item.title, description: item.description ?? '', priority: item.priority ?? 'NORMAL', dueAt: item.dueAt?.slice(0, 10) ?? '', lines: item.lines.map(line => ({ catalogItemId: catalogItems.some(entry => entry.id === line.catalogItemId) ? line.catalogItemId : undefined, description: line.description, unit: line.unit, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) })) });
       }).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load requisition'));
-  }, [id, reset]);
+  }, [id, reset, retryKey]);
 
   const lines = watch('lines') ?? [];
   const total = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unitPrice || 0) * (1 + Number(line.taxRate || 0) / 100) - Number(line.discount || 0), 0);
@@ -59,7 +61,7 @@ export default function EditRequisitionPage() {
     finally { setBusy(false); }
   }
 
-  if (error && !record) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (error && !record) return <LoadError title="Requisition could not load" message={error} backHref="/modules/requisitions" backLabel="Requisitions" onRetry={() => { setError(''); setRetryKey(value => value + 1); }} />;
   if (!record) return <div className="skeleton h-52" role="status" aria-label="Loading requisition" />;
   if (!authorized || !['DRAFT', 'REVISION_REQUIRED'].includes(record.status)) return <Card className="p-6 text-slate-700">This requisition is not editable. <Link className="text-teal-700 underline" href={`/modules/requisitions/${id}`}>View requisition</Link></Card>;
 
