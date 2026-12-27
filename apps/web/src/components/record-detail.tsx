@@ -13,7 +13,7 @@ import { TemplatePrint } from './template-print';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card } from './ui/card';
-import { PageHeader } from './ui/page-header';
+import { DetailHeader } from './ui/detail-header';
 import { Textarea } from './ui/textarea';
 import { Alert, AlertDescription } from './ui/alert';
 import { DateField } from './ui/date-field';
@@ -279,10 +279,7 @@ export function RecordDetail({
         {delegateCandidates.length === 0 && <p className="mt-2 text-sm text-slate-600">No other active user has this role.</p>}
       </ConfirmationDialog>
       <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { setAwardOpen(false); void action('award'); }} />
-      <section className="mb-6 rounded-3xl border border-teal-100 bg-gradient-to-br from-white via-white to-teal-50/70 p-4 shadow-sm sm:p-6">
-        <Link href={`/modules/${module}`} className="mb-4 inline-flex min-h-9 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-500 transition hover:bg-white hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">← Back to {title}</Link>
-        <PageHeader className="mb-0" eyebrow={`${title} · ${record.number}`} title={record.title} description={`Created ${formatDate(record.createdAt)}${record.vendor?.name ? ` · ${record.vendor.name}` : ''}`} actions={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
-      </section>
+      <DetailHeader backHref={`/modules/${module}`} backLabel={`Back to ${title}`} eyebrow={`${title} · ${record.number}`} title={record.title} description={`Created ${formatDate(record.createdAt)}${record.vendor?.name ? ` · ${record.vendor.name}` : ''}`} status={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
         <Card className="overflow-hidden p-0">
           <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50/90 to-white px-5 py-4 sm:px-6"><h2 className="text-lg font-semibold tracking-tight">Record overview</h2><p className="mt-1 text-sm text-slate-500">Description, key figures, and related activity</p></div>

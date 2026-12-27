@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MultiSelect } from '@/components/ui/multi-select';
-import { PageHeader } from '@/components/ui/page-header';
+import { DetailHeader } from '@/components/ui/detail-header';
 import { Textarea } from '@/components/ui/textarea';
 
 type Category = { id: string; name: string };
@@ -117,16 +117,13 @@ export default function VendorDetailPage() {
           void update(action.changes, action.message);
         }}
       />
-      <section className="mb-6 rounded-3xl border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/70 p-4 shadow-sm sm:p-6">
-      <Link className="mb-4 inline-flex min-h-9 items-center rounded-xl px-3 text-sm font-medium text-slate-500 hover:bg-white hover:text-teal-800" href="/vendors">← Vendors</Link>
-      <PageHeader className="mb-0" eyebrow="Supplier workspace · Vendor profile and review" title={vendor.name} description={vendor.email} actions={<Badge variant={!vendor.active || vendor.blacklisted || vendor.status === 'REJECTED' ? 'destructive' : vendor.status === 'APPROVED' && vendor.eligible ? 'success' : 'warning'}>{!vendor.active
+      <DetailHeader backHref="/vendors" backLabel="Vendors" eyebrow="Supplier workspace · Vendor profile and review" title={vendor.name} description={vendor.email} status={<Badge variant={!vendor.active || vendor.blacklisted || vendor.status === 'REJECTED' ? 'destructive' : vendor.status === 'APPROVED' && vendor.eligible ? 'success' : 'warning'}>{!vendor.active
             ? 'Inactive'
             : vendor.blacklisted
             ? 'Blacklisted'
             : vendor.status === 'APPROVED' && !vendor.eligible
               ? 'Not eligible: renew documents'
               : vendor.status.replaceAll('_', ' ')}</Badge>} />
-      </section>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <Card className="overflow-hidden p-0">
           <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6"><h2 className="text-lg font-semibold">Company details</h2><p className="mt-1 text-sm text-slate-500">Registration and contact information</p></div>

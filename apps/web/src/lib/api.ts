@@ -23,14 +23,22 @@ function responseError(payload: unknown, status: number): string {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
-  const response = await fetch(`/api${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...options?.headers,
-    },
-  });
+  const signal = options?.signal ?? ((options?.method ?? 'GET').toUpperCase() === 'GET' ? AbortSignal.timeout(20_000) : undefined);
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      ...options,
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${data.session.access_token}`,
+        ...options?.headers,
+      },
+    });
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'TimeoutError') throw new Error('The request took too long. Please try again.');
+    throw cause;
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(responseError(error, response.status));

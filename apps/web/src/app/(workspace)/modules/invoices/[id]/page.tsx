@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/ui/page-header';
+import { DetailHeader } from '@/components/ui/detail-header';
 type Invoice = {
   id: string;
   number: string;
@@ -85,10 +85,7 @@ export default function InvoicePage() {
         : undefined;
   return (
     <>
-      <section className="mb-6 rounded-3xl border border-indigo-100 bg-gradient-to-br from-white via-white to-indigo-50/60 p-4 shadow-sm sm:p-6">
-        <Link href="/modules/invoices" className="mb-4 inline-flex min-h-9 items-center rounded-xl px-3 text-sm font-medium text-slate-500 hover:bg-white hover:text-teal-800">← Invoices</Link>
-        <PageHeader className="mb-0" eyebrow={`Accounts payable · ${invoice.number}`} title="Invoice details" description={`Due ${formatDate(invoice.dueAt)} · Purchase order ${invoice.record.number}`} actions={<Badge variant={invoice.status === 'PAID' || invoice.status === 'APPROVED' ? 'success' : invoice.status === 'REJECTED' ? 'destructive' : invoice.status === 'IN_REVIEW' || invoice.status === 'SUBMITTED' ? 'warning' : 'secondary'}>{invoice.status.replaceAll('_', ' ')}</Badge>} />
-      </section>
+      <DetailHeader backHref="/modules/invoices" backLabel="Invoices" eyebrow={`Accounts payable · ${invoice.number}`} title="Invoice details" description={`Due ${formatDate(invoice.dueAt)} · Purchase order ${invoice.record.number}`} status={<Badge variant={invoice.status === 'PAID' || invoice.status === 'APPROVED' ? 'success' : invoice.status === 'REJECTED' ? 'destructive' : invoice.status === 'IN_REVIEW' || invoice.status === 'SUBMITTED' ? 'warning' : 'secondary'}>{invoice.status.replaceAll('_', ' ')}</Badge>} />
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,.8fr)]">
         <Card className="overflow-hidden p-0">
           <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6"><h2 className="text-lg font-semibold">Invoice summary</h2><p className="mt-1 text-sm text-slate-500">Payment obligation and linked purchase order</p></div>
