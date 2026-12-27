@@ -26,10 +26,10 @@ export default function PerformancePage() {
   const canWrite = ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(role);
   const columns = useMemo<ColumnDef<Scorecard>[]>(() => [
     { accessorKey: 'rank', header: 'Rank', cell: ({ row }) => <Badge variant={row.original.rank === 1 ? 'warning' : 'secondary'}>#{row.original.rank}</Badge> },
-    { accessorKey: 'vendorName', header: 'Vendor', cell: ({ row }) => <Link className="font-semibold text-teal-800 hover:underline" href={`/modules/performance/${row.original.vendorId}`}>{row.original.vendorName}</Link> },
+    { accessorKey: 'vendorName', header: 'Vendor', cell: ({ row }) => <a className="font-semibold text-teal-800 hover:underline" href={`/modules/performance/${row.original.vendorId}`}>{row.original.vendorName}</a> },
     { id: 'average', accessorFn: item => Number(item.average ?? 0), header: 'Average score', cell: ({ row }) => { const score = Number(row.original.average ?? 0); return <div className="flex items-center gap-2"><span className="font-semibold text-slate-800">{score.toFixed(2)}</span><span className="text-xs text-slate-400">/ 100</span><div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-slate-100 sm:block"><div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-cyan-500" style={{ width: `${Math.max(0, Math.min(100, score))}%` }} /></div></div>; } },
     { accessorKey: 'reviews', header: 'Reviews' },
-    { id: 'actions', header: 'Actions', enableSorting: false, enableGlobalFilter: false, cell: ({ row }) => <Button variant="ghost" size="sm" asChild><Link href={`/modules/performance/${row.original.vendorId}`}>Review details<ArrowUpRight size={14} /></Link></Button> },
+    { id: 'actions', header: 'Actions', enableSorting: false, enableGlobalFilter: false, cell: ({ row }) => <Button variant="ghost" size="sm" asChild><a href={`/modules/performance/${row.original.vendorId}`}>Review details<ArrowUpRight size={14} /></a></Button> },
   ], []);
   const table = useReactTable({ data: rows, columns, state: { sorting, globalFilter: search }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(), initialState: { pagination: { pageSize: 10 } } });
   return <>

@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
@@ -93,12 +92,12 @@ export default function InvoicePage() {
             <div className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4">
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Purchase order</dt>
               <dd>
-                <Link
+                <a
                   className="text-teal-700 hover:underline"
                   href={`/modules/orders/${invoice.record.id}`}
                 >
                   {invoice.record.number} · {invoice.record.title}
-                </Link>
+                </a>
               </dd>
             </div>
             <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-4">

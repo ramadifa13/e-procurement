@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -27,10 +26,10 @@ export function DetailHeader({
       <div className="pointer-events-none absolute -right-10 -top-16 h-52 w-52 rounded-full bg-teal-100/60 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 right-1/3 h-44 w-44 rounded-full bg-cyan-100/40 blur-3xl" />
       <div className="relative p-5 sm:p-7">
-        <Link href={backHref} className="mb-5 inline-flex min-h-9 items-center gap-2 rounded-xl px-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+        <a href={backHref} className="mb-5 inline-flex min-h-9 items-center gap-2 rounded-xl px-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
           <ArrowLeft size={16} aria-hidden="true" />
           {backLabel}
-        </Link>
+        </a>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[.2em] text-teal-700 sm:text-[11px]">{eyebrow}</p>

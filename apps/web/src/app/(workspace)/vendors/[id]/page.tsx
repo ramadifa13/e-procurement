@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -203,12 +202,12 @@ export default function VendorDetailPage() {
                 key={record.id}
                 className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
               >
-                <Link
+                <a
                   className="font-medium text-teal-700"
                   href={`/modules/${record.type}/${record.id}`}
                 >
                   {record.number}
-                </Link>
+                </a>
                 <Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' ? 'success' : record.status === 'REJECTED' ? 'destructive' : 'secondary'}>{record.status.replaceAll('_', ' ')}</Badge>
               </li>
             ))

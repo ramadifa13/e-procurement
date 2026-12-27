@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { api, downloadApi } from '@/lib/api';
@@ -426,17 +425,17 @@ export function RecordDetail({
               </Button>
             )}
             {mayEvaluate && (
-              <Button asChild className="w-full"><Link href={`/modules/${module}/${id}/evaluate`}>
+              <Button asChild className="w-full"><a href={`/modules/${module}/${id}/evaluate`}>
                 Evaluate bids
-              </Link></Button>
+              </a></Button>
             )}
             {evaluation && (
-              <Link
+              <a
                 className="block text-center text-sm text-teal-700"
                 href={`/modules/evaluations/${evaluation.id}`}
               >
                 Evaluation: {evaluation.status.replaceAll('_', ' ')}
-              </Link>
+              </a>
             )}
             {mayAward && (
               <Button
@@ -448,10 +447,10 @@ export function RecordDetail({
               </Button>
             )}
             {mayConvert && <Button className="w-full" disabled={busy} onClick={convert}>Create purchase order</Button>}
-            {sourcing && record.children?.map(child => <Link key={child.id} className="block text-center text-sm text-teal-700" href={`/modules/orders/${child.id}`}>Purchase order: {child.number}</Link>)}
-            {module === 'planning' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <Button asChild className="w-full"><Link href={`/modules/planning/${id}/edit`}>Edit plan</Link></Button>}
-            {module === 'requisitions' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && (profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && record.ownerId === profile.id)) && <Button asChild className="w-full"><Link href={`/modules/requisitions/${id}/edit`}>Edit requisition</Link></Button>}
-            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Button asChild className="w-full"><Link href={`/modules/orders/${id}/edit`}>Edit purchase order</Link></Button>}
+            {sourcing && record.children?.map(child => <a key={child.id} className="block text-center text-sm text-teal-700" href={`/modules/orders/${child.id}`}>Purchase order: {child.number}</a>)}
+            {module === 'planning' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <Button asChild className="w-full"><a href={`/modules/planning/${id}/edit`}>Edit plan</a></Button>}
+            {module === 'requisitions' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && (profile.role === 'SUPER_ADMIN' || (profile.role === 'REQUESTER' && record.ownerId === profile.id)) && <Button asChild className="w-full"><a href={`/modules/requisitions/${id}/edit`}>Edit requisition</a></Button>}
+            {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Button asChild className="w-full"><a href={`/modules/orders/${id}/edit`}>Edit purchase order</a></Button>}
             {module === 'orders' && record.status === 'APPROVED' && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && <Button type="button" className="w-full" disabled={busy} onClick={() => setDispatchOpen(true)}>Send purchase order to vendor</Button>}
             {module === 'orders' && ['DRAFT', 'REVISION_REQUIRED', 'REJECTED', 'IN_REVIEW', 'APPROVED'].includes(record.status) && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER'].includes(profile.role) && <Button type="button" variant="outline" className="w-full border-rose-200 text-rose-700 hover:bg-rose-50" disabled={busy} onClick={() => setCancelOpen(true)}>Cancel purchase order</Button>}
             {module === 'orders' && <TemplatePrint kind="PO" label="Print purchase order" values={{ number: record.number, title: record.title, vendor: record.vendor?.name ?? '—', amount: `${Number(record.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: record.dueAt ? formatDateTime(record.dueAt) : '—', description: record.description ?? '—' }} />}

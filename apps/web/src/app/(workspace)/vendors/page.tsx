@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table';
@@ -49,7 +48,7 @@ export default function VendorsPage() {
     { accessorKey: 'email', header: 'Email', cell: ({ row }) => <span className="text-slate-600">{row.original.email}</span> },
     { id: 'categories', accessorFn: vendor => vendor.categories.map(item => item.category.name).join(', '), header: 'Categories', enableSorting: false, cell: ({ row }) => <span className="block max-w-64 truncate text-xs text-slate-500">{row.original.categories.map(item => item.category.name).join(', ') || '—'}</span> },
     { id: 'status', accessorFn: vendor => !vendor.active ? 'INACTIVE' : vendor.blacklisted ? 'BLACKLISTED' : vendor.status === 'APPROVED' && !vendor.eligible ? 'NOT_ELIGIBLE' : vendor.status, header: 'Status', filterFn: (row, _columnId, value) => value === 'all' || row.getValue('status') === value, cell: ({ row }) => { const status = row.getValue<string>('status'); const variant = status === 'INACTIVE' || status === 'BLACKLISTED' ? 'destructive' : status === 'APPROVED' ? 'success' : status === 'IN_REVIEW' ? 'warning' : 'secondary'; const label = status === 'INACTIVE' ? 'Inactive' : status === 'BLACKLISTED' ? 'Blacklisted' : status === 'NOT_ELIGIBLE' ? 'Not eligible' : status.replaceAll('_', ' '); return <Badge variant={variant}>{label}</Badge>; } },
-    { id: 'actions', enableSorting: false, header: 'Actions', cell: ({ row }) => <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${row.original.name}`}><MoreHorizontal size={18} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><Link href={`/vendors/${row.original.id}`}>Review vendor</Link></DropdownMenuItem></DropdownMenuContent></DropdownMenu> },
+    { id: 'actions', enableSorting: false, header: 'Actions', cell: ({ row }) => <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${row.original.name}`}><MoreHorizontal size={18} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem asChild><a href={`/vendors/${row.original.id}`}>Review vendor</a></DropdownMenuItem></DropdownMenuContent></DropdownMenu> },
   ], []);
   const table = useReactTable({ data: vendors, columns, state: { sorting, columnFilters: [{ id: 'status', value: statusFilter }] }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(), initialState: { pagination: { pageSize: 10 } } });
   return (

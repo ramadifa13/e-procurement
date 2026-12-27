@@ -7,7 +7,7 @@ import { ArrowUpRight, ReceiptText, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import { formatDate } from '@/lib/format';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -30,12 +30,12 @@ export default function InvoicesPage() {
   useEffect(() => { Promise.all([api<Invoice[]>('/fulfillment/invoices'), api<{ role: string }>('/operations/me')]).then(([data, profile]) => { setItems(data); setRole(profile.role); }).catch((cause) => setError(cause instanceof Error ? cause.message : 'Unable to load invoices')).finally(() => setLoading(false)); }, []);
 
   const columns = useMemo<ColumnDef<Invoice>[]>(() => [
-    { accessorKey: 'number', header: 'Invoice', cell: ({ row }) => <Link className="font-semibold text-teal-800 hover:underline" href={`/modules/invoices/${row.original.id}`}>{row.original.number}</Link> },
+    { accessorKey: 'number', header: 'Invoice', cell: ({ row }) => <a className="font-semibold text-teal-800 hover:underline" href={`/modules/invoices/${row.original.id}`}>{row.original.number}</a> },
     { id: 'purchaseOrder', accessorFn: invoice => `${invoice.record.number} ${invoice.record.title}`, header: 'Purchase order', enableSorting: false, cell: ({ row }) => <p className="max-w-sm truncate font-medium text-slate-800">{row.original.record.number} · {row.original.record.title}</p> },
     { id: 'amount', accessorFn: invoice => Number(invoice.amount), header: 'Amount', cell: ({ row }) => <span className="whitespace-nowrap font-medium">{row.original.amount ? `${Number(row.original.amount).toLocaleString('id-ID')} IDR` : '—'}</span> },
     { accessorKey: 'dueAt', header: 'Due date', cell: ({ row }) => <span className="whitespace-nowrap text-slate-600">{formatDate(row.original.dueAt)}</span> },
     { accessorKey: 'status', header: 'Status', filterFn: (row, _columnId, value) => value === 'all' || row.getValue('status') === value, cell: ({ row }) => <Badge variant={statusVariant(row.original.status)}>{row.original.status.replaceAll('_', ' ')}</Badge> },
-    { id: 'actions', header: 'Actions', enableSorting: false, enableGlobalFilter: false, cell: ({ row }) => <Button variant="ghost" size="sm" asChild><Link href={`/modules/invoices/${row.original.id}`}>Open<ArrowUpRight size={14} /></Link></Button> },
+    { id: 'actions', header: 'Actions', enableSorting: false, enableGlobalFilter: false, cell: ({ row }) => <a className={buttonVariants({ variant: 'ghost', size: 'sm' })} href={`/modules/invoices/${row.original.id}`}>Open<ArrowUpRight size={14} /></a> },
   ], []);
   const table = useReactTable({ data: items, columns, state: { sorting, globalFilter: search, columnFilters: [{ id: 'status', value: status }] }, onSortingChange: setSorting, getCoreRowModel: getCoreRowModel(), getFilteredRowModel: getFilteredRowModel(), getSortedRowModel: getSortedRowModel(), getPaginationRowModel: getPaginationRowModel(), initialState: { pagination: { pageSize: 10 } } });
 
