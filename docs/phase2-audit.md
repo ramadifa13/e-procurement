@@ -5,7 +5,7 @@ This report records what has been inspected and what remains unverified. The act
 ## Scope and evidence
 
 - Source inventory: 36 App Router `page.tsx` files, shared workspace navigation, dialogs, forms, lists and API helpers, plus the backend endpoints serving their selectors.
-- Deployment: `2030898` reached Vercel READY. Later source batches `5507965` and `9d38109` require their own automatic deployment result.
+- Deployment: `2030898`, `5507965`, `9d38109`, `b5020ab` and `d8aa4dc` reached Vercel READY. The invoice/catalog follow-up `8344c28` was still BUILDING at the latest check.
 - Runtime aggregation over seven days returned one historical `@nestjs/core` module error group from an older deployment. This does not establish error-free behavior on the current revision.
 - Interactive/visual audit: blocked before navigation because the cloud browser returned `gaas-browser node_repl sandbox cannot be disabled`. No click, role, mobile or visual regression result is claimed.
 
@@ -22,6 +22,7 @@ This report records what has been inspected and what remains unverified. The act
 | Notifications | Header badge counted only the first 50 rows; search and pagination covered only those rows | Current source batch: dedicated unread count and server-side search, filter, sort and pagination | Vercel build, role and high-volume interaction |
 | Audit history | Administration searched only the latest 100 audit events and loaded them with unrelated admin resources | Current source batch: independently loaded server-side search, date sort and pagination over all audit events | Vercel build, auditor/admin role and high-volume interaction |
 | Invoices and item catalog | API silently stopped after 100 invoices or 500 catalog items while the UI presented those lists as complete | Current source batch: remove the hard caps and add stable ordering | Vercel build and large-data performance |
+| Receipt handover | A failed BAST load showed an error without retry and could retain data from an earlier order | Current source batch: reset prior order data and add a retryable load error | Vercel build and receipt/BAST interaction |
 
 ## Open audit work
 

@@ -23,15 +23,22 @@ export function BastPanel({ orderId, onIssued }: { orderId: string; onIssued?: (
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
+    let active = true;
+    setError('');
+    setOrder(null);
+    setCertificate(null);
+    setRole('');
     void Promise.all([
       api<{ role: string }>('/operations/me'),
       api<Order>(`/records/orders/${orderId}`),
       api<Certificate | null>(`/fulfillment/orders/${orderId}/bast`),
     ]).then(([profile, record, result]) => {
-      setRole(profile.role); setOrder(record); setCertificate(result);
-    }).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to load BAST'));
-  }, [orderId]);
+      if (active) { setRole(profile.role); setOrder(record); setCertificate(result); }
+    }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load BAST'); });
+    return () => { active = false; };
+  }, [orderId, retryKey]);
   const canIssue = ['WAREHOUSE', 'PROCUREMENT_MANAGER', 'SUPER_ADMIN'].includes(role);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError('');
@@ -50,6 +57,6 @@ export function BastPanel({ orderId, onIssued }: { orderId: string; onIssued?: (
     </div>
     {certificate && <p className="mt-3 text-sm text-slate-600">Issued {formatDateTime(certificate.issuedAt)}{certificate.note ? ` · ${certificate.note}` : ''}</p>}
     {open && canIssue && <form onSubmit={event => void submit(event)} className="mt-4 space-y-3"><FormField id="bast-note" label="Note" hint="Optional handover details for the record."><Textarea id="bast-note" name="note" maxLength={2000} /></FormField><Button disabled={busy}>{busy ? 'Issuing…' : 'Issue BAST'}</Button></form>}
-    {error && <Alert className="mt-3" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+    {error && <Alert className="mt-3" variant="destructive"><AlertDescription>{error}</AlertDescription>{!order && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setRetryKey(value => value + 1)}>Retry</Button>}</Alert>}
   </CardContent></Card>;
 }
