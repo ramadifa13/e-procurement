@@ -75,6 +75,9 @@ export function RecordDetail({
   const [bidsError, setBidsError] = useState('');
   const [messagesError, setMessagesError] = useState('');
   const [evaluationError, setEvaluationError] = useState('');
+  const [bidsLoading, setBidsLoading] = useState(true);
+  const [messagesLoading, setMessagesLoading] = useState(true);
+  const [evaluationLoading, setEvaluationLoading] = useState(true);
   const [sourcingRetryKey, setSourcingRetryKey] = useState(0);
   const [messageBody, setMessageBody] = useState('');
   const [messageVendorId, setMessageVendorId] = useState('');
@@ -107,13 +110,18 @@ export function RecordDetail({
       .catch((e) => setError(e.message));
   }, [module, id]);
   useEffect(() => {
-    if (sourcing && profile)
+    if (sourcing && profile) {
+      let active = true;
+      setBidsLoading(true);
       void api<Bid[]>(`/workflow/${module}/${id}/bids`)
-        .then(result => { setBids(result); setBidsError(''); })
-        .catch(cause => { setBids([]); setBidsError(cause instanceof Error ? cause.message : 'Unable to load bids'); });
+        .then(result => { if (active) { setBids(result); setBidsError(''); } })
+        .catch(cause => { if (active) { setBids([]); setBidsError(cause instanceof Error ? cause.message : 'Unable to load bids'); } })
+        .finally(() => { if (active) setBidsLoading(false); });
+      return () => { active = false; };
+    }
   }, [module, id, sourcing, profile, record?.status, sourcingRetryKey]);
   useEffect(() => {
-    if (sourcing && profile) void api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`).then(result => { setMessages(result); setMessagesError(''); }).catch(cause => { setMessages([]); setMessagesError(cause instanceof Error ? cause.message : 'Unable to load messages'); });
+    if (sourcing && profile) { let active = true; setMessagesLoading(true); void api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`).then(result => { if (active) { setMessages(result); setMessagesError(''); } }).catch(cause => { if (active) { setMessages([]); setMessagesError(cause instanceof Error ? cause.message : 'Unable to load messages'); } }).finally(() => { if (active) setMessagesLoading(false); }); return () => { active = false; }; }
   }, [module, id, sourcing, profile, record?.status, sourcingRetryKey]);
 
   async function sendMessage() {
@@ -130,10 +138,15 @@ export function RecordDetail({
     finally { setBusy(false); }
   }
   useEffect(() => {
-    if (sourcing && profile && profile.role !== 'VENDOR')
+    if (sourcing && profile && profile.role !== 'VENDOR') {
+      let active = true;
+      setEvaluationLoading(true);
       void api<{ id: string; status: string } | null>(`/workflow/${module}/${id}/evaluation`)
-        .then(result => { setEvaluation(result); setEvaluationError(''); })
-        .catch(cause => { setEvaluation(null); setEvaluationError(cause instanceof Error ? cause.message : 'Unable to load evaluation'); });
+        .then(result => { if (active) { setEvaluation(result); setEvaluationError(''); } })
+        .catch(cause => { if (active) { setEvaluation(null); setEvaluationError(cause instanceof Error ? cause.message : 'Unable to load evaluation'); } })
+        .finally(() => { if (active) setEvaluationLoading(false); });
+      return () => { active = false; };
+    }
   }, [module, id, sourcing, profile, record?.status, sourcingRetryKey]);
 
   async function action(path: string, body?: object) {
@@ -216,7 +229,7 @@ export function RecordDetail({
     !!record.dueAt &&
     new Date(record.dueAt) > new Date() &&
     (module !== 'tenders' || !record.startsAt || new Date(record.startsAt) <= new Date()) &&
-    !bidsError &&
+    !bidsLoading && !bidsError &&
     bids.length === 0 &&
     (module === 'rfqs' || record.invitations?.some((invitation) => invitation.status === 'REGISTERED'));
   const mayRegister =
@@ -230,7 +243,7 @@ export function RecordDetail({
   const mayEvaluate =
     sourcing &&
     ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) &&
-    !bidsError && !evaluationError &&
+    !bidsLoading && !evaluationLoading && !bidsError && !evaluationError &&
     !evaluation &&
     ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status) &&
     !!record.dueAt &&
@@ -239,7 +252,7 @@ export function RecordDetail({
   const mayAward =
     sourcing &&
     ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) &&
-    evaluation?.status === 'APPROVED' &&
+    !evaluationLoading && evaluation?.status === 'APPROVED' &&
     ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status);
   const mayConvert = sourcing && ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) && record.status === 'AWARDED' && !record.children?.length;
   const mayMessage = profile.role === 'VENDOR' || ['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role) || (module === 'tenders' && profile.role === 'TENDER_COMMITTEE');
@@ -318,7 +331,8 @@ export function RecordDetail({
             </div>
           )}
           {record.history && <section className="mt-8 border-t pt-6"><h3 className="font-semibold">Revision history</h3>{record.history.length === 0 ? <p className="mt-3 text-sm text-slate-500">No changes recorded yet.</p> : <ol className="mt-3 divide-y text-sm">{record.history.map(entry => { const before = entry.before as { version?: number } | null; const after = entry.after as { version?: number; reason?: string } | null; return <li className="flex flex-wrap justify-between gap-3 py-3" key={entry.id}><span><span className="font-medium">{entry.action.replaceAll('_', ' ')}</span>{before?.version !== undefined && after?.version !== undefined && <span className="ml-2 text-xs text-slate-500">v{before.version} → v{after.version}</span>}{after?.reason && <span className="ml-2 text-slate-600">{after.reason}</span>}</span><time className="text-slate-500">{formatDateTime(entry.createdAt)}</time></li>; })}</ol>}</section>}
-          {sourcing && bids.length > 0 && (
+          {sourcing && bidsLoading && <Skeleton className="mt-8 h-20" role="status" aria-label="Loading bids" />}
+          {sourcing && !bidsLoading && bids.length > 0 && (
             <div className="mt-8">
               <h3 className="font-semibold">Bids</h3>
               <ul className="mt-3 divide-y text-sm">
@@ -335,7 +349,7 @@ export function RecordDetail({
           {sourcing && <section className="mt-8 border-t pt-6">
             <h3 className="font-semibold">Clarifications and negotiation</h3>
             <div className="mt-3 max-h-72 space-y-3 overflow-y-auto">
-              {messages.length === 0 ? <p className="text-sm text-slate-500">No messages yet.</p> : messages.map(message =>
+              {messagesLoading ? <Skeleton className="h-16" role="status" aria-label="Loading messages" /> : messagesError ? <p className="text-sm text-amber-800">Message history is unavailable.</p> : messages.length === 0 ? <p className="text-sm text-slate-500">No messages yet.</p> : messages.map(message =>
                 <article key={message.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                   <div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500"><span>{message.author.name} · {message.kind.replaceAll('_', ' ')} · {message.vendorId ? `Private: ${message.vendor?.name ?? (profile.role === 'VENDOR' ? 'your company' : 'vendor')}` : 'All participants'}</span><time>{formatDateTime(message.createdAt)}</time></div>
                   {['MINUTES', 'AANWIJZING'].includes(message.kind) && <p className="mt-1 text-xs text-slate-500">{message.meetingAt ? `Meeting: ${formatDateTime(message.meetingAt)}` : ''}{message.location ? ` · ${message.location}` : ''}{message.attendees?.length ? ` · ${message.attendees.length} attendees` : ''}</p>}
