@@ -23,7 +23,11 @@ function responseError(payload: unknown, status: number): string {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
-  const signal = options?.signal ?? ((options?.method ?? 'GET').toUpperCase() === 'GET' ? AbortSignal.timeout(20_000) : undefined);
+  const method = (options?.method ?? 'GET').toUpperCase();
+  const signal = options?.signal ?? AbortSignal.timeout(method === 'GET' ? 20_000 : 30_000);
+  const timeoutMessage = method === 'GET'
+    ? 'The request took too long. Please try again.'
+    : 'The request timed out. Its result may be unknown; refresh the page before retrying.';
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -36,14 +40,20 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
       },
     });
   } catch (cause) {
-    if (cause instanceof DOMException && cause.name === 'TimeoutError') throw new Error('The request took too long. Please try again.');
+    if (cause instanceof DOMException && cause.name === 'TimeoutError') throw new Error(timeoutMessage);
     throw cause;
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(responseError(error, response.status));
   }
-  const payload = await response.text();
+  let payload: string;
+  try {
+    payload = await response.text();
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'TimeoutError') throw new Error(timeoutMessage);
+    throw cause;
+  }
   if (!payload.trim()) return null as T;
   try {
     return JSON.parse(payload) as T;
@@ -55,9 +65,22 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
 export async function downloadApi(path: string, filename: string) {
   const { data } = await supabase().auth.getSession();
   if (!data.session) throw new Error('Please sign in');
-  const response = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+  const signal = AbortSignal.timeout(30_000);
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, { signal, headers: { Authorization: `Bearer ${data.session.access_token}` } });
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'TimeoutError') throw new Error('The download request took too long. Please try again.');
+    throw cause;
+  }
   if (!response.ok) throw new Error(responseError(await response.json().catch(() => ({})), response.status));
-  const blob = await response.blob();
+  let blob: Blob;
+  try {
+    blob = await response.blob();
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'TimeoutError') throw new Error('The download took too long. Please try again.');
+    throw cause;
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a'); link.href = url; link.download = filename; link.click();
   URL.revokeObjectURL(url);

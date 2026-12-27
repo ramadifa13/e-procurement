@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState } from '@tanstack/react-table';
 import { Building2, MoreHorizontal, Plus, Search } from 'lucide-react';
@@ -14,17 +13,18 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from '@/components/ui/pagination';
 import { Table } from '@/components/ui/table';
 type Vendor = { id: string; name: string; email: string; status: string; active: boolean; blacklisted: boolean; eligible: boolean; categories: { category: { name: string } }[] };
 export default function VendorsPage() {
-  const router = useRouter();
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [canCreate, setCanCreate] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -35,11 +35,11 @@ export default function VendorsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }]);
   useEffect(() => { void api<{ role: string }>('/operations/me').then((profile) => setCanCreate(['SUPER_ADMIN', 'PROCUREMENT_OFFICER'].includes(profile.role))).catch(() => setCanCreate(false)); }, []);
-  useEffect(() => { let active = true; setLoading(true); api<Vendor[]>(`/operations/vendors?search=${encodeURIComponent(search)}`).then((data) => { if (active) { setVendors(data); setError(''); } }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load vendors'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [search]);
+  useEffect(() => { let active = true; setLoading(true); setError(''); api<Vendor[]>(`/operations/vendors?search=${encodeURIComponent(search)}`).then((data) => { if (active) setVendors(data); }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load vendors'); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [search, refreshKey]);
   async function createVendor() {
     if (name.trim().length < 2 || !email.includes('@')) return;
     setCreating(true);
-    try { const vendor = await api<{ id: string }>('/operations/vendors', { method: 'POST', body: JSON.stringify({ name: name.trim(), email: email.trim(), ...(taxId.trim() ? { taxId: taxId.trim() } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}) }) }); toast.success('Vendor created'); setCreateOpen(false); router.push(`/vendors/${vendor.id}`); }
+    try { const vendor = await api<{ id: string }>('/operations/vendors', { method: 'POST', body: JSON.stringify({ name: name.trim(), email: email.trim(), ...(taxId.trim() ? { taxId: taxId.trim() } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}) }) }); window.location.assign(`/vendors/${vendor.id}`); }
     catch (cause) { toast.error(cause instanceof Error ? cause.message : 'Unable to create vendor'); }
     finally { setCreating(false); }
   }
@@ -67,7 +67,7 @@ export default function VendorsPage() {
           <Select value={statusFilter} onValueChange={value => { setStatusFilter(value); table.setPageIndex(0); }}><SelectTrigger aria-label="Filter vendors by status" className="w-full bg-white sm:w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All statuses</SelectItem><SelectItem value="APPROVED">Approved</SelectItem><SelectItem value="IN_REVIEW">In review</SelectItem><SelectItem value="PENDING">Pending</SelectItem><SelectItem value="REJECTED">Rejected</SelectItem><SelectItem value="INACTIVE">Inactive</SelectItem><SelectItem value="BLACKLISTED">Blacklisted</SelectItem><SelectItem value="NOT_ELIGIBLE">Not eligible</SelectItem></SelectContent></Select>
           <p className="text-xs text-slate-500">{table.getFilteredRowModel().rows.length} vendors</p>
         </div>
-        {loading ? <div className="space-y-3 p-4" role="status" aria-label="Loading vendors">{[1, 2, 3].map(item => <div key={item} className="skeleton h-12" />)}</div> : error ? <div role="alert" className="m-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}</div> : table.getFilteredRowModel().rows.length === 0 ? <EmptyState icon={Building2} title="No vendors found" description={search || statusFilter !== 'all' ? 'Try adjusting the search or status filter.' : 'Vendor profiles will appear here after onboarding.'} action={(search || statusFilter !== 'all') ? <Button variant="outline" size="sm" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button> : undefined} /> : <Table className="min-w-[720px]"><thead className="bg-slate-50/70 text-[10px] uppercase tracking-[.14em] text-slate-400"><tr>{table.getHeaderGroups().flatMap(group => group.headers).map(header => <th key={header.id} className="px-4 py-3 text-left font-bold"><button type="button" disabled={!header.column.getCanSort()} onClick={header.column.getToggleSortingHandler()} className="inline-flex items-center gap-1 disabled:cursor-default">{flexRender(header.column.columnDef.header, header.getContext())}{header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ''}</button></th>)}</tr></thead><tbody className="divide-y divide-slate-100">{table.getRowModel().rows.map(row => <tr key={row.id} className="transition-colors hover:bg-teal-50/30">{row.getVisibleCells().map(cell => <td key={cell.id} className="px-4 py-3.5">{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>)}</tbody></Table>}
+        {loading ? <div className="space-y-3 p-4" role="status" aria-label="Loading vendors">{[1, 2, 3].map(item => <div key={item} className="skeleton h-12" />)}</div> : error ? <LoadError title="Vendor list could not load" message={error} onRetry={() => setRefreshKey(value => value + 1)} /> : table.getFilteredRowModel().rows.length === 0 ? <EmptyState icon={Building2} title="No vendors found" description={search || statusFilter !== 'all' ? 'Try adjusting the search or status filter.' : 'Vendor profiles will appear here after onboarding.'} action={(search || statusFilter !== 'all') ? <Button variant="outline" size="sm" onClick={() => { setSearch(''); setStatusFilter('all'); }}>Clear filters</Button> : undefined} /> : <Table className="min-w-[720px]"><thead className="bg-slate-50/70 text-[10px] uppercase tracking-[.14em] text-slate-400"><tr>{table.getHeaderGroups().flatMap(group => group.headers).map(header => <th key={header.id} className="px-4 py-3 text-left font-bold"><button type="button" disabled={!header.column.getCanSort()} onClick={header.column.getToggleSortingHandler()} className="inline-flex items-center gap-1 disabled:cursor-default">{flexRender(header.column.columnDef.header, header.getContext())}{header.column.getIsSorted() === 'asc' ? ' ↑' : header.column.getIsSorted() === 'desc' ? ' ↓' : ''}</button></th>)}</tr></thead><tbody className="divide-y divide-slate-100">{table.getRowModel().rows.map(row => <tr key={row.id} className="transition-colors hover:bg-teal-50/30">{row.getVisibleCells().map(cell => <td key={cell.id} className="px-4 py-3.5">{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>)}</tbody></Table>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/60 p-3 text-xs text-slate-500 sm:p-4 sm:text-sm"><span>{table.getFilteredRowModel().rows.length} vendors · Page {table.getState().pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())}</span><Pagination className="mx-0 w-auto"><PaginationContent><PaginationItem><PaginationPrevious disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()} /></PaginationItem><PaginationItem><PaginationNext disabled={!table.getCanNextPage()} onClick={() => table.nextPage()} /></PaginationItem></PaginationContent></Pagination></div>
       </Card>
     </>
