@@ -1,0 +1,30 @@
+# Phase 2 cross-module audit
+
+This report records what has been inspected and what remains unverified. The active functional checklist is [requirements.md](requirements.md). Unit and Playwright execution are excluded by the user's later instruction; local builds, tests and browser automation remain prohibited by the remote-first policy.
+
+## Scope and evidence
+
+- Source inventory: 36 App Router `page.tsx` files, shared workspace navigation, dialogs, forms, lists and API helpers, plus the backend endpoints serving their selectors.
+- Deployment: `2030898` reached Vercel READY. Later source batches `5507965` and `9d38109` require their own automatic deployment result.
+- Runtime aggregation over seven days returned one historical `@nestjs/core` module error group from an older deployment. This does not establish error-free behavior on the current revision.
+- Interactive/visual audit: blocked before navigation because the cloud browser returned `gaas-browser node_repl sandbox cannot be disabled`. No click, role, mobile or visual regression result is claimed.
+
+## Findings addressed in source
+
+| Area | Finding | Source correction | Remaining evidence |
+| --- | --- | --- | --- |
+| Receipt detail | Crowded hierarchy and return confirmation that disabled Cancel for an invalid reason | `2030898`: responsive summary, progress, activity and form layout; reason now uses `confirmDisabled` | Deployed mobile/desktop and return flow |
+| Shared dialogs | Confirmation surface differed from other dialogs; page-wide pointer locks had been reported | `475f300`: centered Radix surface and pointer-transparent visual scrim | Open, close, navigation and focus behavior on deployment |
+| Sourcing, requisition, contract, invoice and receipt creation | First-page-only source selection hid valid records after 100 rows | `5507965`: shared loader follows API pagination | Large-data selector behavior |
+| Vendor directory | API silently stopped at 100 vendors | `5507965`: remove the cap and use stable ordering | Large-data response and filtering |
+| User administration and performance review | APIs silently stopped at 200 users or 100 eligible orders | `9d38109`: remove caps and use stable ordering | Large-data rendering and authorization |
+| Downloads | Blob URL was revoked immediately after a detached link click | `9d38109`: attach link and delay URL release | Browser download behavior |
+
+## Open audit work
+
+- Verify every role's navigation, detail actions, dialogs, forms and permissions on a deployed revision. Source guards and historical smoke do not prove every current interaction.
+- Review all 16 modules at desktop, tablet and mobile sizes, including long content, empty/loading/error states, keyboard and screen-reader behavior. No browser screenshot or recording has been inspected for the current revision.
+- Review deliberately bounded audit history, notification and activity feeds so the UI states clearly whether it shows a recent window or all records; add server pagination where the full history is required.
+- Check the current Vercel automatic build and deployed routes for `5507965` and `9d38109`, then recheck after any subsequent source fixes.
+
+The audit remains open. A successful build or an empty current runtime-error query cannot prove the absence of freeze, visual defects or missing workflows.
