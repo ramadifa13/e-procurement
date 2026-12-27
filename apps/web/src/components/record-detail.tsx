@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { CalendarDays, Clock3, Flag, Gavel, Banknote } from 'lucide-react';
 import { api, downloadApi } from '@/lib/api';
@@ -68,12 +67,15 @@ export function RecordDetail({
   id: string;
   title: string;
 }) {
-  const router = useRouter();
   const [record, setRecord] = useState<RecordData | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [bids, setBids] = useState<Bid[]>([]);
   const [evaluation, setEvaluation] = useState<{ id: string; status: string } | null>(null);
   const [messages, setMessages] = useState<SourcingMessage[]>([]);
+  const [bidsError, setBidsError] = useState('');
+  const [messagesError, setMessagesError] = useState('');
+  const [evaluationError, setEvaluationError] = useState('');
+  const [sourcingRetryKey, setSourcingRetryKey] = useState(0);
   const [messageBody, setMessageBody] = useState('');
   const [messageVendorId, setMessageVendorId] = useState('');
   const [messageKind, setMessageKind] = useState<'CLARIFICATION' | 'NEGOTIATION' | 'MINUTES' | 'AANWIJZING'>('CLARIFICATION');
@@ -107,12 +109,12 @@ export function RecordDetail({
   useEffect(() => {
     if (sourcing && profile)
       void api<Bid[]>(`/workflow/${module}/${id}/bids`)
-        .then(setBids)
-        .catch(() => setBids([]));
-  }, [module, id, sourcing, profile, record?.status]);
+        .then(result => { setBids(result); setBidsError(''); })
+        .catch(cause => { setBids([]); setBidsError(cause instanceof Error ? cause.message : 'Unable to load bids'); });
+  }, [module, id, sourcing, profile, record?.status, sourcingRetryKey]);
   useEffect(() => {
-    if (sourcing && profile) void api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`).then(setMessages).catch(() => setMessages([]));
-  }, [module, id, sourcing, profile, record?.status]);
+    if (sourcing && profile) void api<SourcingMessage[]>(`/workflow/${module}/${id}/messages`).then(result => { setMessages(result); setMessagesError(''); }).catch(cause => { setMessages([]); setMessagesError(cause instanceof Error ? cause.message : 'Unable to load messages'); });
+  }, [module, id, sourcing, profile, record?.status, sourcingRetryKey]);
 
   async function sendMessage() {
     if (messageBody.trim().length < 3) return;
@@ -130,9 +132,9 @@ export function RecordDetail({
   useEffect(() => {
     if (sourcing && profile && profile.role !== 'VENDOR')
       void api<{ id: string; status: string } | null>(`/workflow/${module}/${id}/evaluation`)
-        .then(setEvaluation)
-        .catch(() => setEvaluation(null));
-  }, [module, id, sourcing, profile, record?.status]);
+        .then(result => { setEvaluation(result); setEvaluationError(''); })
+        .catch(cause => { setEvaluation(null); setEvaluationError(cause instanceof Error ? cause.message : 'Unable to load evaluation'); });
+  }, [module, id, sourcing, profile, record?.status, sourcingRetryKey]);
 
   async function action(path: string, body?: object) {
     setBusy(true);
@@ -158,7 +160,7 @@ export function RecordDetail({
     try {
       const order = await api<{ id: string }>(`/workflow/${module}/${id}/convert-to-order`, { method: 'POST' });
       toast.success('Draft purchase order created');
-      router.push(`/modules/orders/${order.id}/edit`);
+      window.location.assign(`/modules/orders/${order.id}/edit`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Conversion failed');
     } finally {
@@ -214,6 +216,7 @@ export function RecordDetail({
     !!record.dueAt &&
     new Date(record.dueAt) > new Date() &&
     (module !== 'tenders' || !record.startsAt || new Date(record.startsAt) <= new Date()) &&
+    !bidsError &&
     bids.length === 0 &&
     (module === 'rfqs' || record.invitations?.some((invitation) => invitation.status === 'REGISTERED'));
   const mayRegister =
@@ -227,6 +230,7 @@ export function RecordDetail({
   const mayEvaluate =
     sourcing &&
     ['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'TENDER_COMMITTEE'].includes(profile.role) &&
+    !bidsError && !evaluationError &&
     !evaluation &&
     ['PUBLISHED', 'OPEN', 'CLOSED'].includes(record.status) &&
     !!record.dueAt &&
@@ -278,6 +282,7 @@ export function RecordDetail({
       </ConfirmationDialog>
       <ConfirmationDialog open={awardOpen} title="Award this opportunity?" description="The approved evaluation winner will be selected and notified. Review the evaluation and vendor before confirming." confirmLabel="Award winner" busy={busy} onCancel={() => setAwardOpen(false)} onConfirm={() => { setAwardOpen(false); void action('award'); }} />
       <DetailHeader backHref={`/modules/${module}`} backLabel={`Back to ${title}`} eyebrow={`${title} · ${record.number}`} title={record.title} description={`Created ${formatDate(record.createdAt)}${record.vendor?.name ? ` · ${record.vendor.name}` : ''}`} status={<Badge variant={record.status === 'APPROVED' || record.status === 'AWARDED' || record.status === 'PAID' ? 'success' : record.status === 'REJECTED' || record.status === 'CANCELLED' ? 'destructive' : record.status === 'IN_REVIEW' || record.status === 'OPEN' ? 'warning' : 'info'} className="px-3 py-1.5">{record.status.replaceAll('_', ' ')}</Badge>} />
+      {sourcing && (bidsError || messagesError || evaluationError) && <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><span>Some sourcing information could not load: {[bidsError, messagesError, evaluationError].filter(Boolean).join('; ')}</span><Button type="button" variant="outline" size="sm" onClick={() => setSourcingRetryKey(value => value + 1)}>Retry details</Button></div>}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
         <Card className="overflow-hidden p-0">
           <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50/90 to-white px-5 py-4 sm:px-6"><h2 className="text-lg font-semibold tracking-tight">Record overview</h2><p className="mt-1 text-sm text-slate-500">Description, key figures, and related activity</p></div>
