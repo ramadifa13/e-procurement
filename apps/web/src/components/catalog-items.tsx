@@ -46,5 +46,5 @@ export function CatalogItems({ items, categories, onChanged }: { items: CatalogI
         <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2"><Checkbox checked={draft?.active ?? true} onCheckedChange={checked => set('active', checked === true)} />Active</label>
       </div>
     </ConfirmationDialog>
-  </section>;
+  </Card>;
 }
