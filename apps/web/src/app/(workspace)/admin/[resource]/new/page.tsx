@@ -2,15 +2,17 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { sections } from '@/lib/modules';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -21,18 +23,24 @@ const approvalRoles = roles.filter(role => role !== 'REQUESTER');
 const approvalModuleSlugs = ['planning', 'requisitions', 'rfqs', 'tenders', 'evaluations', 'orders', 'contracts', 'invoices'];
 
 export default function NewAdminResource() {
-  const params = useParams<{ resource: string }>()!; const router = useRouter(); const resource = params.resource;
+  const params = useParams<{ resource: string }>()!; const resource = params.resource;
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
   const [selectedRole, setSelectedRole] = useState('REQUESTER');
   const [divisionId, setDivisionId] = useState('');
   const [profileRole, setProfileRole] = useState<string | null>(null);
   const [divisions, setDivisions] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => { void api<{ role: string }>('/operations/me').then(profile => setProfileRole(profile.role)).catch(cause => setError(cause instanceof Error ? cause.message : 'Unable to check access')); }, []);
-  useEffect(() => { if (resource === 'users' || resource === 'approval-rules' || resource === 'budgets') void api<{ id: string; name: string }[]>(resource === 'budgets' ? '/operations/divisions' : '/admin/divisions').then(setDivisions).catch(() => setDivisions([])); }, [resource]);
+  const [divisionsLoading, setDivisionsLoading] = useState(['users', 'approval-rules', 'budgets'].includes(resource));
+  const [divisionsError, setDivisionsError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
+  useEffect(() => { let active = true; void api<{ role: string }>('/operations/me').then(profile => { if (active) { setProfileRole(profile.role); setError(''); } }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to check access'); }); return () => { active = false; }; }, [retryKey]);
+  useEffect(() => { if (!['users', 'approval-rules', 'budgets'].includes(resource)) { setDivisionsLoading(false); return; } let active = true; setDivisionsLoading(true); void api<{ id: string; name: string }[]>(resource === 'budgets' ? '/operations/divisions' : '/admin/divisions').then(result => { if (active) { setDivisions(result); setDivisionsError(''); } }).catch(cause => { if (active) setDivisionsError(cause instanceof Error ? cause.message : 'Unable to load divisions'); }).finally(() => { if (active) setDivisionsLoading(false); }); return () => { active = false; }; }, [resource, retryKey]);
   if (!resources.some(item => item === resource)) return <Alert variant="destructive"><AlertDescription>Unknown resource.</AlertDescription></Alert>;
-  if (error && profileRole === null) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (error && profileRole === null) return <LoadError title="Access could not be checked" message={error} backHref="/admin" backLabel="Administration" onRetry={() => setRetryKey(value => value + 1)} />;
   if (profileRole === null) return <Skeleton className="h-52" role="status" aria-label="Checking access" />;
   if (profileRole !== 'SUPER_ADMIN' && !(resource === 'budgets' && profileRole === 'FINANCE')) return <Alert variant="destructive"><AlertDescription>You do not have permission to create this resource.</AlertDescription></Alert>;
+  if (divisionsLoading) return <Skeleton className="h-52" role="status" aria-label="Loading divisions" />;
+  if (divisionsError) return <LoadError title="Divisions could not load" message={divisionsError} backHref="/admin" backLabel="Administration" onRetry={() => setRetryKey(value => value + 1)} />;
+  if (resource === 'budgets' && divisions.length === 0) return <Card><EmptyState title="No divisions available" description="A division is required before a budget can be created." action={<Button asChild variant="outline"><Link href="/admin">Back to administration</Link></Button>} /></Card>;
   const title = resource === 'users' ? 'Invite user' : resource === 'divisions' ? 'Add division' : resource === 'categories' ? 'Add category' : resource === 'budgets' ? 'Add budget' : 'Add approval rule';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); const data = new FormData(event.currentTarget);
@@ -42,7 +50,7 @@ export default function NewAdminResource() {
     else if (resource === 'categories') body = { name: String(data.get('name')), kind: String(data.get('kind')) };
     else if (resource === 'budgets') body = { divisionId: String(data.get('divisionId')), year: Number(data.get('year')), source: String(data.get('source')), allocation: Number(data.get('allocation')) };
     else { const selectedDivision = String(data.get('divisionId') ?? ''); body = { recordType: String(data.get('recordType')), step: Number(data.get('step')), role: String(data.get('role')), minAmount: Number(data.get('minAmount')), maxAmount: data.get('maxAmount') ? Number(data.get('maxAmount')) : null, divisionId: selectedDivision || null }; }
-    try { await api(resource === 'users' ? '/identity/users' : `/admin/${resource}`, { method: 'POST', body: JSON.stringify(body) }); toast.success('Saved successfully'); router.push('/admin'); }
+    try { await api(resource === 'users' ? '/identity/users' : `/admin/${resource}`, { method: 'POST', body: JSON.stringify(body) }); toast.success('Saved successfully'); window.location.assign('/admin'); }
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to save'); }
     finally { setBusy(false); }
   }

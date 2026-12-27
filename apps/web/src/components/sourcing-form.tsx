@@ -2,7 +2,6 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from './ui/button';
@@ -10,9 +9,12 @@ import { VendorEligibilitySelector } from './vendor-eligibility-selector';
 import { Card } from './ui/card';
 import { Combobox } from './ui/combobox';
 import { DateField } from './ui/date-field';
+import { EmptyState } from './ui/empty-state';
 import { FormField } from './ui/form-field';
 import { Input } from './ui/input';
+import { LoadError } from './ui/load-error';
 import { PageHeader } from './ui/page-header';
+import { Skeleton } from './ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Textarea } from './ui/textarea';
 
@@ -32,7 +34,6 @@ type Vendor = {
   categories: { categoryId: string }[];
 };
 export function SourcingForm({ module }: { module: Module }) {
-  const router = useRouter();
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [selected, setSelected] = useState('');
@@ -42,17 +43,23 @@ export function SourcingForm({ module }: { module: Module }) {
   const [vendorIds, setVendorIds] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
   useEffect(() => {
-    Promise.all([
+    let active = true;
+    setLoading(true);
+    void Promise.all([
       api<{ items: Requisition[] }>('/records/requisitions?status=APPROVED&pageSize=100'),
       api<Vendor[]>('/operations/vendors'),
     ])
       .then(([records, vendorRows]) => {
-        setRequisitions(records.items);
-        setVendors(vendorRows);
+        if (active) { setRequisitions(records.items); setVendors(vendorRows); setLoadError(''); }
       })
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Unable to load sourcing options'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retryKey]);
   const requisition = requisitions.find((item) => item.id === selected);
   const eligible = vendors.filter(
     (vendor) =>
@@ -88,7 +95,7 @@ export function SourcingForm({ module }: { module: Module }) {
         }),
       });
       toast.success('Opportunity created');
-      router.push(`/modules/${module}/${record.id}`);
+      window.location.assign(`/modules/${module}/${record.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create opportunity');
     } finally {
@@ -96,6 +103,9 @@ export function SourcingForm({ module }: { module: Module }) {
     }
   }
   const title = module === 'rfqs' ? 'New request for quotation' : 'New tender package';
+  if (loading) return <div className="space-y-4" role="status" aria-label="Loading sourcing options"><Skeleton className="h-20" /><Skeleton className="h-72" /></div>;
+  if (loadError) return <LoadError title="Sourcing options could not load" message={loadError} backHref={`/modules/${module}`} backLabel={module === 'rfqs' ? 'RFQs' : 'Tenders'} onRetry={() => setRetryKey(value => value + 1)} />;
+  if (requisitions.length === 0) return <Card><EmptyState title="No approved requisitions available" description="Approve a requisition before creating a sourcing opportunity." action={<Button asChild variant="outline"><Link href={`/modules/${module}`}>Back to opportunities</Link></Button>} /></Card>;
   return (
     <>
       <Link href={`/modules/${module}`} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-teal-800">← {module === 'rfqs' ? 'RFQs' : 'Tenders'}</Link>
