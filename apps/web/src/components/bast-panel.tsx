@@ -42,8 +42,8 @@ export function BastPanel({ orderId, onIssued }: { orderId: string; onIssued?: (
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to issue BAST'); }
     finally { setBusy(false); }
   }
-  if (!order && !error) return <Skeleton className="mt-6 h-32" role="status" aria-label="Loading BAST" />;
-  return <Card className="mt-6"><CardContent className="p-5 sm:p-6">
+  if (!order && !error) return <Skeleton className="h-32" role="status" aria-label="Loading BAST" />;
+  return <Card><CardContent className="p-5 sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-lg font-semibold">BAST</h2><p className="mt-1 text-sm text-slate-500">Berita Acara Serah Terima is available after all ordered quantities are accepted.</p></div>
       {certificate && order ? <div className="flex flex-wrap items-center gap-2"><Badge variant="success">{certificate.number}</Badge><TemplatePrint kind="BAST" label="Print BAST" values={{ number: certificate.number, title: order.title, vendor: order.vendor?.name ?? '—', amount: `${Number(order.amount ?? 0).toLocaleString('id-ID')} IDR`, deadline: order.dueAt ? formatDateTime(order.dueAt) : '—', description: certificate.note ?? order.description ?? '—' }} /></div> : canIssue && <Button type="button" variant="outline" onClick={() => setOpen(value => !value)}>{open ? 'Close' : 'Issue BAST'}</Button>}
