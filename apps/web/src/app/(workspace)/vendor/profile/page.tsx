@@ -4,12 +4,12 @@ import { FormEvent, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { DocumentPanel } from '@/components/document-panel';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
 import { PageHeader } from '@/components/ui/page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,7 +23,8 @@ export default function VendorProfilePage() {
   const [vendor, setVendor] = useState<Vendor | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void api<Vendor>('/operations/vendors/me').then(setVendor).catch(cause => setError(cause.message)); }, []);
+  const [retryKey, setRetryKey] = useState(0);
+  useEffect(() => { let active = true; void api<Vendor>('/operations/vendors/me').then(result => { if (active) { setVendor(result); setError(''); } }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load vendor profile'); }); return () => { active = false; }; }, [retryKey]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,7 +43,7 @@ export default function VendorProfilePage() {
     finally { setBusy(false); }
   }
 
-  if (error) return <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>;
+  if (error) return <LoadError title="Vendor profile could not load" message={error} backHref="/dashboard" backLabel="Dashboard" onRetry={() => { setError(''); setRetryKey(value => value + 1); }} />;
   if (!vendor) return <Skeleton className="h-40" role="status" aria-label="Loading vendor profile" />;
   const status = !vendor.active ? 'Inactive' : vendor.blacklisted ? 'Blacklisted' : vendor.status === 'APPROVED' && !vendor.eligible ? 'Not eligible: renew documents' : vendor.status.replaceAll('_', ' ');
 
