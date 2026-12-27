@@ -45,7 +45,7 @@ export class PerformanceController {
   async eligibleOrders(@Req() request: AuthRequest) {
     this.write(request);
     const received = await prisma.receipt.groupBy({ by: ['recordId'], where: { accepted: true, returned: false } });
-    return prisma.procurementRecord.findMany({ where: { id: { in: received.map(item => item.recordId) }, type: 'orders', status: { in: ['APPROVED', 'ACTIVE', 'COMPLETED'] }, vendorId: { not: null } }, include: { vendor: true }, orderBy: { createdAt: 'desc' }, take: 100 });
+    return prisma.procurementRecord.findMany({ where: { id: { in: received.map(item => item.recordId) }, type: 'orders', status: { in: ['APPROVED', 'ACTIVE', 'COMPLETED'] }, vendorId: { not: null } }, include: { vendor: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
   }
 
   @Get('vendors/:id')

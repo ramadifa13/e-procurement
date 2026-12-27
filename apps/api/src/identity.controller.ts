@@ -34,7 +34,7 @@ export class IdentityController {
   @UseGuards(AuthGuard)
   users(@Req() request: AuthRequest) {
     if (!['SUPER_ADMIN', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
-    return prisma.userProfile.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { division: true, vendor: true } });
+    return prisma.userProfile.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], include: { division: true, vendor: true } });
   }
 
   @Get('approvers/:role')
