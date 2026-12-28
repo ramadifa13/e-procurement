@@ -31,3 +31,17 @@ For the single Vercel project, set Root Directory to `apps/web` and Framework Pr
 **Database URL on Vercel:** Supabase's direct `db.<project-ref>.supabase.co:5432` connection normally requires IPv6 and is unreachable from Vercel. For the serverless API, open Supabase **Connect → Transaction pooler** and copy that project's exact connection string (port `6543`, user `postgres.<project-ref>`). Replace its password placeholder with the database password and set it as Vercel's `DATABASE_URL`. Append `pgbouncer=true&connection_limit=1` as URL query parameters so Prisma works with the transaction pooler and each function uses one client connection. Keep `DIRECT_URL` as the direct database connection for migrations, which should be run from an IPv6-capable environment. Pooler hostnames include a cluster index that cannot safely be inferred from the project region; use the dashboard's exact value. Redeploy after changing environment variables. The session pooler on port `5432` may exhaust its session pool under concurrent Vercel requests.
 
 Historical smoke results and their revision limits are recorded in [docs/requirements.md](docs/requirements.md). The old `smoke:*` commands referenced scripts that are not present in this repository and have been removed from the root package scripts. Do not treat those historical checks as proof of the current revision.
+
+## Production release checks
+
+- Deploy the web and Nest API on one origin. Leave WEB_ORIGIN unset for same-origin production or list exact trusted origins separated by commas for a standalone API. Swagger is available only outside production.
+- Use a separate production Supabase project with no test users or seed settings. Run Prisma migrations using the table owner. The Nest backend must use the owner connection or an appropriately authorized database role. Browser clients use Auth, signed Storage URLs and the Nest API. Direct access to public tables is disabled.
+- Run [verify-access.sql](docs/verify-access.sql) after each migration. Require zero rows. Include RLS and revoke client grants in every new table migration. Confirm the documents bucket is private.
+- On the isolated project, the API-only SQL was applied through Supabase. The Prisma migration intentionally supports reapplication. Run normal migrate:deploy to record it in Prisma before release.
+- Verify the preview against isolated data. Confirm /api/health returns 200, /api/docs returns 404 and signed-out /api/records/requisitions returns 401. Check all 11 roles, vendor isolation, private files, approval, bid, order, receipt, invoice, payment, audit and email delivery before promotion. Rehearse [recovery](docs/backup-restore.md). If the app fails, revert the application deployment and check backend database permissions while keeping RLS enabled.
+
+### Isolated API release check
+
+Use a disposable PostgreSQL instance on 127.0.0.1. Set DATABASE_URL and DIRECT_URL to that instance, apply Prisma migrations and build the database and API packages. From the repository root run `DISPOSABLE_DB=YES node apps/api/scripts/check-release.cjs`. The script leaves synthetic rows in that database. Discard the instance afterwards.
+
+This exercises Nest HTTP routes with a loopback Auth fixture, 110 role/module read decisions, vendor separation and an approved PO through receipts, invoice matching, approval, payment and audit. Document metadata is synthetic. Real Supabase login, file transfers, upstream approvals and browser flows still require staging verification.
