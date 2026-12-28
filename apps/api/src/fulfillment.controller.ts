@@ -3,11 +3,10 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma, prisma } from '@eproc/database';
 import { z } from 'zod';
 import { AuthGuard, AuthRequest } from './auth.guard';
-import { calculateOrderTotal } from './workflow.math';
 import { can } from './permissions';
 
-const receiptInput = z.object({ lineId: z.string().uuid(), quantity: z.number().positive(), accepted: z.boolean(), discrepancy: z.string().trim().min(3).optional(), trackingNumber: z.string().trim().max(120).optional(), deliveredAt: z.coerce.date().optional() }).refine(value => value.accepted || !!value.discrepancy, 'Discrepancy required for rejected goods');
-const invoiceInput = z.object({ orderId: z.string().uuid(), number: z.string().trim().min(3).max(80), amount: z.number().positive(), dueAt: z.coerce.date() });
+const receiptInput = z.object({ lineId: z.string().uuid(), quantity: z.number().positive().finite().max(Number.MAX_SAFE_INTEGER / 1000).refine(n => new Prisma.Decimal(n).decimalPlaces() <= 3), accepted: z.boolean(), discrepancy: z.string().trim().min(3).optional(), trackingNumber: z.string().trim().max(120).optional(), deliveredAt: z.coerce.date().optional() }).refine(value => value.accepted || !!value.discrepancy, 'Discrepancy required for rejected goods');
+const invoiceInput = z.object({ orderId: z.string().uuid(), number: z.string().trim().min(3).max(80), amount: z.number().positive().finite().max(Number.MAX_SAFE_INTEGER / 100).refine(n => new Prisma.Decimal(n).decimalPlaces() <= 2), dueAt: z.coerce.date() });
 const approvedOrders = ['APPROVED', 'ACTIVE', 'COMPLETED'];
 
 @ApiTags('fulfillment')
@@ -67,7 +66,7 @@ export class FulfillmentController {
       const line = order.lines.find(item => item.id === parsed.data.lineId);
       if (!line) throw new BadRequestException('Line does not belong to this purchase order');
       const previous = await tx.receipt.aggregate({ where: { lineId: line.id, accepted: true, returned: false }, _sum: { quantity: true } });
-      if (parsed.data.accepted && Number(previous._sum.quantity ?? 0) + parsed.data.quantity > Number(line.quantity) + 0.0001) throw new ConflictException('Accepted quantity exceeds ordered quantity');
+      if (parsed.data.accepted && line.quantity.minus(previous._sum.quantity ?? 0).lt(parsed.data.quantity)) throw new ConflictException('Accepted quantity exceeds ordered quantity');
       const receipt = await tx.receipt.create({ data: { recordId: id, lineId: line.id, quantity: parsed.data.quantity, accepted: parsed.data.accepted, discrepancy: parsed.data.discrepancy, trackingNumber: parsed.data.trackingNumber, deliveredAt: parsed.data.deliveredAt } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: parsed.data.accepted ? 'RECEIVE_GOODS' : 'REJECT_GOODS', entity: 'receipt', entityId: receipt.id, after: { orderId: id, lineId: line.id, quantity: parsed.data.quantity } } });
       return receipt;
@@ -109,14 +108,18 @@ export class FulfillmentController {
       const order = await tx.procurementRecord.findUnique({ where: { id: parsed.data.orderId } });
       if (!order || order.type !== 'orders' || !approvedOrders.includes(order.status)) throw new ConflictException('Approved purchase order required');
       if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || order.vendorId !== request.profile.vendorId)) throw new ForbiddenException();
-      if (parsed.data.amount > Number(order.amount ?? 0)) throw new BadRequestException('Invoice exceeds purchase order value');
+      if (!order.amount || order.amount.lt(parsed.data.amount)) throw new BadRequestException('Invoice exceeds purchase order value');
       const previous = await tx.invoice.aggregate({ where: { recordId: order.id, status: { not: 'CANCELLED' } }, _sum: { amount: true } });
-      if (parsed.data.amount + Number(previous._sum.amount ?? 0) > Number(order.amount ?? 0) + 0.01)
+      if (order.amount.minus(previous._sum.amount ?? 0).lt(parsed.data.amount))
         throw new ConflictException('Combined invoices exceed purchase order value');
       const invoice = await tx.invoice.create({ data: { recordId: order.id, number: parsed.data.number, amount: parsed.data.amount, dueAt: parsed.data.dueAt } });
       await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'SUBMIT_INVOICE', entity: 'invoice', entityId: invoice.id, after: { orderId: order.id, amount: parsed.data.amount } } });
       return invoice;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch(error => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new ConflictException('Invoice number already in use');
+      throw error;
+    });
   }
 
   @Get('invoices/:id')
@@ -140,15 +143,19 @@ export class FulfillmentController {
       const order = invoice.record;
       if (!approvedOrders.includes(order.status)) throw new ConflictException('Purchase order is not approved');
       const received = await tx.receipt.groupBy({ by: ['lineId'], where: { recordId: order.id, accepted: true, returned: false }, _sum: { quantity: true } });
-      const values = order.lines.map(line => {
-        const quantity = Math.min(Number(line.quantity), Number(received.find(item => item.lineId === line.id)?._sum.quantity ?? 0));
-        return { quantity, unitPrice: Number(line.unitPrice), taxRate: Number(line.taxRate), discount: Number(line.discount) / Number(line.quantity) * quantity };
-      });
-      const receivedValue = calculateOrderTotal(values);
+      // Prorate line discounts and round once at the invoice currency scale.
+      const receivedValue = order.lines.reduce((total, line) => {
+        const accepted = received.find(item => item.lineId === line.id)?._sum.quantity;
+        if (!accepted || line.quantity.lte(0)) return total;
+        const quantity = Prisma.Decimal.min(line.quantity, accepted);
+        const gross = quantity.mul(line.unitPrice).mul(line.taxRate.div(100).plus(1));
+        return total.plus(gross.minus(line.discount.mul(quantity).div(line.quantity)));
+      }, new Prisma.Decimal(0)).toDecimalPlaces(2);
       const previous = await tx.invoice.aggregate({ where: { recordId: order.id, status: { in: ['IN_REVIEW', 'APPROVED', 'PAID'] }, id: { not: id } }, _sum: { amount: true } });
-      if (Number(invoice.amount) > Number(order.amount ?? 0) || Number(invoice.amount) + Number(previous._sum.amount ?? 0) > receivedValue + 0.01) throw new ConflictException('Three-way match failed: invoiced value exceeds accepted receipts or PO');
+      const cumulative = invoice.amount.plus(previous._sum.amount ?? 0);
+      if (!order.amount || cumulative.gt(order.amount) || cumulative.gt(receivedValue)) throw new ConflictException('Three-way match failed: invoiced value exceeds accepted receipts or PO');
       const updated = await tx.invoice.update({ where: { id, status: 'SUBMITTED' }, data: { status: 'IN_REVIEW', verifiedAt: new Date(), verifiedById: request.profile.id } });
-      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'VERIFY_INVOICE', entity: 'invoice', entityId: id, after: { receivedValue, amount: String(updated.amount) } } });
+      await tx.auditLog.create({ data: { actorId: request.profile.id, action: 'VERIFY_INVOICE', entity: 'invoice', entityId: id, after: { receivedValue: receivedValue.toString(), amount: String(updated.amount) } } });
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
@@ -178,9 +185,9 @@ export class FulfillmentController {
       if (!invoice.documents.some(document => document.purpose === 'PAYMENT_PROOF')) throw new BadRequestException('Payment proof required');
       const order = await tx.procurementRecord.findUnique({ where: { id: invoice.recordId } });
       if (!order) throw new NotFoundException('Purchase order not found');
-      if (order.type !== 'orders' || !approvedOrders.includes(order.status) || !order.budgetId || Number(order.reservedAmount) + 0.01 < Number(invoice.amount)) throw new ConflictException('Approved purchase order budget commitment is insufficient');
+      if (order.type !== 'orders' || !approvedOrders.includes(order.status) || !order.budgetId || order.reservedAmount.lt(invoice.amount)) throw new ConflictException('Approved purchase order budget commitment is insufficient');
       const budget = await tx.budget.findUnique({ where: { id: order.budgetId } });
-      if (!budget || Number(budget.committed) + 0.01 < Number(invoice.amount)) throw new ConflictException('Budget commitment is insufficient');
+      if (!budget || budget.committed.lt(invoice.amount)) throw new ConflictException('Budget commitment is insufficient');
       await tx.procurementRecord.update({ where: { id: order.id }, data: { reservedAmount: { decrement: invoice.amount } } });
       await tx.budget.update({ where: { id: order.budgetId }, data: { committed: { decrement: invoice.amount }, spent: { increment: invoice.amount } } });
       const updated = await tx.invoice.update({ where: { id, status: 'APPROVED' }, data: { status: 'PAID', paymentReference: parsed.data.paymentReference, paidAt: new Date() } });

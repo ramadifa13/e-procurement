@@ -39,3 +39,9 @@ Historical smoke results and their revision limits are recorded in [docs/require
 - Run [verify-access.sql](docs/verify-access.sql) after each migration. Require zero rows. Include RLS and revoke client grants in every new table migration. Confirm the documents bucket is private.
 - On the isolated project, the API-only SQL was applied through Supabase. The Prisma migration intentionally supports reapplication. Run normal migrate:deploy to record it in Prisma before release.
 - Verify the preview against isolated data. Confirm /api/health returns 200, /api/docs returns 404 and signed-out /api/records/requisitions returns 401. Check all 11 roles, vendor isolation, private files, approval, bid, order, receipt, invoice, payment, audit and email delivery before promotion. Rehearse [recovery](docs/backup-restore.md). If the app fails, revert the application deployment and check backend database permissions while keeping RLS enabled.
+
+### Isolated API release check
+
+Use a disposable PostgreSQL instance on 127.0.0.1. Set DATABASE_URL and DIRECT_URL to that instance, apply Prisma migrations and build the database and API packages. From the repository root run `DISPOSABLE_DB=YES node apps/api/scripts/check-release.cjs`. The script leaves synthetic rows in that database. Discard the instance afterwards.
+
+This exercises Nest HTTP routes with a loopback Auth fixture, 110 role/module read decisions, vendor separation and an approved PO through receipts, invoice matching, approval, payment and audit. Document metadata is synthetic. Real Supabase login, file transfers, upstream approvals and browser flows still require staging verification.
