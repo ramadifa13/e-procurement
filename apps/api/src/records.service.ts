@@ -26,8 +26,11 @@ export class RecordsService {
     }
     if (profile.role === 'VENDOR') {
       const vendorId = profile.vendorId ?? '00000000-0000-0000-0000-000000000000';
-      if (module === 'rfqs' || module === 'tenders') where.OR = [{ vendorId }, { invitations: { some: { vendorId } }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } }, ...(module === 'tenders' ? [{ data: { path: ['mode'], equals: 'OPEN' }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } } as Prisma.ProcurementRecordWhereInput] : [])];
-      else where.vendorId = vendorId;
+      if (module === 'rfqs' || module === 'tenders') where.OR = [{ vendorId, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } }, { invitations: { some: { vendorId } }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } }, ...(module === 'tenders' ? [{ data: { path: ['mode'], equals: 'OPEN' }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] } } as Prisma.ProcurementRecordWhereInput] : [])];
+      else {
+        where.vendorId = vendorId;
+        if (module === 'orders' || module === 'contracts') where.status = { in: ['ACTIVE', 'COMPLETED'] };
+      }
     }
     return where;
   }
