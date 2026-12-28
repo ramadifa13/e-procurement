@@ -18,21 +18,26 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
     const data = new FormData(event.currentTarget);
-    const result = await supabase().auth.signInWithPassword({
-      email: String(data.get('email')),
-      password: String(data.get('password')),
-    });
-    setLoading(false);
-    if (result.error) {
-      setError(result.error.message);
-      return;
-    }
     try {
-      await api('/operations/me');
-      window.location.replace('/dashboard');
+      const result = await supabase().auth.signInWithPassword({
+        email: String(data.get('email')),
+        password: String(data.get('password')),
+      });
+      if (result.error) {
+        setError(result.error.message);
+        return;
+      }
+      try {
+        await api('/operations/me');
+        window.location.replace('/dashboard');
+      } catch (err) {
+        if (result.data.user?.user_metadata?.registration_type === 'vendor') window.location.replace('/vendor/onboard');
+        else setError(err instanceof Error ? err.message : 'Unable to load your account profile');
+      }
     } catch (err) {
-      if (result.data.user?.user_metadata?.registration_type === 'vendor') window.location.replace('/vendor/onboard');
-      else setError(err instanceof Error ? err.message : 'Unable to load your account profile');
+      setError(err instanceof Error ? err.message : 'Unable to sign in. Please try again.');
+    } finally {
+      setLoading(false);
     }
   }
 

@@ -34,7 +34,7 @@ export class DocumentsController {
     if (data.invoiceId) {
       const invoice = await prisma.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: true } });
       if (!invoice) throw new NotFoundException();
-      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && invoice.record.vendorId === request.profile.vendorId;
+      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && invoice.record.vendorId === request.profile.vendorId && ['ACTIVE', 'COMPLETED'].includes(invoice.record.status);
       const finance = ['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role);
       if (!can(request.profile.role, 'invoices', 'read') || (request.profile.role === 'VENDOR' && !vendorOwns)) throw new ForbiddenException();
       if (write && !((data.purpose === 'INVOICE' && invoice.status === 'SUBMITTED' && (vendorOwns || finance)) || (data.purpose === 'PAYMENT_PROOF' && invoice.status === 'APPROVED' && finance))) throw new ForbiddenException();
@@ -44,6 +44,8 @@ export class DocumentsController {
       const record = await prisma.procurementRecord.findUnique({ where: { id: data.recordId } });
       if (!record || !(record.type in modules)) throw new NotFoundException();
       const module = record.type as ModuleName;
+      if (request.profile.role === 'VENDOR' && ['orders', 'contracts'].includes(module) && !['ACTIVE', 'COMPLETED'].includes(record.status)) throw new ForbiddenException();
+      if (request.profile.role === 'VENDOR' && ['rfqs', 'tenders'].includes(module) && !['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'].includes(record.status)) throw new ForbiddenException();
       const evaluationAuthor = write && record.type === 'evaluations' && record.status === 'IN_REVIEW' && record.ownerId === request.profile.id && ['PROCUREMENT_OFFICER', 'TENDER_COMMITTEE', 'SUPER_ADMIN'].includes(request.profile.role);
       if (!evaluationAuthor && !can(request.profile.role, module, write ? 'write' : 'read')) throw new ForbiddenException();
       if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || record.vendorId !== request.profile.vendorId)) {
@@ -70,9 +72,9 @@ export class DocumentsController {
 
   private async recheckUploadState(tx: Prisma.TransactionClient, request: AuthRequest, data: { recordId?: string; vendorId?: string; invoiceId?: string; bidId?: string; purpose?: string }) {
     if (data.invoiceId) {
-      const invoice = await tx.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: { select: { vendorId: true } } } });
+      const invoice = await tx.invoice.findUnique({ where: { id: data.invoiceId }, include: { record: { select: { vendorId: true, status: true } } } });
       if (!invoice) throw new NotFoundException();
-      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && invoice.record.vendorId === request.profile.vendorId;
+      const vendorOwns = request.profile.role === 'VENDOR' && !!request.profile.vendorId && invoice.record.vendorId === request.profile.vendorId && ['ACTIVE', 'COMPLETED'].includes(invoice.record.status);
       const finance = ['SUPER_ADMIN', 'FINANCE'].includes(request.profile.role);
       if (!((data.purpose === 'INVOICE' && invoice.status === 'SUBMITTED' && (vendorOwns || finance)) || (data.purpose === 'PAYMENT_PROOF' && invoice.status === 'APPROVED' && finance))) throw new ConflictException('Invoice no longer accepts this document');
     }

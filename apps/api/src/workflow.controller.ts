@@ -402,7 +402,7 @@ export class WorkflowController {
     @Body() body: unknown
   ) {
     const module = this.module(raw);
-    if (!['planning', 'requisitions', 'rfqs', 'tenders', 'evaluations', 'orders', 'contracts', 'invoices'].includes(module) || !can(request.profile.role, module, 'write')) throw new ForbiddenException();
+    if (!['planning', 'requisitions', 'rfqs', 'tenders', 'evaluations', 'orders', 'contracts', 'invoices'].includes(module) || !can(request.profile.role, module, 'read')) throw new ForbiddenException();
     const result = z.object({ userId: z.string().uuid() }).safeParse(body);
     if (!result.success) throw new BadRequestException(result.error.flatten());
     const record = await this.records.get(request.profile, module, id);

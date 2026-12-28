@@ -45,19 +45,84 @@ async function run() {
     PROCUREMENT_MANAGER: '012345689', TENDER_COMMITTEE: '134', FINANCE: '01578',
     WAREHOUSE: '57', LEGAL: '56', MANAGEMENT: '01345689', AUDITOR: '0123456789', VENDOR: '23568',
   };
+  const writeGrants = {
+    SUPER_ADMIN: '0123456789', REQUESTER: '1', PROCUREMENT_OFFICER: '02359',
+    PROCUREMENT_MANAGER: '0', TENDER_COMMITTEE: '34', FINANCE: '8',
+    WAREHOUSE: '7', LEGAL: '6', MANAGEMENT: '', AUDITOR: '', VENDOR: '8',
+  };
   for (const role of Object.values(Role)) {
     for (const [i, name] of modules.entries()) await call(role, 'records/'+name, grants[role].includes(String(i)) ? 200 : 403);
+    const capabilities = await call(role, 'operations/capabilities', 200);
+    for (const [i, name] of modules.entries()) {
+      assert.equal(capabilities[name].read, grants[role].includes(String(i)), role+' '+name+' read');
+      assert.equal(capabilities[name].write, writeGrants[role].includes(String(i)), role+' '+name+' write');
+    }
   }
-  console.log('110 module reads passed');
+  console.log('110 module reads and 220 capability decisions passed');
+  users.FINANCE_DELEGATE = randomUUID();
+  await db.userProfile.create({ data: { id: users.FINANCE_DELEGATE, role: 'FINANCE', name: 'Finance delegate', email: 'delegate'+prefix+'@example.test', divisionId } });
+  const approvalRecord = await db.procurementRecord.create({ data: {
+    number: prefix+'-approval', type: 'planning', title: 'Delegation check', status: 'IN_REVIEW',
+    ownerId: users.PROCUREMENT_OFFICER, divisionId,
+  } });
+  await db.approval.create({ data: { recordId: approvalRecord.id, role: 'FINANCE', step: 1, status: 'IN_REVIEW' } });
+  await call('FINANCE', 'workflow/planning/'+approvalRecord.id+'/delegate', 201, { userId: users.FINANCE_DELEGATE });
+  await call('FINANCE', 'workflow/planning/'+approvalRecord.id+'/approval', 403, { decision: 'APPROVED', note: 'Only the delegate may decide' });
+  await call('FINANCE_DELEGATE', 'workflow/planning/'+approvalRecord.id+'/approval', 201, { decision: 'APPROVED', note: 'Approved by delegate' });
+  console.log('Read-only approver delegation passed');
   const otherVendor = await db.vendor.create({ data: { name: prefix+'2', email: prefix+'2@example.test', status: 'APPROVED' } });
   users.OTHER = randomUUID();
   await db.userProfile.create({ data: { id: users.OTHER, role: 'VENDOR', name: 'Other', email: 'other'+prefix+'@example.test', vendorId: otherVendor.id } });
+  const sourcing = await db.procurementRecord.create({ data: {
+    number: prefix+'-sealed', type: 'rfqs', title: 'Sealed bids', status: 'PUBLISHED',
+    ownerId: users.PROCUREMENT_OFFICER, dueAt: new Date(Date.now() + 3600000),
+  } });
+  await db.opportunityInvitation.createMany({ data: [vendorId, otherVendor.id].map(id => ({ recordId: sourcing.id, vendorId: id })) });
+  const ownBid = await db.bid.create({ data: { recordId: sourcing.id, vendorId, amount: 10 } });
+  await db.bid.create({ data: { recordId: sourcing.id, vendorId: otherVendor.id, amount: 11 } });
+  await db.document.create({ data: { bidId: ownBid.id, purpose: 'BID', name: 'sealed.pdf', storagePath: randomUUID(), mimeType: 'application/pdf', size: 1 } });
+  const ownBids = await call('VENDOR', 'workflow/rfqs/'+sourcing.id+'/bids', 200);
+  assert.deepEqual(ownBids.map(bid => bid.id), [ownBid.id]);
+  await call('OTHER', 'documents/bid/'+ownBid.id, 403);
+  await call('VENDOR', 'documents/bid/'+ownBid.id, 200);
+  await call('PROCUREMENT_OFFICER', 'workflow/rfqs/'+sourcing.id+'/bids', 403);
+  await call('PROCUREMENT_OFFICER', 'documents/bid/'+ownBid.id, 403);
+  await db.procurementRecord.update({ where: { id: sourcing.id }, data: { dueAt: new Date(Date.now() - 3600000), status: 'CLOSED' } });
+  await call('PROCUREMENT_OFFICER', 'workflow/rfqs/'+sourcing.id+'/bids', 200);
+  await call('PROCUREMENT_OFFICER', 'documents/bid/'+ownBid.id, 200);
+  console.log('Bid and document sealing passed');
   const budget = await db.budget.create({ data: { divisionId, year: 2026, source: prefix, allocation: 100, committed: 100 } });
   const order = await db.procurementRecord.create({ data: {
     number: prefix, type: 'orders', title: prefix, status: 'APPROVED', ownerId: users.PROCUREMENT_OFFICER,
     vendorId, divisionId, budgetId: budget.id, amount: 100, reservedAmount: 100,
     lines: { create: { description: prefix, unit: 'pc', quantity: 2, unitPrice: 50 } },
   }, include: { lines: true } });
+  await db.document.create({ data: { recordId: order.id, name: 'private-po.pdf', storagePath: randomUUID(), mimeType: 'application/pdf', size: 1 } });
+  await call('VENDOR', 'records/orders/'+order.id, 404);
+  await call('VENDOR', 'fulfillment/orders/'+order.id+'/receipts', 403);
+  await call('VENDOR', 'documents/record/'+order.id, 403);
+  const hiddenOrders = await call('VENDOR', 'records/orders', 200);
+  assert(!hiddenOrders.items.some(item => item.id === order.id));
+  const hiddenDashboard = await call('VENDOR', 'dashboard/summary', 200);
+  assert(!hiddenDashboard.recent.some(item => item.id === order.id));
+  await call('PROCUREMENT_OFFICER', 'workflow/orders/'+order.id+'/dispatch', 201, {});
+  await call('VENDOR', 'records/orders/'+order.id, 200);
+  await call('VENDOR', 'documents/record/'+order.id, 200);
+  const draftContract = await db.procurementRecord.create({ data: {
+    number: prefix+'-contract', type: 'contracts', title: 'Internal contract draft',
+    ownerId: users.LEGAL, vendorId, parentId: order.id,
+  } });
+  await call('VENDOR', 'records/contracts/'+draftContract.id, 404);
+  await call('VENDOR', 'contracts/'+draftContract.id, 403);
+  for (const type of ['rfqs', 'tenders']) {
+    const draftSourcing = await db.procurementRecord.create({ data: {
+      number: prefix+'-'+type, type, title: 'Internal sourcing draft',
+      ownerId: users.PROCUREMENT_OFFICER, vendorId, status: 'DRAFT',
+    } });
+    await call('VENDOR', 'records/'+type+'/'+draftSourcing.id, 404);
+    await call('VENDOR', 'documents/record/'+draftSourcing.id, 403);
+  }
+  console.log('Undispatched orders, contract drafts, and sourcing drafts remain private');
   const receipts = 'fulfillment/orders/'+order.id+'/receipts';
   const receipt = { lineId: order.lines[0].id, quantity: 1, accepted: true };
   await call('WAREHOUSE', receipts, 201, receipt);

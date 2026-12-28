@@ -11,7 +11,7 @@ function dashboardScope(profile: UserProfile): Prisma.ProcurementRecordWhereInpu
   if (profile.role === 'VENDOR') {
     const vendorId = profile.vendorId ?? '00000000-0000-0000-0000-000000000000';
     return { AND: [allowed, { OR: [
-      { type: { in: ['orders', 'contracts'] }, vendorId },
+      { type: { in: ['orders', 'contracts'] }, vendorId, status: { in: ['ACTIVE', 'COMPLETED'] } },
       { type: { in: ['rfqs', 'tenders'] }, vendorId, status: 'AWARDED' },
       { type: { in: ['rfqs', 'tenders'] }, status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] }, invitations: { some: { vendorId } } },
       { type: 'tenders', status: { in: ['PUBLISHED', 'OPEN', 'CLOSED', 'AWARDED'] }, data: { path: ['mode'], equals: 'OPEN' } },

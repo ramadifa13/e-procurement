@@ -17,7 +17,7 @@ export class FulfillmentController {
   private async order(request: AuthRequest, id: string) {
     const order = await prisma.procurementRecord.findUnique({ where: { id }, include: { lines: true } });
     if (!order || order.type !== 'orders') throw new NotFoundException('Purchase order not found');
-    if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || order.vendorId !== request.profile.vendorId)) throw new ForbiddenException();
+    if (request.profile.role === 'VENDOR' && (!request.profile.vendorId || order.vendorId !== request.profile.vendorId || !['ACTIVE', 'COMPLETED'].includes(order.status))) throw new ForbiddenException();
     if (!['SUPER_ADMIN', 'PROCUREMENT_OFFICER', 'PROCUREMENT_MANAGER', 'FINANCE', 'WAREHOUSE', 'VENDOR', 'MANAGEMENT', 'AUDITOR'].includes(request.profile.role)) throw new ForbiddenException();
     return order;
   }
@@ -95,7 +95,7 @@ export class FulfillmentController {
   @Get('invoices')
   invoices(@Req() request: AuthRequest) {
     if (!can(request.profile.role, 'invoices', 'read')) throw new ForbiddenException();
-    return prisma.invoice.findMany({ where: request.profile.role === 'VENDOR' ? { record: { vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000' } } : {}, include: { record: { select: { number: true, title: true, vendorId: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
+    return prisma.invoice.findMany({ where: request.profile.role === 'VENDOR' ? { record: { vendorId: request.profile.vendorId ?? '00000000-0000-0000-0000-000000000000', status: { in: ['ACTIVE', 'COMPLETED'] } } } : {}, include: { record: { select: { number: true, title: true, vendorId: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
   }
 
   @Post('invoices')
