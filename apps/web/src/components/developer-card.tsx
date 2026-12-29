@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, Github, UserRound, X } from 'lucide-react';
+import { Mail, UserRound, X } from 'lucide-react';
 
 export function DeveloperCard() {
   const [open, setOpen] = useState(false);
@@ -34,17 +34,14 @@ export function DeveloperCard() {
             </button>
           </div>
           <p className="mt-4 text-sm leading-6 text-slate-600">
-            Interested in the application or a collaboration? Reach out through GitHub.
+            Interested in the application or a collaboration? Send Rama an email.
           </p>
           <a
-            href="https://github.com/ramadifa13"
-            target="_blank"
-            rel="noreferrer"
+            href="mailto:ramadifa.putra@gmail.com"
             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-ink px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
           >
-            <Github size={17} aria-hidden="true" />
-            GitHub · @ramadifa13
-            <ExternalLink size={14} aria-hidden="true" />
+            <Mail size={17} aria-hidden="true" />
+            Email Rama
           </a>
         </section>
       )}
