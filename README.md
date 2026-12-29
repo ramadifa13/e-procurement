@@ -2,6 +2,15 @@
 
 **Status: deployed to production.** The application is running on Vercel. Build, API health, access controls for 11 roles across 10 modules, and isolated purchase order through payment checks have passed. Real-user end-to-end acceptance and production backup recovery have not yet been verified, so operational sign-off remains with the deployment owner.
 
+## Product package and documentation
+
+- Installation and deployment steps: [`docs/INSTALASI.md`](docs/INSTALASI.md)
+- Manual Book/User Guide: [`docs/PANDUAN_PENGGUNA.md`](docs/PANDUAN_PENGGUNA.md)
+- One-month bug warranty: [`docs/GARANSI_1_BULAN.md`](docs/GARANSI_1_BULAN.md)
+- Product logo: `apps/web/public/e-procurement-logo.webp`
+
+Demo URL: <https://e-procurement-dun.vercel.app/login>. Demo accounts are shared and use synthetic data only. Never connect them to a production database or enter personal/customer data in the demo.
+
 ## Stack
 
 - `apps/web`: Next.js, TypeScript, Tailwind CSS, Supabase Auth client.
