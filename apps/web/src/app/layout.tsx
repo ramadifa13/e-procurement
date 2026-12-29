@@ -6,6 +6,7 @@ import { Toaster } from 'sonner';
 export const metadata: Metadata = {
   title: 'E-Procurement',
   description: 'Integrated Procurement Management System',
+  icons: { icon: '/icon.svg' },
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { DeveloperCard } from '@/components/developer-card';
 
 export default function LoginPage() {
   const [error, setError] = useState('');
@@ -46,7 +47,7 @@ export default function LoginPage() {
       <div className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl lg:grid-cols-[1.05fr_0.95fr]">
         <section className="hidden bg-ink p-10 text-white lg:flex lg:flex-col lg:justify-between">
           <div>
-            <div className="flex items-center gap-3 text-lg font-bold"><span className="rounded-xl bg-teal-500 px-3 py-2">EP</span>E-Procurement</div>
+            <div className="inline-flex rounded-2xl bg-white px-3 py-2"><img src="/e-procurement-logo.webp" alt="E-Procurement" className="h-14 w-auto max-w-[260px] object-contain" /></div>
             <h2 className="mt-20 max-w-md text-4xl font-semibold leading-tight">Make every procurement decision clear, controlled, and accountable.</h2>
             <p className="mt-5 max-w-md text-slate-300">A unified workspace for planning, sourcing, approvals, fulfillment, and supplier performance.</p>
           </div>
@@ -57,7 +58,7 @@ export default function LoginPage() {
           </div>
         </section>
         <section className="p-7 sm:p-10 lg:p-14">
-          <div className="mb-10 lg:hidden"><span className="inline-flex rounded-xl bg-teal-700 px-3 py-2 font-semibold text-white">EP</span></div>
+          <div className="mb-10 lg:hidden"><img src="/e-procurement-logo.webp" alt="E-Procurement" className="h-12 w-auto max-w-[230px] object-contain" /></div>
           <div className="flex items-center gap-2 text-sm font-medium text-teal-700"><LockKeyhole size={16} /> Secure workspace access</div>
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-ink">Welcome back</h1>
           <p className="mt-2 text-slate-500">Sign in to your procurement workspace.</p>
@@ -70,6 +71,7 @@ export default function LoginPage() {
           <p className="mt-7 text-center text-sm text-slate-500">New vendor? <Link className="font-medium text-teal-700 hover:underline" href="/register">Register your company</Link></p>
         </section>
       </div>
+      <DeveloperCard />
     </main>
   );
 }
