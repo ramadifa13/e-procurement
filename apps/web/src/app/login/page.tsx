@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
+import { DeveloperCard } from '@/components/developer-card';
 
 export default function LoginPage() {
   const [error, setError] = useState('');
@@ -70,6 +71,7 @@ export default function LoginPage() {
           <p className="mt-7 text-center text-sm text-slate-500">New vendor? <Link className="font-medium text-teal-700 hover:underline" href="/register">Register your company</Link></p>
         </section>
       </div>
+      <DeveloperCard />
     </main>
   );
 }
